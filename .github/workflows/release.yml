@@ -4,6 +4,7 @@ on:
   pull_request:
     types: [closed]
     branches: [master]
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -260,3 +261,210 @@ jobs:
           path: artifacts/*.zip
           if-no-files-found: error
           archive: true
+
+  recover-v070-candidate-admission:
+    if: >
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'HiroyukiFuruno/katana-ui-core' &&
+      github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    env:
+      RECOVERY_PR_NUMBER: "163"
+      RECOVERY_PREFLIGHT_RUN_ID: "46187202971"
+      RECOVERY_PR_HEAD_SHA: cdfe18a0d32f2ad85054ccb39044d00dc64fb327
+      RECOVERY_SOURCE_SHA: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+    steps:
+      - name: Check out recovery tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: recovery-tools
+
+      - name: Check out immutable release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+          path: release-source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify fixed merged PR and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr view "${RECOVERY_PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" \
+            --json number,state,baseRefName,headRefName,headRefOid,mergeCommit > "${RUNNER_TEMP}/pr.json"
+          python3 recovery-tools/scripts/release/assert-v070-recovery.py \
+            --pull-request "${RUNNER_TEMP}/pr.json" \
+            --source release-source \
+            --repository "${GITHUB_REPOSITORY}"
+
+      - name: Verify fixed strict preflight evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          evidence_root="${RUNNER_TEMP}/release-check-evidence"
+          mkdir -p "${evidence_root}"
+          gh run download "${RECOVERY_PREFLIGHT_RUN_ID}" --repo "${GITHUB_REPOSITORY}" \
+            --name kuc-release-check-evidence --dir "${evidence_root}"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RECOVERY_PREFLIGHT_RUN_ID}" > "${evidence_root}/source-run.json"
+          python3 recovery-tools/scripts/release/verify-reusable-release-evidence.py \
+            --repo release-source \
+            --candidate "${evidence_root}/release-evidence.json" \
+            --source-run "${evidence_root}/source-run.json" \
+            --expected-source-sha "${RECOVERY_PR_HEAD_SHA}" \
+            --repository "${GITHUB_REPOSITORY}"
+
+  recover-v070-native-tools:
+    name: Recover v0.7.0 native tools (${{ matrix.os }})
+    needs: recover-v070-candidate-admission
+    if: needs.recover-v070-candidate-admission.result == 'success'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    env:
+      RECOVERY_SOURCE_SHA: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+    steps:
+      - name: Check out recovery tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: recovery-tools
+
+      - name: Check out immutable release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+          path: release-source
+          persist-credentials: false
+
+      - name: Install Linux GUI headers
+        if: matrix.os == 'ubuntu-24.04'
+        run: bash recovery-tools/scripts/ci/install-headless-display.sh
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: release-source
+          shared-key: recover-v070-native-tools-${{ matrix.os }}
+
+      - name: Build immutable native producer and verifier
+        working-directory: release-source
+        run: cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
+
+      - name: Package tools with UTF-8-safe recovery tooling
+        id: package
+        shell: bash
+        working-directory: release-source
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} ../recovery-tools/scripts/release/package-native-ime-tools.py --output artifacts --sha "${RECOVERY_SOURCE_SHA}"
+
+      - name: Store immutable native tool archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recover-v070-native-ime-tools-${{ matrix.os }}
+          path: release-source/artifacts/*.zip
+          if-no-files-found: error
+          archive: true
+
+  recover-v070-publish:
+    needs: [recover-v070-candidate-admission, recover-v070-native-tools]
+    if: >
+      needs.recover-v070-candidate-admission.result == 'success' &&
+      needs.recover-v070-native-tools.result == 'success'
+    runs-on: ubuntu-24.04
+    env:
+      RECOVERY_SOURCE_SHA: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+      RECOVERY_TAG: v0.7.0
+    steps:
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
+      - name: Check out recovery tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: recovery-tools
+
+      - name: Check out immutable release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b
+          path: release-source
+          fetch-depth: 0
+
+      - name: Download all native tool archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recover-v070-native-ime-tools-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/native-ime-tools
+
+      - name: Verify three native tool archives and record digests
+        env:
+          ARCHIVE_ROOT: ${{ runner.temp }}/native-ime-tools
+        run: |
+          python3 recovery-tools/scripts/release/verify-native-ime-archives.py \
+            --directory "${ARCHIVE_ROOT}" \
+            --version "${RECOVERY_TAG}" \
+            --revision "${RECOVERY_SOURCE_SHA}"
+          mkdir -p release-assets
+          (cd "${ARCHIVE_ROOT}" && sha256sum *.zip | sort) > release-assets/SHA256SUMS
+
+      - name: Verify publication boundary
+        working-directory: release-source
+        run: |
+          test "$(git rev-parse HEAD)" = "${RECOVERY_SOURCE_SHA}"
+          bash scripts/release/verify-version.sh "${RECOVERY_TAG}"
+
+      - name: Authenticate with crates.io
+        id: recover_v070_crates_io_auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Create immutable release tag
+        working-directory: release-source
+        run: |
+          existing_tag_sha="$(git ls-remote origin "refs/tags/${RECOVERY_TAG}^{}" | awk '{ print $1 }')"
+          if [[ -n "${existing_tag_sha}" ]]; then
+            if [[ "${existing_tag_sha}" != "${RECOVERY_SOURCE_SHA}" ]]; then
+              echo "${RECOVERY_TAG} points to ${existing_tag_sha}, expected ${RECOVERY_SOURCE_SHA}." >&2
+              exit 1
+            fi
+            echo "${RECOVERY_TAG} already identifies the fixed recovery source."
+            exit 0
+          fi
+          bash scripts/release/assert-crate-not-published.sh "${RECOVERY_TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${RECOVERY_TAG}" "${RECOVERY_SOURCE_SHA}" -m "Release ${RECOVERY_TAG}"
+          git push origin "refs/tags/${RECOVERY_TAG}"
+
+      - name: Create draft GitHub Release with archives and digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${RECOVERY_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            test "$(gh release view "${RECOVERY_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq '.isDraft')" = true
+            gh release upload "${RECOVERY_TAG}" release-assets/SHA256SUMS "${RUNNER_TEMP}/native-ime-tools"/*.zip --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${RECOVERY_TAG}" release-assets/SHA256SUMS "${RUNNER_TEMP}/native-ime-tools"/*.zip --repo "${GITHUB_REPOSITORY}" --verify-tag --draft --generate-notes
+          fi
+
+      - name: Publish the fixed source crate
+        working-directory: release-source
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.recover_v070_crates_io_auth.outputs.token }}
+        run: bash scripts/release/publish-crates.sh "${RECOVERY_TAG}"
+
+      - name: Publish GitHub Release after crates.io succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${RECOVERY_TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false --latest --verify-tag
