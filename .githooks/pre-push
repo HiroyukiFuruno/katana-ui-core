@@ -5,6 +5,40 @@ push_updates="$(cat)"
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
+single_head_update_matches_branch() {
+  local update_count local_ref local_sha remote_ref remote_sha extra
+  update_count="$(printf '%s\n' "$push_updates" | awk 'NF { count += 1 } END { print count + 0 }')"
+  [[ "$update_count" == "1" ]] || return 1
+  read -r local_ref local_sha remote_ref remote_sha extra <<< "$push_updates"
+  [[ -z "$extra" ]] || return 1
+  [[ "$local_ref" == "refs/heads/$branch" && "$remote_ref" == "refs/heads/$branch" ]] || return 1
+  [[ "$local_sha" == "$(git rev-parse HEAD)" ]]
+}
+
+origin_master_is_current() {
+  local local_base remote_base
+  local_base="$(git rev-parse --verify refs/remotes/origin/master^{commit} 2>/dev/null)" || return 1
+  remote_base="$(git ls-remote --exit-code origin refs/heads/master 2>/dev/null | awk 'NR == 1 { print $1 }')" || return 1
+  [[ "$remote_base" =~ ^[0-9a-f]{40}$ && "$local_base" == "$remote_base" ]]
+}
+
+local_receipt_is_accepted() {
+  python3 - "$repo_root" <<'PY'
+import importlib.util
+from pathlib import Path
+import sys
+
+repo = Path(sys.argv[1])
+source = repo / "scripts/release/verification_state.py"
+spec = importlib.util.spec_from_file_location("verification_state", source)
+assert spec and spec.loader
+state = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(state)
+flags = state.verify_local_receipt(repo, repo / state.RECEIPT_RELATIVE, require_context=True)
+raise SystemExit(0 if state.local_accepted(flags, require_context=True) else 1)
+PY
+}
+
 if [[ "${KUC_PUSH_CONFIRMED:-}" != "1" ]]; then
   cat >&2 <<'MESSAGE'
 KUC pre-push guard: push confirmation required.
@@ -18,5 +52,35 @@ MESSAGE
 fi
 
 echo "KUC pre-push guard: confirmation present; running release boundary guard."
-just kuc-guardrails
+branch="$(git branch --show-current)"
+origin_url="$(git remote get-url origin 2>/dev/null || true)"
+validation_scope="full"
+if [[ "${1:-}" == "origin" ]] && [[ "$branch" == release/ci-?* || "$branch" == release/recovery-?* ]] && [[ "$origin_url" =~ ^(https://github\.com/HiroyukiFuruno/katana-ui-core(\.git)?|git@github\.com:HiroyukiFuruno/katana-ui-core\.git|ssh://git@github\.com/HiroyukiFuruno/katana-ui-core\.git)$ ]] && [[ -z "$(git status --porcelain)" ]] && single_head_update_matches_branch && origin_master_is_current; then
+  base="$(git rev-parse --verify refs/remotes/origin/master^{commit} 2>/dev/null || true)"
+  head="$(git rev-parse HEAD)"
+  classified="$(python3 scripts/release/validation_scope.py --base "$base" --head "$head" 2>/dev/null || true)"
+  if [[ "$classified" == "automation" ]]; then
+    validation_scope="automation"
+  fi
+fi
+
+if [[ "$validation_scope" == "full" ]] && [[ "${1:-}" == "origin" ]] && [[ "$branch" == release/v?* ]] && [[ "$origin_url" =~ ^(https://github\.com/HiroyukiFuruno/katana-ui-core(\.git)?|git@github\.com:HiroyukiFuruno/katana-ui-core\.git|ssh://git@github\.com/HiroyukiFuruno/katana-ui-core\.git)$ ]] && [[ -z "$(git status --porcelain)" ]] && single_head_update_matches_branch && origin_master_is_current && local_receipt_is_accepted; then
+  validation_scope="receipt"
+fi
+
+case "$validation_scope" in
+  automation)
+  echo "KUC pre-push guard: scoped automation validation."
+  python3 scripts/release/check-scoped-validation.py --base "$base" --head "$head"
+  ;;
+  receipt)
+  echo "KUC pre-push guard: reusing accepted local verification receipt."
+  ;;
+  full)
+  just kuc-guardrails
+  ;;
+  *)
+  exit 1
+  ;;
+esac
 printf '%s\n' "$push_updates" | bash scripts/hooks/kuc-hook-dispatcher.sh pre-push "${1:-}"

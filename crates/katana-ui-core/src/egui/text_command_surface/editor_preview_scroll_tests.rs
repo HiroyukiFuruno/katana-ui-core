@@ -101,11 +101,11 @@ fn accesskit_scroll(node: egui::accesskit::NodeId, action: egui::accesskit::Acti
     })
 }
 
-fn wheel(delta: f32, point: egui::Pos2) -> Vec<egui::Event> {
+fn wheel_with_unit(delta: f32, unit: egui::MouseWheelUnit, point: egui::Pos2) -> Vec<egui::Event> {
     vec![
         egui::Event::PointerMoved(point),
         egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Point,
+            unit,
             phase: egui::TouchPhase::Move,
             delta: egui::vec2(0.0, delta),
             source: egui::MouseWheelSource::Unknown,
@@ -114,17 +114,12 @@ fn wheel(delta: f32, point: egui::Pos2) -> Vec<egui::Event> {
     ]
 }
 
+fn wheel(delta: f32, point: egui::Pos2) -> Vec<egui::Event> {
+    wheel_with_unit(delta, egui::MouseWheelUnit::Point, point)
+}
+
 fn line_wheel(lines: f32, point: egui::Pos2) -> Vec<egui::Event> {
-    vec![
-        egui::Event::PointerMoved(point),
-        egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Line,
-            phase: egui::TouchPhase::Move,
-            delta: egui::vec2(0.0, lines),
-            source: egui::MouseWheelSource::Unknown,
-            modifiers: egui::Modifiers::NONE,
-        },
-    ]
+    wheel_with_unit(lines, egui::MouseWheelUnit::Line, point)
 }
 
 #[test]
@@ -234,7 +229,17 @@ fn fit_disabled_small_content_and_wheel_outside_do_not_scroll() {
 fn back_to_top_pointer_click_is_once_and_hides_button() {
     let ctx = egui::Context::default();
     let image = lease(500);
-    frame(&ctx, &image, wheel(-160.0, egui::pos2(50.0, 50.0)));
+    let at_threshold = frame(
+        &ctx,
+        &image,
+        wheel(-(TOP_THRESHOLD as f32), egui::pos2(50.0, 50.0)),
+    )
+    .expect("threshold scroll");
+    assert_eq!(at_threshold.offset, TOP_THRESHOLD as f32);
+    assert!(!at_threshold.back_to_top_visible);
+    let past_threshold =
+        frame(&ctx, &image, wheel(-1.0, egui::pos2(50.0, 50.0))).expect("past threshold scroll");
+    assert!(past_threshold.back_to_top_visible);
     let point = button_bounds(egui::Rect::from_min_size(
         egui::Pos2::ZERO,
         egui::vec2(PREVIEW_WIDTH, 100.0),
@@ -284,3 +289,6 @@ fn unrelated_accesskit_actions_remain_available_after_preview_scroll_input() {
         )))
     );
 }
+
+#[path = "editor_preview_scroll_wheel_unit_tests.rs"]
+mod wheel_unit_tests;

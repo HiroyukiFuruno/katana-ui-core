@@ -51,7 +51,10 @@ class CoverageCiStorageTests(unittest.TestCase):
             )
             subprocess.run(
                 ["cargo", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")],
-                check=True, capture_output=True, text=True,
+                check=True,
+                capture_output=True,
+                text=True,
+                env={key: value for key, value in os.environ.items() if key != "CARGO_TARGET_DIR"},
             )
             target = fixture / "target" / "debug" / "build" / "egui"
             target.mkdir(parents=True)

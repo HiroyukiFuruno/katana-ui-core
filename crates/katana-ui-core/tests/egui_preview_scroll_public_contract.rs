@@ -3,14 +3,20 @@ use katana_ui_core::egui::text_command_surface::{
     EditorViewportProjectionLease, EguiTextCommandSurfaceHostProjectionEncoder,
     EguiTextCommandSurfaceHostProjectionLease, EguiTextCommandSurfaceHostRoot,
     EguiTextCommandSurfaceHostRootFrame, EguiTextCommandSurfacePresentation,
-    EguiTextCommandSurfaceRootFactory, NavigationActionPort, NavigationEntry, NavigationPortError,
-    NavigationTarget, PreviewControlsProjectionLease, PreviewOperation, TextCommandSurfaceStyle,
+    EguiTextCommandSurfaceRootEventTransport, EguiTextCommandSurfaceRootFactory,
+    KucRootEventBatchContext, KucRootEventBatchForwarder, NavigationActionPort, NavigationEntry,
+    NavigationPortError, NavigationTarget, PreviewControlsProjectionLease, PreviewOperation,
+    TextCommandSurfaceStyle,
 };
 use katana_ui_core::{
     atom::TextArea,
     render_model::{UiImageSurfaceProps, UiTextSpan},
-    text_surface::{TextSurface, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport},
+    text_surface::{
+        TextSurface, TextSurfaceEvent, TextSurfaceFocusRequest, TextSurfaceFocusRequestToken,
+        TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
+    },
 };
+use std::{cell::RefCell, rc::Rc};
 
 fn projection(revision: u64) -> EguiTextCommandSurfaceHostProjectionLease {
     projection_with_controls(revision, false)
@@ -20,14 +26,37 @@ fn projection_with_controls(
     revision: u64,
     include_outline: bool,
 ) -> EguiTextCommandSurfaceHostProjectionLease {
+    projection_with_input_observation(revision, include_outline, false, None)
+}
+
+fn projection_with_input_observation(
+    revision: u64,
+    include_outline: bool,
+    request_document_focus: bool,
+    text_events: Option<Rc<RefCell<Vec<TextSurfaceEvent>>>>,
+) -> EguiTextCommandSurfaceHostProjectionLease {
     let text = TextSurface::new(TextSurfaceProps::new(
-        TextArea::new("editor").value("日本語 body"),
+        TextArea::new("editor").value(if request_document_focus {
+            (0..64)
+                .map(|line| format!("document line {line}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            "日本語 body".to_owned()
+        }),
         Vec::<UiTextSpan>::new(),
         TextSurfaceViewport::new(0, 0, 320, 180),
     ));
+    let mut text = TextSurfacePresentation::from_props(text.props());
+    if request_document_focus {
+        text.focus_request = Some(TextSurfaceFocusRequest::new(
+            TextSurfaceFocusRequestToken::new("preview-wheel-document-focus"),
+            true,
+        ));
+    }
     let presentation = EguiTextCommandSurfacePresentation {
         text_state_id: None,
-        text: TextSurfacePresentation::from_props(text.props()),
+        text,
         toolbar: None,
         floating: None,
         search: None,
@@ -55,9 +84,29 @@ fn projection_with_controls(
             TextCommandSurfaceStyle::standard().expect("style"),
         )
         .expect("token"),
-        |_| Ok(None),
+        move |batch: KucRootEventBatchContext| {
+            if let Some(text_events) = &text_events {
+                text_events
+                    .borrow_mut()
+                    .extend_from_slice(batch.text_events());
+            }
+            Ok(None)
+        },
     )
     .with_editor_viewport(viewport)
+}
+
+struct Forwarder;
+
+impl KucRootEventBatchForwarder for Forwarder {
+    type Error = ();
+
+    fn forward_root_event_batch(
+        &mut self,
+        _: EguiTextCommandSurfaceRootEventTransport,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
 }
 
 struct OutlinePort;
@@ -104,9 +153,9 @@ fn frame(
     full.textures_delta.clear();
     (output.expect("frame"), full)
 }
-fn wheel(delta: f32) -> Vec<egui::Event> {
+fn wheel_at(point: egui::Pos2, delta: f32) -> Vec<egui::Event> {
     vec![
-        egui::Event::PointerMoved(egui::pos2(700.0, 300.0)),
+        egui::Event::PointerMoved(point),
         egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             phase: egui::TouchPhase::Move,
@@ -115,6 +164,22 @@ fn wheel(delta: f32) -> Vec<egui::Event> {
             modifiers: egui::Modifiers::NONE,
         },
     ]
+}
+
+fn wheel(delta: f32) -> Vec<egui::Event> {
+    wheel_at(egui::pos2(700.0, 300.0), delta)
+}
+
+fn forward(frame: &EguiTextCommandSurfaceHostRootFrame) {
+    frame
+        .forward_events_once(&mut Forwarder)
+        .expect("forward root events once");
+}
+
+fn contains_document_scroll(events: &[TextSurfaceEvent]) -> bool {
+    events
+        .iter()
+        .any(|event| matches!(event, TextSurfaceEvent::Scrolled { .. }))
 }
 fn key(key: egui::Key) -> egui::Event {
     egui::Event::Key {
@@ -363,4 +428,39 @@ fn published_root_outline_wheel_does_not_scroll_the_underlying_preview() {
                 .iter()
                 .any(|(_, node)| node.label() == Some("outline entry 8")))
     );
+}
+
+#[test]
+fn published_root_wheel_routes_only_to_the_hovered_document_or_preview() {
+    let text_events = Rc::new(RefCell::new(Vec::new()));
+    let mut root = EguiTextCommandSurfaceRootFactory::new()
+        .retain_with_lease(projection_with_input_observation(
+            1,
+            false,
+            true,
+            Some(text_events.clone()),
+        ))
+        .expect("root");
+    let context = egui::Context::default();
+    let _ = frame(&context, &mut root, Vec::new());
+    let document_point = egui::pos2(200.0, 300.0);
+    let preview_point = egui::pos2(700.0, 300.0);
+
+    let (document_scrolled, _) = frame(&context, &mut root, wheel_at(document_point, -80.0));
+    forward(&document_scrolled);
+    assert!(contains_document_scroll(&text_events.borrow()));
+    text_events.borrow_mut().clear();
+
+    let (preview_scrolled, _) = frame(&context, &mut root, wheel_at(preview_point, -100.0));
+    forward(&preview_scrolled);
+    assert_eq!(preview_scrolled.preview_scroll_offset(), Some(100.0));
+    assert!(
+        !contains_document_scroll(&text_events.borrow()),
+        "wheel over preview must not scroll the focused document"
+    );
+
+    let (document_rescrolled, _) = frame(&context, &mut root, wheel_at(document_point, -80.0));
+    forward(&document_rescrolled);
+    assert_eq!(document_rescrolled.preview_scroll_offset(), Some(100.0));
+    assert!(contains_document_scroll(&text_events.borrow()));
 }

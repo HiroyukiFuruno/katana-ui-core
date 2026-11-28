@@ -7,6 +7,9 @@ mod tests {
     use crate::egui::artifact_compositor::ArtifactCompositeError;
     use crate::egui::context_menu::{ContextMenuPresentation, ContextMenuPresentationItem};
     use crate::egui::text_command_surface::EguiTextCommandSurfaceArtifactError;
+    use crate::egui::text_command_surface::{
+        EditorViewportProjectionLease, EguiTextCommandSurfaceChild,
+    };
     use crate::molecule::command_chrome::{
         CommandChromeAction, CommandChromeFamilyId, CommandChromeToolbar,
         FloatingCommandToolbarVisibility,
@@ -16,6 +19,8 @@ mod tests {
         SearchResultSummaryTemplate,
     };
     use crate::molecule::structured::SearchControlStrip;
+    use crate::render_model::UiImageSurfaceProps;
+
     use crate::text_surface::{TextSurface, TextSurfaceProps, TextSurfaceViewport};
 
     fn base_root() -> EguiTextCommandSurfaceRoot {
@@ -23,6 +28,96 @@ mod tests {
             CommandChromeToolbar::new().action(CommandChromeAction::new("base", "基準")),
         );
         EguiTextCommandSurfaceRoot::with_identity("base-root", surface).expect("base fixture root")
+    }
+
+    fn preview_lease() -> EditorViewportProjectionLease {
+        EditorViewportProjectionLease::new(
+            UiImageSurfaceProps::new("root-composite-preview", 100, 900, vec![255; 100 * 900 * 4])
+                .expect("preview"),
+        )
+        .with_scrollable_preview(50)
+    }
+
+    fn root_frame(
+        context: &egui::Context,
+        root: &mut EguiTextCommandSurfaceRoot,
+        events: Vec<egui::Event>,
+    ) -> (egui::FullOutput, EguiTextCommandSurfaceRootOutput) {
+        let style = TextCommandSurfaceStyle::standard().expect("style");
+        let mut result = None;
+        let mut output = context.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(640.0, 360.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| result = Some(root.show(ui, &style)),
+        );
+        output.textures_delta.clear();
+        (output, result.expect("root frame").expect("root output"))
+    }
+
+    fn back_to_top_bounds(output: &egui::FullOutput) -> egui::Rect {
+        output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .and_then(|update| {
+                update.nodes.iter().find_map(|(_, node)| {
+                    (node.role() == egui::accesskit::Role::Button
+                        && node.label() == Some("先頭へ戻る"))
+                    .then(|| node.bounds())
+                    .flatten()
+                })
+            })
+            .map(|bounds| {
+                egui::Rect::from_min_max(
+                    egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+                    egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+                )
+            })
+            .expect("back-to-top AccessKit bounds")
+    }
+
+    #[test]
+    fn root_composite_orders_and_renders_the_scrolled_back_to_top_preview() {
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut root = base_root();
+        root.attach_editor_viewport(preview_lease());
+        let (_, initial) = root_frame(&context, &mut root, Vec::new());
+        let (platform, scrolled) = root_frame(
+            &context,
+            &mut root,
+            vec![
+                egui::Event::PointerMoved(egui::pos2(480.0, 180.0)),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    phase: egui::TouchPhase::Move,
+                    delta: egui::vec2(0.0, -100.0),
+                    source: egui::MouseWheelSource::Unknown,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        let button_bounds = back_to_top_bounds(&platform);
+        assert!(button_bounds.min.x >= 0.0 && button_bounds.max.x <= 640.0);
+        assert!(button_bounds.min.y >= 0.0 && button_bounds.max.y <= 360.0);
+        let text = scrolled
+            .artifact_order()
+            .iter()
+            .position(|child| *child == EguiTextCommandSurfaceChild::Text)
+            .expect("text artifact");
+        let preview = scrolled
+            .artifact_order()
+            .iter()
+            .position(|child| *child == EguiTextCommandSurfaceChild::Preview)
+            .expect("preview artifact");
+        assert!(text < preview);
+        assert_ne!(initial.rgba_pixels(), scrolled.rgba_pixels());
     }
 
     #[test]

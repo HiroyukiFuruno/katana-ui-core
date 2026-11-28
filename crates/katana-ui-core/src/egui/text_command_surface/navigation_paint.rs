@@ -31,12 +31,18 @@ pub(super) fn ui_rect(rect: egui::Rect) -> UiRect {
 
 impl NavigationPainter {
     pub(super) fn new() -> Self {
+        Self::with_resources(&PlatformTextRasterResources::new(
+            PlatformTextRasterConfig::default(),
+        ))
+    }
+
+    pub(super) fn with_resources(resources: &PlatformTextRasterResources) -> Self {
         Self {
-            rasterizer: PlatformTextRasterResources::new(PlatformTextRasterConfig::default())
-                .rasterizer(),
+            rasterizer: resources.rasterizer(),
             textures: RgbaTextureCache::new(DEFAULT_TEXTURE_CACHE_CAPACITY),
         }
     }
+
     pub(super) fn label(
         &mut self,
         ui: &egui::Ui,
@@ -57,6 +63,30 @@ impl NavigationPainter {
         label: &str,
         style: &TextCommandSurfaceStyle,
     ) -> Result<(), String> {
+        self.paint_label(ui, plan, bounds, clip_bounds, label, style, false)
+    }
+
+    pub(super) fn centered_label(
+        &mut self,
+        ui: &egui::Ui,
+        plan: &mut TextSurfacePaintPlan,
+        bounds: egui::Rect,
+        label: &str,
+        style: &TextCommandSurfaceStyle,
+    ) -> Result<(), String> {
+        self.paint_label(ui, plan, bounds, bounds, label, style, true)
+    }
+
+    fn paint_label(
+        &mut self,
+        ui: &egui::Ui,
+        plan: &mut TextSurfacePaintPlan,
+        bounds: egui::Rect,
+        clip_bounds: egui::Rect,
+        label: &str,
+        style: &TextCommandSurfaceStyle,
+        centered: bool,
+    ) -> Result<(), String> {
         let scale = ui.ctx().pixels_per_point();
         let raster = self
             .rasterizer
@@ -73,7 +103,12 @@ impl NavigationPainter {
             self.textures
                 .texture_for_rgba(ui.ctx(), &identity, raster.width, raster.height, &rgba);
         let (width, height) = LogicalRasterExtent::size(&raster, scale);
-        let image = egui::Rect::from_min_size(bounds.min, egui::vec2(width as f32, height as f32));
+        let size = egui::vec2(width as f32, height as f32);
+        let image = if centered {
+            egui::Rect::from_center_size(bounds.center(), size)
+        } else {
+            egui::Rect::from_min_size(bounds.min, size)
+        };
         ui.painter().with_clip_rect(clip_bounds).image(
             handle.id(),
             image,

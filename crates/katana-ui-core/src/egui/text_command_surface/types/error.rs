@@ -33,6 +33,7 @@ pub enum EguiTextCommandSurfaceError {
     Chrome(EguiCommandChromeError),
     ContextMenu(ContextMenuAdapterError),
     ContextMenuEnabledResolver(KucContextMenuEnabledResolverError),
+    Preview(String),
     TabStrip {
         message: String,
     },
@@ -134,6 +135,7 @@ impl std::fmt::Display for EguiTextCommandSurfaceError {
                     "text-command context-menu enabled resolver failed: {error}"
                 )
             }
+            Self::Preview(message) => write!(formatter, "text-command preview failed: {message}"),
             Self::TabStrip { message } => {
                 write!(formatter, "text-command tab strip failed: {message}")
             }

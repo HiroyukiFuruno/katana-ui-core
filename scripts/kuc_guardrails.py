@@ -2377,6 +2377,9 @@ class KucGuardrails:
         has_consumer_guardrail_dependency = any(
             line.startswith("kuc-guardrails:") and "consumer-app-contract" in line
             for line in lines
+        ) or (
+            'full) just kuc-guardrails-full' in source
+            and any(line.startswith("kuc-guardrails-full:") and "consumer-app-contract" in line for line in lines)
         )
         has_consumer_release_dependency = any(
             line.startswith("release-readiness-check:")

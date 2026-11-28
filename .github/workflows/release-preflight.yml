@@ -4,17 +4,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'Justfile'
-      - '.github/workflows/**'
-      - '.gitattributes'
-      - 'README.md'
-      - 'docs/**'
-      - 'openspec/**'
-      - 'scripts/**'
 
 permissions:
   contents: read
@@ -28,7 +17,37 @@ env:
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
+  validation-scope:
+    name: Validation scope
+    runs-on: ubuntu-24.04
+    outputs:
+      scope: ${{ steps.classify.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: classify
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          scope=full
+          if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
+            candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
+            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; }; then scope="$candidate"; fi
+          fi
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = full
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
   preflight:
+    name: preflight
+    needs: validation-scope
+    if: needs.validation-scope.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -52,6 +71,9 @@ jobs:
 
       - name: Install just
         uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+
+      - name: Check release evidence fixtures before the full gate
+        run: python3 scripts/test_receipt_refresh_subprocess.py
 
       - name: Install ast-lint
         run: just ast-lint-install
@@ -164,3 +186,34 @@ jobs:
           path: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
           if-no-files-found: error
           archive: true
+
+  scoped-preflight:
+    name: preflight
+    needs: validation-scope
+    if: needs.validation-scope.outputs.scope != 'full'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install just for scoped contracts
+        if: needs.validation-scope.outputs.scope == 'automation'
+        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+      - name: Recheck scoped source, trusted prior CI, and local contracts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          scope="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
+          test "$scope" = automation || test "$scope" = documentation
+          git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
+          if [ "$scope" = documentation ]; then python3 scripts/release/check-scoped-validation.py --documentation; else python3 scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"; fi
+      - name: Preserve release full-gate admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/assert-full-gate-admission.py

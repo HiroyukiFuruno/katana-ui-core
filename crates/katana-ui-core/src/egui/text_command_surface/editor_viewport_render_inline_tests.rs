@@ -14,6 +14,8 @@ fn split_layout_is_non_overlapping_and_preview_paints_real_rgba() {
     let context = egui::Context::default();
     let mut lease = lease();
     let mut texture = None;
+    let mut painter = NavigationPainter::new();
+    let style = TextCommandSurfaceStyle::standard().expect("style");
     let mut observed = None;
     let mut output = context.run_ui(egui::RawInput::default(), |ui| {
         let body = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0));
@@ -21,13 +23,18 @@ fn split_layout_is_non_overlapping_and_preview_paints_real_rgba() {
         assert!(layout.document.max.x < layout.preview.min.x);
         assert_eq!(layout.document.min, body.min);
         assert_eq!(layout.preview.max, body.max);
-        observed = Some(render_preview(
-            ui,
-            layout.preview,
-            &lease,
-            &mut texture,
-            [7, 8, 9, 255],
-        ));
+        observed = Some(
+            render_preview(
+                ui,
+                layout.preview,
+                &lease,
+                &mut texture,
+                &mut painter,
+                &style,
+                [7, 8, 9, 255],
+            )
+            .expect("preview output"),
+        );
     });
     output.textures_delta.clear();
     let observed = observed.expect("preview output");
@@ -153,9 +160,19 @@ fn preview_texture_is_freed_when_the_real_preview_identity_changes() {
     let context = egui::Context::default();
     let mut first = lease();
     let mut texture = None;
+    let mut painter = NavigationPainter::new();
+    let style = TextCommandSurfaceStyle::standard().expect("style");
     crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
-        let _ = render_preview(ui, rect, &first, &mut texture, [0, 0, 0, 255]);
+        let _ = render_preview(
+            ui,
+            rect,
+            &first,
+            &mut texture,
+            &mut painter,
+            &style,
+            [0, 0, 0, 255],
+        );
     });
     let old = texture.as_ref().expect("first texture").1;
     let changed =
@@ -164,7 +181,15 @@ fn preview_texture_is_freed_when_the_real_preview_identity_changes() {
     first.preview = changed;
     crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
-        let _ = render_preview(ui, rect, &first, &mut texture, [0, 0, 0, 255]);
+        let _ = render_preview(
+            ui,
+            rect,
+            &first,
+            &mut texture,
+            &mut painter,
+            &style,
+            [0, 0, 0, 255],
+        );
     });
     assert_ne!(texture.as_ref().expect("changed texture").1, old);
 }

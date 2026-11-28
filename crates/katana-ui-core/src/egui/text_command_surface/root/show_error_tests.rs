@@ -157,6 +157,9 @@ fn disabled_root_ignores_global_shortcut_and_keeps_menu_closed() {
     );
 }
 
+#[path = "show_error_tests/disabled_global_menu.rs"]
+mod disabled_global_menu;
+
 fn root() -> EguiTextCommandSurfaceRoot {
     let text = TextSurface::new(TextSurfaceProps::new(
         TextArea::new("global-error").value("body"),

@@ -98,6 +98,7 @@ pub struct EguiTextCommandSurfaceAdapter {
     pub(crate) status_bar: EguiStatusBarAdapter,
     pub(crate) diagnostics_list: EguiDiagnosticsListAdapter,
     pub(crate) preview_texture: Option<(String, egui::TextureId)>,
+    pub(super) preview_painter: super::navigation_paint::NavigationPainter,
 }
 
 impl EguiTextCommandSurfaceAdapter {
@@ -135,6 +136,8 @@ impl EguiTextCommandSurfaceAdapter {
             "root-diagnostics-list",
             &text_raster_resources,
         );
+        let preview_painter =
+            super::navigation_paint::NavigationPainter::with_resources(&text_raster_resources);
         Self {
             text,
             chrome,
@@ -151,6 +154,7 @@ impl EguiTextCommandSurfaceAdapter {
             status_bar,
             diagnostics_list,
             preview_texture: None,
+            preview_painter,
         }
     }
 }

@@ -69,22 +69,25 @@ pub(super) fn layout(
     Some(result)
 }
 
-pub(super) fn paint_back_to_top(ui: &egui::Ui, rect: egui::Rect, scroll: &PreviewScrollLayout) {
+pub(super) fn paint_back_to_top(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    scroll: &PreviewScrollLayout,
+    painter: &mut super::navigation_paint::NavigationPainter,
+    plan: &mut crate::egui::text_surface::TextSurfacePaintPlan,
+    style: &super::types::TextCommandSurfaceStyle,
+) -> Result<(), String> {
     if scroll.back_to_top_visible {
         let bounds = button_bounds(rect);
-        ui.painter().with_clip_rect(rect).rect_filled(
+        super::navigation_paint::NavigationPainter::background(
+            ui,
+            plan,
             bounds,
-            0.0,
-            ui.visuals().widgets.inactive.bg_fill,
+            style.chrome_paint.action_rgba,
         );
-        ui.painter().with_clip_rect(rect).text(
-            bounds.center(),
-            egui::Align2::CENTER_CENTER,
-            "先頭へ戻る",
-            egui::FontId::default(),
-            ui.visuals().text_color(),
-        );
+        painter.centered_label(ui, plan, bounds, "先頭へ戻る", style)?;
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -101,10 +104,10 @@ fn wheel_delta(ui: &egui::Ui, rect: egui::Rect, captured_by_outline: bool) -> f3
                 .filter_map(|event| match event {
                     egui::Event::MouseWheel { delta, unit, .. } => Some(
                         delta.y
-                            * if *unit == egui::MouseWheelUnit::Line {
-                                ACCESSIBLE_SCROLL_STEP
-                            } else {
-                                1.0
+                            * match unit {
+                                egui::MouseWheelUnit::Point => 1.0,
+                                egui::MouseWheelUnit::Line => ACCESSIBLE_SCROLL_STEP,
+                                egui::MouseWheelUnit::Page => rect.height(),
                             },
                     ),
                     _ => None,

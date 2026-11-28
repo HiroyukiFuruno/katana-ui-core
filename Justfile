@@ -89,14 +89,47 @@ consumer-app-contract:
     {{CARGO}} test -p katana-ui-core --test generic_rust_app_layout_contract --locked
     {{CARGO}} test -p katana-ui-core --test generic_rust_app_action_contract --locked
 
-# Run katana-ui-core specific guardrails
-kuc-guardrails: consumer-app-contract
+# pre-commit のscopeを分岐する。直接実行時は必ず従来の全量suiteを維持する。
+kuc-guardrails:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    requested_scope="${KUC_GUARDRAILS_SCOPE:-full}"
+    case "$requested_scope" in
+      full) just kuc-guardrails-full ;;
+      automation) just kuc-guardrails-automation ;;
+      documentation) just kuc-guardrails-documentation ;;
+      receipt) just kuc-guardrails-receipt ;;
+      *) echo "KUC guardrails: invalid requested scope '$requested_scope'." >&2; exit 1 ;;
+    esac
+
+# scoped変更でもKUC guard実体とscopeを独立して検証する。
+kuc-guardrails-automation:
+    python3 scripts/hooks/pre_commit_scope.py --assert automation
+    python3 scripts/assert-kuc-guardrails.py
+    python3 scripts/test_kuc_guardrails.py
+    python3 scripts/release/check-scoped-validation.py --staged
+
+kuc-guardrails-documentation:
+    python3 scripts/hooks/pre_commit_scope.py --assert documentation
+    python3 scripts/assert-kuc-guardrails.py
+    python3 scripts/test_kuc_guardrails.py
+    python3 scripts/release/check-scoped-validation.py --documentation
+
+kuc-guardrails-receipt:
+    python3 scripts/hooks/pre_commit_scope.py --assert receipt
+    python3 scripts/assert-kuc-guardrails.py
+    python3 scripts/test_kuc_guardrails.py
+
+# 既存のkatana-ui-core全量guardrail suiteを実行する。
+kuc-guardrails-full: consumer-app-contract
     python3 scripts/test_cargo_guard.py
     python3 scripts/test_coverage_xvfb.py
     python3 scripts/test_core_public_api_neutral.py
     python3 scripts/test_kuc_guardrails.py
     python3 scripts/test_native_ime_contract_ci.py
     python3 scripts/test_assert_v070_recovery.py
+    python3 scripts/test_release_validation_scope.py
+    python3 scripts/test_scoped_ci_contract.py
     python3 scripts/test_next_storybook_page_change.py
     python3 scripts/coverage/run-test-binaries.py --self-test
     python3 scripts/test_coverage_ci_storage.py
@@ -119,7 +152,11 @@ kuc-guardrails: consumer-app-contract
     python3 scripts/test_verify_release_target.py
     python3 scripts/test_verify_release_gate.py
     python3 scripts/test_verification_state.py
+    python3 scripts/test_review_admission_wait.py
+    python3 scripts/test_receipt_refresh.py
+    python3 scripts/test_receipt_refresh_subprocess.py
     python3 scripts/test_ci_verification_state.py
+    python3 scripts/test_pr_ci_full_gate.py
     python3 scripts/test_publication_admission.py
     python3 scripts/test_verify_reusable_release_evidence.py
     python3 scripts/test_release_cleanup.py
@@ -239,6 +276,10 @@ local-verification-pipeline: egui-adapter-contract native-ime-contract kuc-guard
 # 実終了結果から証跡を作り、sourceに結び付けて保存する。
 release-local-verification:
     {{PROXY}}python3 scripts/release/verification_state.py produce
+
+# workflowだけの変更は同等証跡と設定検査を再確認する。
+release-refresh-verification:
+    {{PROXY}}python3 scripts/release/verification_state.py refresh
 
 # PRを変更せず、不足している工程条件を調べる。
 release-state pr:

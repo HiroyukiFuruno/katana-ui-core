@@ -39,7 +39,7 @@ def _latest(entries: list[dict[str, Any]], repository: str, run_metadata: dict[s
     if not entries:
         return None
 
-    def sort_key(item: dict[str, Any]) -> tuple[str, int, int, int, str, str]:
+    def sort_key(item: dict[str, Any]) -> tuple[str, int, int, int, int, str, str]:
         url = item.get("detailsUrl")
         run_id = _run_id(url, repository)
         metadata = run_metadata.get(run_id or "", {})
@@ -48,6 +48,7 @@ def _latest(entries: list[dict[str, Any]], repository: str, run_metadata: dict[s
             str(metadata.get("created_at") or ""),
             int(metadata.get("run_attempt") or 0),
             int(run_id or 0),
+            int(item.get("conclusion") != "SKIPPED"),
             int(job_match.group(1)) if job_match else 0,
             str(item.get("startedAt") or ""),
             str(item.get("completedAt") or ""),

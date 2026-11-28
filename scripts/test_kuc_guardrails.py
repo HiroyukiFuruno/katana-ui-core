@@ -3388,6 +3388,17 @@ class KucGuardrailsTest(unittest.TestCase):
 
             self.assertEqual([], failures)
 
+    def test_scoped_dispatch_preserves_full_consumer_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "Justfile"
+            write_text(path, 'kuc-guardrails:\n    full) just kuc-guardrails-full ;;\nkuc-guardrails-full: consumer-app-contract\n')
+            failures = KucGuardrails(root).release_readiness_recipe_failures()
+            self.assertFalse(any("kuc-guardrails must depend on consumer-app-contract" in f for f in failures))
+            write_text(path, 'kuc-guardrails:\n    full) just kuc-guardrails-full ;;\nkuc-guardrails-full:\n')
+            failures = KucGuardrails(root).release_readiness_recipe_failures()
+            self.assertTrue(any("kuc-guardrails must depend on consumer-app-contract" in f for f in failures))
+
     def test_requires_kuc_guardrails_to_run_release_readiness(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -4363,7 +4374,7 @@ class KucGuardrailsTest(unittest.TestCase):
         self.assertEqual(
             workflow_step(test_and_build, "Install ffmpeg on Ubuntu"),
             "      - name: Install ffmpeg on Ubuntu\n"
-            "        if: matrix.os == 'ubuntu-24.04'\n"
+            "        if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'ubuntu-24.04'\n"
             "        run: bash scripts/ci/install-ffmpeg.sh",
         )
         self.assertLess(
@@ -4373,7 +4384,7 @@ class KucGuardrailsTest(unittest.TestCase):
         self.assertEqual(
             workflow_step(test_and_build, "Install ffmpeg on macOS"),
             "      - name: Install ffmpeg on macOS\n"
-            "        if: matrix.os == 'macos-latest'\n"
+            "        if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'macos-latest'\n"
             "        run: brew install ffmpeg",
         )
         self.assertLess(
@@ -4383,7 +4394,7 @@ class KucGuardrailsTest(unittest.TestCase):
         self.assertEqual(
             workflow_step(test_and_build, "Install ffmpeg on Windows"),
             "      - name: Install ffmpeg on Windows\n"
-            "        if: matrix.os == 'windows-latest'\n"
+            "        if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'windows-latest'\n"
             "        run: choco install ffmpeg --yes --no-progress",
         )
         self.assertLess(

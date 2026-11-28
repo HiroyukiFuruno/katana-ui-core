@@ -49,6 +49,10 @@ mod search;
 #[path = "composition_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "composition_preview_tests.rs"]
+mod preview_tests;
+
 fn begin_metrics_frame(
     adapter: &EguiTextCommandSurfaceAdapter,
     pixels_per_point: f32,

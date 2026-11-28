@@ -145,6 +145,14 @@ fn assert_input_child_errors() {
     );
     assert!(format!("{context_menu:?}").contains("ContextMenu"));
 
+    let preview = EguiTextCommandSurfaceError::Preview("raster failed".to_owned());
+    assert_eq!(
+        preview.to_string(),
+        "text-command preview failed: raster failed"
+    );
+    assert!(format!("{preview:?}").contains("Preview"));
+    assert!(format!("{context_menu:?}").contains("ContextMenu"));
+
     let tab_strip = EguiTextCommandSurfaceError::from(TabStripRetainedError::Port(
         TabStripProposalPortError::Rejected,
     ));

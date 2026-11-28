@@ -48,35 +48,8 @@ has_repo_issue_reference() {
     return 1
 }
 
-is_dependency_update_path() {
-    local path="$1"
-
-    case "$path" in
-        Cargo.lock|docs/dependency-policy.md|docs/release/*.md)
-            return 0
-            ;;
-        Cargo.toml|crates/*/Cargo.toml|crates/*/Cargo.lock)
-            return 0
-            ;;
-    esac
-
-    return 1
-}
-
-has_downstream_dependency_update_paths() {
-    local source="${1:-}"
-    local path
-
-    while IFS= read -r path; do
-        if [[ -z "$path" ]]; then
-            continue
-        fi
-        if is_dependency_update_path "$path"; then
-            return 0
-        fi
-    done <<< "$source"
-
-    return 1
+has_external_dependency_update() {
+    python3 scripts/hooks/has-external-cargo-dependency-update.py "$@"
 }
 
 has_dependency_evidence() {
@@ -136,7 +109,7 @@ dispatch_commit_msg() {
     fi
 
     staged_changes="$(git diff --name-only --cached)"
-    if [[ -n "$staged_changes" ]] && has_downstream_dependency_update_paths "$staged_changes"; then
+    if [[ -n "$staged_changes" ]] && has_external_dependency_update --staged; then
         if ! issue_evidence_for_message "$message"; then
             echo "KUC hook policy: downstream dependency updates require evidence in the referenced repository issue." >&2
             exit 1
@@ -152,8 +125,11 @@ commit_has_dependency_updates() {
         return 1
     fi
 
-    changed="$(git diff-tree --root --name-only --no-commit-id -r "$commit_sha" || true)"
-    has_downstream_dependency_update_paths "$changed"
+    if changed="$(git rev-parse "$commit_sha^" 2>/dev/null)"; then
+        has_external_dependency_update --base "$changed" --head "$commit_sha"
+    else
+        has_external_dependency_update --head "$commit_sha"
+    fi
 }
 
 dispatch_pre_push() {
@@ -174,8 +150,10 @@ dispatch_pre_push() {
             else
                 commit_list="$(git rev-list "$local_sha" --not --remotes)"
             fi
+        elif [[ -n "$PUSH_REMOTE_NAME" ]]; then
+            commit_list="$(git rev-list "$remote_sha".."$local_sha" --not --remotes="$PUSH_REMOTE_NAME")"
         else
-            commit_list="$(git rev-list "$remote_sha".."$local_sha")"
+            commit_list="$(git rev-list "$remote_sha".."$local_sha" --not --remotes)"
         fi
         trace "commits=$commit_list"
 
