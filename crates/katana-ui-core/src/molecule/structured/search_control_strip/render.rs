@@ -7,6 +7,20 @@ use crate::render_model::{
 
 pub(super) fn render(value: SearchControlStrip) -> UiNode {
     let result_summary = value.result_summary_model();
+    let mut node = render_base(&value, result_summary.clone());
+    if value.replace_mode != ReplaceMode::Hidden {
+        node = node
+            .child(replace_input(&value))
+            .child(replace_button("Replace", value.replace_mode))
+            .child(replace_button("Replace all", value.replace_mode));
+    }
+    for child in value.children {
+        node = node.child(child);
+    }
+    node
+}
+
+fn render_base(value: &SearchControlStrip, result_summary: String) -> UiNode {
     let props = UiSearchControlProps {
         query: value.query.clone(),
         match_case: value.options.match_case,
@@ -18,7 +32,7 @@ pub(super) fn render(value: SearchControlStrip) -> UiNode {
         replace_mode: value.replace_mode.into(),
         replace_value: value.replace_value.clone(),
     };
-    let mut node = UiNode::from_state(
+    UiNode::from_state(
         UiNodeKind::SearchControlStrip,
         value.label.clone(),
         value.state_id.clone(),
@@ -49,18 +63,7 @@ pub(super) fn render(value: SearchControlStrip) -> UiNode {
         "Next search result",
         value.result_count,
     ))
-    .child(Text::new(result_summary));
-
-    if value.replace_mode != ReplaceMode::Hidden {
-        node = node
-            .child(replace_input(&value))
-            .child(replace_button("Replace", value.replace_mode))
-            .child(replace_button("Replace all", value.replace_mode));
-    }
-    for child in value.children {
-        node = node.child(child);
-    }
-    node
+    .child(Text::new(result_summary))
 }
 
 fn option_button(kind: SearchOptionKind, enabled: bool) -> UiNode {

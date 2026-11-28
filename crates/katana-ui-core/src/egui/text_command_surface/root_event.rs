@@ -8,6 +8,8 @@ pub use effect::{
     KucOpaqueHostEffectBatch, KucOpaqueHostEffectError, KucRootEffectRouter,
     KucRootEventBatchForwarder,
 };
+mod dispatch_children;
+mod dispatch_receipt;
 mod dispatcher;
 mod global_guard;
 use global_guard::GlobalActionGuard;
@@ -77,6 +79,7 @@ struct RootEventPayload {
     status_bar: Option<Vec<StatusBarEvent>>,
     diagnostics_list: Option<Vec<DiagnosticsListEvent>>,
     source_address_submissions: Vec<SourceAddressSubmission>,
+    navigation_submissions: Vec<super::super::navigation_projection::NavigationSubmission>,
 }
 
 /// Opaque one-shot transport token. It has no consumer-visible semantic accessors.
@@ -113,6 +116,7 @@ pub struct EguiTextCommandSurfaceRootEventDispatchReceipt {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum EguiTextCommandSurfaceRootEventBatchDispatchError<DispatcherError> {
+    NavigationPort(super::super::navigation_projection::NavigationPortError),
     AlreadyConsumed,
     Dispatcher(DispatcherError),
     OpaqueHostEffect,

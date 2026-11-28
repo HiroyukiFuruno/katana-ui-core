@@ -37,7 +37,7 @@ fn context_returns_the_session_egui_context() {
     let session =
         KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())
             .expect("platform emoji font must be installed for the root contract");
-    let id = egui::Id::new("native-session-context-contract");
+    let id = egui::Id::unique("native-session-context-contract");
     session
         .context()
         .data_mut(|data| data.insert_temp(id, 17_u32));
@@ -76,7 +76,7 @@ fn observation_rejects_a_tree_without_an_accesskit_text_input_node() {
         .expect("root frame must render");
     let update = egui::accesskit::TreeUpdate {
         nodes: vec![],
-        tree: Some(egui::accesskit::Tree {
+        tree: Some(egui::accesskit::TreeInfo {
             root: 0.into(),
             toolkit_name: None,
             toolkit_version: None,

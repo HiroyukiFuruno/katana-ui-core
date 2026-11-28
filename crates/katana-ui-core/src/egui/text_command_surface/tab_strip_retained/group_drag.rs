@@ -43,18 +43,7 @@ impl TabStripRetainedState {
             .input(|input| input.pointer.latest_pos())
             .unwrap_or(drag.pointer);
         let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
-        let pointer_released = ui.input(|input| {
-            input.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::PointerButton {
-                        button: egui::PointerButton::Primary,
-                        pressed: false,
-                        ..
-                    }
-                )
-            })
-        });
+        let pointer_released = Self::primary_drag_released(ui);
         let release = std::mem::take(&mut self.group_drag_release_pending) || pointer_released;
         if escape || release {
             let destination = (!escape)
@@ -137,6 +126,13 @@ impl TabStripRetainedState {
                 });
             }
         }
+        self.end_of_strip_group_drop(pointer, strip_bounds)
+    }
+    fn end_of_strip_group_drop(
+        &self,
+        pointer: egui::Pos2,
+        strip_bounds: egui::Rect,
+    ) -> Option<TabStripResolvedGroupDrop> {
         let rightmost = self
             .group_drag_candidates
             .iter()

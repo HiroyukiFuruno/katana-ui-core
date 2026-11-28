@@ -85,23 +85,37 @@ fn selection_list_preview_action_updates_list_state() {
 fn selection_list_live_hover_focus_keyboard_and_scroll_use_core_paths() {
     let mut state = page_state();
     let target = preview_detail::component_action_hit_rect(PAGE);
-    let before_hover = render_state(&state);
-    assert!(apply_hover_at(&mut state, target.x + 1, target.y + 1));
-    let after_hover = render_state(&state);
+    assert_selection_list_hover(&mut state, target);
+    assert_selection_list_focus(&mut state, target);
+    assert_selection_list_keyboard(&mut state);
+    assert_selection_list_scroll(&mut state, target);
+}
 
+fn assert_selection_list_hover(
+    state: &mut StorybookWindowState,
+    target: super::layout_metrics::LayoutRect,
+) {
+    let before = render_state(state);
+    assert!(apply_hover_at(state, target.x + 1, target.y + 1));
+    let after = render_state(state);
     assert_eq!("selection_list_hover", state.screen_state.last_action);
     assert_eq!("hover_start", state.screen_state.last_event);
     assert_eq!("hover=true", state.screen_state.state_label);
     assert!(state.screen_state.selection.selection_list_hovered);
-    assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
 
-    let before_focus = render_state(&state);
+fn assert_selection_list_focus(
+    state: &mut StorybookWindowState,
+    target: super::layout_metrics::LayoutRect,
+) {
+    let before = render_state(state);
     assert!(focus_clickable_at_for_audit(
-        &mut state,
+        state,
         target.x + 1,
         target.y + 1
     ));
-    let after_focus = render_state(&state);
+    let after = render_state(state);
 
     assert_eq!("selection_list_focus", state.screen_state.last_action);
     assert_eq!("focus", state.screen_state.last_event);
@@ -114,11 +128,13 @@ fn selection_list_live_hover_focus_keyboard_and_scroll_use_core_paths() {
         Some(0),
         state.screen_state.selection.selection_list_focus_index
     );
-    assert!(component_body_pixel_diff(PAGE, &before_focus, &after_focus) > 0);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
 
-    let before_keyboard = render_state(&state);
-    assert!(apply_clickable_keyboard_activation_for_audit(&mut state));
-    let after_keyboard = render_state(&state);
+fn assert_selection_list_keyboard(state: &mut StorybookWindowState) {
+    let before = render_state(state);
+    assert!(apply_clickable_keyboard_activation_for_audit(state));
+    let after = render_state(state);
 
     assert_eq!(
         "selection_list_keyboard_next",
@@ -133,21 +149,26 @@ fn selection_list_live_hover_focus_keyboard_and_scroll_use_core_paths() {
         Some(1),
         state.screen_state.selection.selection_list_focus_index
     );
-    assert!(component_body_pixel_diff(PAGE, &before_keyboard, &after_keyboard) > 0);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
 
-    let before_scroll = render_state(&state);
+fn assert_selection_list_scroll(
+    state: &mut StorybookWindowState,
+    target: super::layout_metrics::LayoutRect,
+) {
+    let before = render_state(state);
     assert!(apply_selection_list_scroll_for_audit(
-        &mut state,
+        state,
         target.x + 1,
         target.y + 1
     ));
-    let after_scroll = render_state(&state);
+    let after = render_state(state);
 
     assert_eq!("selection_list_scroll", state.screen_state.last_action);
     assert_eq!("scroll_by", state.screen_state.last_event);
     assert_eq!("scroll=1", state.screen_state.state_label);
     assert_eq!(1, state.screen_state.selection.selection_list_scroll_offset);
-    assert!(component_body_pixel_diff(PAGE, &before_scroll, &after_scroll) > 0);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
 }
 
 #[test]

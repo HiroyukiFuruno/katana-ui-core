@@ -136,6 +136,7 @@ fn real_egui_pointer_keyboard_scroll_and_clipboard_history_are_typed()
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, SCROLL_DELTA_Y),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ],
@@ -291,6 +292,7 @@ fn actual_egui_wheel_scroll_moves_the_shared_surface_layout_inside_a_stable_view
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, LINE_HEIGHT),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ],
@@ -353,6 +355,7 @@ fn actual_egui_wheel_scroll_clamps_to_content_extents_without_moving_the_viewpor
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
         egui::Rect::from_min_size(
@@ -393,6 +396,7 @@ fn actual_egui_wheel_scroll_clamps_to_content_extents_without_moving_the_viewpor
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, -4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
         egui::Rect::from_min_size(
@@ -435,6 +439,7 @@ fn actual_egui_scroll_shares_coordinates_with_ime_preedit() -> Result<(), EguiTe
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
     )?;
@@ -516,6 +521,7 @@ fn actual_egui_viewport_measurement_uses_available_region_and_preserves_interact
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 64.0)),
@@ -616,6 +622,7 @@ fn actual_egui_viewport_measurement_with_pointer_focus_preserves_scroll_ime_acce
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, SCROLL_DELTA_Y),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ],
@@ -698,6 +705,7 @@ fn actual_egui_scrolled_pointer_hit_test_and_ime_commit_share_one_surface_layout
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
     )?;
@@ -809,6 +817,7 @@ fn controlled_text_surface_sync_preserves_raw_input_ime_focus_scroll_and_accessk
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
     )?;
@@ -935,6 +944,7 @@ fn controlled_automatic_gutter_uses_raw_input_layout_for_scroll_and_accesskit()
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 4_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::default(),
         }],
         egui::Rect::from_min_size(
@@ -1302,6 +1312,24 @@ fn actual_egui_automatic_gutter_active_hover_state_tracks_caret_controlled_hover
         .bounds()
         .expect("active gutter accesskit node has bounds");
     assert_eq!(matching_bounds.y0, f64::from(active_row.bounds.y));
+    let marker_bounds = active_row
+        .marker_bounds
+        .expect("range marker row must expose marker bounds");
+    let (marker_hover, marker_press, marker_click) = complete_primary_click(
+        &context,
+        &mut adapter,
+        &mut surface,
+        center_bounds(marker_bounds),
+    )?;
+    assert_no_gutter_activation(&marker_hover);
+    assert_no_gutter_activation(&marker_press);
+    assert!(marker_click.events.iter().any(|event| {
+        matches!(
+            event,
+            TextSurfaceEvent::GutterMarkerActivated { logical_row: 1, marker_id }
+                if marker_id == "gutter.star-marker"
+        )
+    }));
 
     let (_, scrolled) = run_frame_with_full_output_and_paint_style(
         &context,
@@ -1313,6 +1341,7 @@ fn actual_egui_automatic_gutter_active_hover_state_tracks_caret_controlled_hover
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, 48.0),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ],
@@ -1329,28 +1358,6 @@ fn actual_egui_automatic_gutter_active_hover_state_tracks_caret_controlled_hover
             } if *event_scroll_y == scroll_y
         )
     }));
-
-    let marker = scrolled
-        .record
-        .frame
-        .gutter
-        .iter()
-        .find(|row| row.marker_id.as_deref() == Some("gutter.star-marker"))
-        .expect("range marker row must still exist");
-    let marker_bounds = marker
-        .marker_bounds
-        .expect("range marker row must expose marker bounds");
-    let marker_click = run_frame_with_paint_style(
-        &context,
-        &mut adapter,
-        &mut surface,
-        vec![pointer_button(center_bounds(marker_bounds), true)],
-        &paint_style,
-    )?;
-    assert!(marker_click
-        .events
-        .iter()
-        .any(|event| matches!(event, TextSurfaceEvent::GutterMarkerActivated { logical_row: 1, marker_id } if marker_id == "gutter.star-marker")));
 
     let replaced_source = format!("先頭\n{source}");
     let mut replacement = TextSurfacePresentation::from_props(surface.props());
@@ -1437,6 +1444,16 @@ fn actual_egui_automatic_gutter_active_hover_state_tracks_caret_controlled_hover
         .find(|node| {
             node.role() == egui::accesskit::Role::Button
                 && node.label() == Some(hovered_target.label.as_str())
+                && node.bounds().is_some_and(|bounds| {
+                    bounds.x0 == f64::from(hovered_target.bounds.x)
+                        && bounds.x1
+                            == f64::from(
+                                hovered_target
+                                    .bounds
+                                    .x
+                                    .saturating_add_unsigned(hovered_target.bounds.width),
+                            )
+                })
         })
         .expect("hovered gutter row must be published as an AccessKit node");
     let replacement_bounds = replacement_node
@@ -1561,12 +1578,10 @@ fn actual_egui_range_icon_marker_owns_bounds_hits_accesskit_and_artifact()
     );
 
     let marker_point = center_bounds(marker_bounds);
-    let marker_click = run_frame(
-        &context,
-        &mut adapter,
-        &mut surface,
-        vec![pointer_button(marker_point, true)],
-    )?;
+    let (marker_hover, marker_press, marker_click) =
+        complete_primary_click(&context, &mut adapter, &mut surface, marker_point)?;
+    assert_no_gutter_activation(&marker_hover);
+    assert_no_gutter_activation(&marker_press);
     assert_eq!(
         [TextSurfaceEvent::GutterMarkerActivated {
             logical_row: gutter.logical_row,
@@ -1575,12 +1590,10 @@ fn actual_egui_range_icon_marker_owns_bounds_hits_accesskit_and_artifact()
         marker_click.events.as_slice()
     );
     let row_point = egui::pos2(gutter.bounds.x as f32 + 1.0, gutter.bounds.y as f32 + 1.0);
-    let row_click = run_frame(
-        &context,
-        &mut adapter,
-        &mut surface,
-        vec![pointer_button(row_point, true)],
-    )?;
+    let (row_hover, row_press, row_click) =
+        complete_primary_click(&context, &mut adapter, &mut surface, row_point)?;
+    assert_no_gutter_activation(&row_hover);
+    assert_no_gutter_activation(&row_press);
     assert_eq!(
         [TextSurfaceEvent::GutterRowActivated {
             logical_row: gutter.logical_row,
@@ -1724,6 +1737,7 @@ fn controlled_scroll_requests_are_layout_resolved_idempotent_and_artifacted()
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, -LINE_HEIGHT),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ],
@@ -1978,6 +1992,7 @@ fn actual_raw_input_shift_f10_requests_the_keyboard_context_target()
     let context = egui::Context::default();
     let mut adapter = EguiTextSurfaceAdapter::default();
     let mut surface = surface();
+    let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
     let output = run_frame(
         &context,
         &mut adapter,
@@ -2011,6 +2026,115 @@ fn actual_raw_input_shift_f10_requests_the_keyboard_context_target()
 }
 
 #[test]
+fn unfocused_shift_f10_does_not_request_a_context_target() -> Result<(), EguiTextSurfaceError> {
+    let context = egui::Context::default();
+    let mut adapter = EguiTextSurfaceAdapter::default();
+    let mut surface = surface();
+    let output = run_frame(
+        &context,
+        &mut adapter,
+        &mut surface,
+        vec![key_event(
+            egui::Key::F10,
+            egui::Modifiers {
+                shift: true,
+                ..egui::Modifiers::NONE
+            },
+        )],
+    )?;
+    assert!(output.context_target.is_none());
+    assert!(
+        !output
+            .events
+            .iter()
+            .any(|event| matches!(event, TextSurfaceEvent::ContextTargetRequested { .. }))
+    );
+    Ok(())
+}
+
+#[test]
+fn parent_disabled_accesskit_context_request_is_inert_then_reenables()
+-> Result<(), EguiTextSurfaceError> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter = EguiTextSurfaceAdapter::default();
+    let mut surface = surface();
+    let (initial, _) =
+        run_frame_with_full_output(&context, &mut adapter, &mut surface, Vec::new())?;
+    let target = initial
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update.nodes.iter().find_map(|(id, node)| {
+                (node.role() == egui::accesskit::Role::MultilineTextInput).then_some(*id)
+            })
+        })
+        .expect("text surface AccessKit node");
+    let (_, disabled) = run_frame_with_full_output_and_enabled(
+        &context,
+        &mut adapter,
+        &mut surface,
+        show_context_menu_request(target),
+        false,
+    )?;
+    assert!(disabled.context_target.is_none());
+    assert!(
+        !disabled
+            .events
+            .iter()
+            .any(|value| matches!(value, TextSurfaceEvent::ContextTargetRequested { .. }))
+    );
+    let (_, enabled) = run_frame_with_full_output_and_enabled(
+        &context,
+        &mut adapter,
+        &mut surface,
+        show_context_menu_request(target),
+        true,
+    )?;
+    assert!(enabled.context_target.is_some());
+    assert_eq!(
+        1,
+        enabled
+            .events
+            .iter()
+            .filter(|value| matches!(value, TextSurfaceEvent::ContextTargetRequested { .. }))
+            .count()
+    );
+    Ok(())
+}
+
+#[test]
+fn clip_excluded_secondary_pointer_does_not_request_a_context_target()
+-> Result<(), EguiTextSurfaceError> {
+    let context = egui::Context::default();
+    let mut adapter = EguiTextSurfaceAdapter::default();
+    let mut surface = surface();
+    let point = egui::pos2(SCREEN_WIDTH - 8.0, TEXT_Y);
+    let output = run_frame_with_clip(
+        &context,
+        &mut adapter,
+        &mut surface,
+        vec![
+            egui::Event::PointerMoved(point),
+            secondary_pointer_button(point),
+        ],
+        egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(SCREEN_WIDTH / 2.0, SCREEN_HEIGHT),
+        ),
+    )?;
+    assert!(output.context_target.is_none());
+    assert!(
+        !output
+            .events
+            .iter()
+            .any(|event| matches!(event, TextSurfaceEvent::ContextTargetRequested { .. }))
+    );
+    Ok(())
+}
+
+#[test]
 fn actual_legacy_marker_without_icon_activates_from_the_whole_gutter_row()
 -> Result<(), EguiTextSurfaceError> {
     let context = egui::Context::default();
@@ -2039,12 +2163,10 @@ fn actual_legacy_marker_without_icon_activates_from_the_whole_gutter_row()
     assert!(gutter.marker_bounds.is_none());
     let logical_row = gutter.logical_row;
     let point = center_bounds(gutter.bounds);
-    let activated = run_frame(
-        &context,
-        &mut adapter,
-        &mut surface,
-        vec![pointer_button(point, true)],
-    )?;
+    let (hover, press, activated) =
+        complete_primary_click(&context, &mut adapter, &mut surface, point)?;
+    assert_no_gutter_activation(&hover);
+    assert_no_gutter_activation(&press);
 
     assert!(activated.events.iter().any(|event| matches!(
         event,
@@ -2191,6 +2313,45 @@ fn run_frame(
     )
 }
 
+fn complete_primary_click(
+    context: &egui::Context,
+    adapter: &mut EguiTextSurfaceAdapter,
+    surface: &mut TextSurface,
+    point: egui::Pos2,
+) -> Result<
+    (
+        EguiTextSurfaceOutput,
+        EguiTextSurfaceOutput,
+        EguiTextSurfaceOutput,
+    ),
+    EguiTextSurfaceError,
+> {
+    let hover = run_frame(
+        context,
+        adapter,
+        surface,
+        vec![egui::Event::PointerMoved(point)],
+    )?;
+    let press = run_frame(context, adapter, surface, vec![pointer_button(point, true)])?;
+    let release = run_frame(
+        context,
+        adapter,
+        surface,
+        vec![pointer_button(point, false)],
+    )?;
+    Ok((hover, press, release))
+}
+
+fn assert_no_gutter_activation(output: &EguiTextSurfaceOutput) {
+    assert!(!output.events.iter().any(|event| {
+        matches!(
+            event,
+            TextSurfaceEvent::GutterMarkerActivated { .. }
+                | TextSurfaceEvent::GutterRowActivated { .. }
+        )
+    }));
+}
+
 fn run_frame_with_raster_style(
     context: &egui::Context,
     adapter: &mut EguiTextSurfaceAdapter,
@@ -2306,6 +2467,16 @@ fn run_frame_with_full_output(
     surface: &mut TextSurface,
     events: Vec<egui::Event>,
 ) -> Result<(egui::FullOutput, EguiTextSurfaceOutput), EguiTextSurfaceError> {
+    run_frame_with_full_output_and_enabled(context, adapter, surface, events, true)
+}
+
+fn run_frame_with_full_output_and_enabled(
+    context: &egui::Context,
+    adapter: &mut EguiTextSurfaceAdapter,
+    surface: &mut TextSurface,
+    events: Vec<egui::Event>,
+    enabled: bool,
+) -> Result<(egui::FullOutput, EguiTextSurfaceOutput), EguiTextSurfaceError> {
     let mut result = None;
     let mut full_output = context.run_ui(
         egui::RawInput {
@@ -2317,6 +2488,9 @@ fn run_frame_with_full_output(
             ..egui::RawInput::default()
         },
         |ui| {
+            if !enabled {
+                ui.disable();
+            }
             result = Some(adapter.show(ui, surface, &raster_style(), &paint_style()));
         },
     );
@@ -2353,6 +2527,32 @@ fn run_frame_with_full_output_and_paint_style(
         full_output,
         result.ok_or(EguiTextSurfaceError::FrameNotProduced)??,
     ))
+}
+
+fn run_frame_with_clip(
+    context: &egui::Context,
+    adapter: &mut EguiTextSurfaceAdapter,
+    surface: &mut TextSurface,
+    events: Vec<egui::Event>,
+    clip: egui::Rect,
+) -> Result<EguiTextSurfaceOutput, EguiTextSurfaceError> {
+    let mut result = None;
+    let mut output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(SCREEN_WIDTH, SCREEN_HEIGHT),
+            )),
+            events,
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            ui.set_clip_rect(clip);
+            result = Some(adapter.show(ui, surface, &raster_style(), &paint_style()));
+        },
+    );
+    output.textures_delta.clear();
+    result.ok_or(EguiTextSurfaceError::FrameNotProduced)?
 }
 
 fn assert_gutter_fill_color(
@@ -2413,6 +2613,26 @@ fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
         pressed,
         modifiers: egui::Modifiers::default(),
     }
+}
+
+fn secondary_pointer_button(pos: egui::Pos2) -> egui::Event {
+    egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Secondary,
+        pressed: true,
+        modifiers: egui::Modifiers::default(),
+    }
+}
+
+fn show_context_menu_request(target_node: egui::accesskit::NodeId) -> Vec<egui::Event> {
+    vec![egui::Event::AccessKitActionRequest(
+        egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::ShowContextMenu,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node,
+            data: None,
+        },
+    )]
 }
 
 fn key_event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {

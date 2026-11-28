@@ -43,18 +43,8 @@ pub(super) fn accessibility_tree(
     } = input;
     let selection =
         layout.grapheme_range_for_byte_offsets(state.selection.start, state.selection.end);
-    let root = accessibility_node(AccessibilityNodeInput {
-        target: TextSurfaceAccessibilityTarget::Surface,
-        role: AccessibilityRole::Input,
-        label,
-        bounds: surface_bounds,
-        active: false,
-        hovered: false,
-        state,
-        disabled_reason: disabled_reason.clone(),
-        selection: Some(selection),
-        description: None,
-    });
+    let root =
+        surface_accessibility_node(label, surface_bounds, state, &disabled_reason, selection);
     let gutter_targets = gutter_accessibility_targets(
         layout,
         gutter,
@@ -64,28 +54,63 @@ pub(super) fn accessibility_tree(
         state,
         disabled_reason.clone(),
     );
-    let context_target = context_target_label
-        .filter(|label| !label.is_empty())
-        .map(|label| {
-            accessibility_node(AccessibilityNodeInput {
-                target: TextSurfaceAccessibilityTarget::ContextSelection,
-                role: AccessibilityRole::Button,
-                label: label.to_string(),
-                bounds: surface_bounds,
-                active: false,
-                hovered: false,
-                state,
-                disabled_reason: disabled_reason.clone(),
-                selection: Some(selection),
-                description: None,
-            })
-        });
+    let context_target = context_accessibility_node(
+        context_target_label,
+        surface_bounds,
+        state,
+        &disabled_reason,
+        selection,
+    );
     TextSurfaceAccessibilityTree {
         root,
         gutter_targets,
         context_target,
         actions: accessibility_actions(labels, state),
     }
+}
+
+fn surface_accessibility_node(
+    label: String,
+    bounds: UiRect,
+    state: &TextAreaState,
+    disabled_reason: &Option<String>,
+    selection: UiTextSelectionRange,
+) -> TextSurfaceAccessibilityNode {
+    accessibility_node(AccessibilityNodeInput {
+        target: TextSurfaceAccessibilityTarget::Surface,
+        role: AccessibilityRole::Input,
+        label,
+        bounds,
+        active: false,
+        hovered: false,
+        state,
+        disabled_reason: disabled_reason.clone(),
+        selection: Some(selection),
+        description: None,
+    })
+}
+
+fn context_accessibility_node(
+    label: Option<&str>,
+    bounds: UiRect,
+    state: &TextAreaState,
+    disabled_reason: &Option<String>,
+    selection: UiTextSelectionRange,
+) -> Option<TextSurfaceAccessibilityNode> {
+    label.filter(|value| !value.is_empty()).map(|value| {
+        accessibility_node(AccessibilityNodeInput {
+            target: TextSurfaceAccessibilityTarget::ContextSelection,
+            role: AccessibilityRole::Button,
+            label: value.to_string(),
+            bounds,
+            active: false,
+            hovered: false,
+            state,
+            disabled_reason: disabled_reason.clone(),
+            selection: Some(selection),
+            description: None,
+        })
+    })
 }
 
 fn gutter_accessibility_targets(

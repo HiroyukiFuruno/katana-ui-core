@@ -18,20 +18,14 @@ fn projected_inline_rename_is_not_consumed_before_editor_is_rendered() {
     let mut operations = Vec::new();
     let mut x = 0.0;
     let mut reveal = false;
-    let mut first_frame = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .render_group(
-                ui,
-                &group,
-                "root-group-0".to_owned(),
-                &mut x,
-                ui.available_rect_before_wrap(),
-                &mut operations,
-                &mut reveal,
-            )
-            .expect("requested rename should render");
-    });
-    first_frame.textures_delta.clear();
+    render_rename_group(
+        &context,
+        &mut state,
+        &group,
+        &mut x,
+        &mut operations,
+        &mut reveal,
+    );
     assert!(matches!(
         state.overlay,
         TabStripOverlayState::GroupPopup {
@@ -42,20 +36,14 @@ fn projected_inline_rename_is_not_consumed_before_editor_is_rendered() {
     state.overlay = TabStripOverlayState::Closed;
     operations.clear();
     x = 0.0;
-    let mut second_frame = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .render_group(
-                ui,
-                &group,
-                "root-group-0".to_owned(),
-                &mut x,
-                ui.available_rect_before_wrap(),
-                &mut operations,
-                &mut reveal,
-            )
-            .expect("second frame should render");
-    });
-    second_frame.textures_delta.clear();
+    render_rename_group(
+        &context,
+        &mut state,
+        &group,
+        &mut x,
+        &mut operations,
+        &mut reveal,
+    );
     assert!(matches!(
         state.overlay,
         TabStripOverlayState::GroupPopup {
@@ -63,6 +51,30 @@ fn projected_inline_rename_is_not_consumed_before_editor_is_rendered() {
             ..
         }
     ));
+}
+
+fn render_rename_group(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    group: &TabStripGroupDescriptor,
+    x: &mut f32,
+    operations: &mut Vec<TabStripPaintOperation>,
+    reveal: &mut bool,
+) {
+    let mut frame = context.run_ui(egui::RawInput::default(), |ui| {
+        state
+            .render_group(
+                ui,
+                group,
+                "root-group-0".to_owned(),
+                x,
+                ui.available_rect_before_wrap(),
+                operations,
+                reveal,
+            )
+            .expect("requested rename should render");
+    });
+    frame.textures_delta.clear();
 }
 
 #[test]

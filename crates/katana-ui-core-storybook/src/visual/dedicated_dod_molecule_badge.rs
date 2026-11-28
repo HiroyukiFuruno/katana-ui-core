@@ -55,55 +55,54 @@ fn chip_specs(
     };
 
     [
-        ChipSpec::new(
-            rects[NEUTRAL_CHIP_INDEX].x,
-            rects[NEUTRAL_CHIP_INDEX].y,
-            rects[NEUTRAL_CHIP_INDEX].width,
-            rects[NEUTRAL_CHIP_INDEX].height,
-            "neutral",
-            neutral_fill(palette, scenario),
-        ),
-        ChipSpec::new(
-            rects[ACCENT_CHIP_INDEX].x,
-            rects[ACCENT_CHIP_INDEX].y,
-            rects[ACCENT_CHIP_INDEX].width,
-            rects[ACCENT_CHIP_INDEX].height,
-            "accent",
-            accent_fill(palette, scenario),
-        ),
-        ChipSpec::new(
-            rects[DANGER_CHIP_INDEX].x,
-            rects[DANGER_CHIP_INDEX].y,
-            rects[DANGER_CHIP_INDEX].width,
-            rects[DANGER_CHIP_INDEX].height,
-            "danger",
-            danger_fill(scenario),
-        ),
-        ChipSpec::new(
-            rects[WARNING_CHIP_INDEX].x,
-            rects[WARNING_CHIP_INDEX].y,
-            rects[WARNING_CHIP_INDEX].width,
-            rects[WARNING_CHIP_INDEX].height,
-            "warning",
-            common::WARN,
-        ),
-        ChipSpec::new(
-            rects[SUCCESS_CHIP_INDEX].x,
-            rects[SUCCESS_CHIP_INDEX].y,
-            rects[SUCCESS_CHIP_INDEX].width,
-            rects[SUCCESS_CHIP_INDEX].height,
-            "success",
-            common::SUCCESS,
-        ),
-        ChipSpec::new(
-            rects[ICON_CHIP_INDEX].x,
-            rects[ICON_CHIP_INDEX].y,
-            rects[ICON_CHIP_INDEX].width,
-            rects[ICON_CHIP_INDEX].height,
-            leading_icon,
-            icon_fill(palette, scenario),
-        ),
+        neutral_chip(rects[NEUTRAL_CHIP_INDEX], palette, scenario),
+        accent_chip(rects[ACCENT_CHIP_INDEX], palette, scenario),
+        danger_chip(rects[DANGER_CHIP_INDEX], scenario),
+        warning_chip(rects[WARNING_CHIP_INDEX]),
+        success_chip(rects[SUCCESS_CHIP_INDEX]),
+        icon_chip(rects[ICON_CHIP_INDEX], leading_icon, palette, scenario),
     ]
+}
+
+fn neutral_chip(
+    rect: LayoutRect,
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> ChipSpec {
+    chip(rect, "neutral", neutral_fill(palette, scenario))
+}
+
+fn accent_chip(
+    rect: LayoutRect,
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> ChipSpec {
+    chip(rect, "accent", accent_fill(palette, scenario))
+}
+
+fn danger_chip(rect: LayoutRect, scenario: ScenarioContext<'_>) -> ChipSpec {
+    chip(rect, "danger", danger_fill(scenario))
+}
+
+fn warning_chip(rect: LayoutRect) -> ChipSpec {
+    chip(rect, "warning", common::WARN)
+}
+
+fn success_chip(rect: LayoutRect) -> ChipSpec {
+    chip(rect, "success", common::SUCCESS)
+}
+
+fn icon_chip(
+    rect: LayoutRect,
+    label: &'static str,
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> ChipSpec {
+    chip(rect, label, icon_fill(palette, scenario))
+}
+
+fn chip(rect: LayoutRect, label: &'static str, fill: u32) -> ChipSpec {
+    ChipSpec::new(rect.x, rect.y, rect.width, rect.height, label, fill)
 }
 
 fn chip_rects(preset_index: usize) -> [LayoutRect; BADGE_CHIP_COUNT] {

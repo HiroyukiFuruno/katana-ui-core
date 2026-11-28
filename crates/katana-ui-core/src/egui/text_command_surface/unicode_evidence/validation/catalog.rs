@@ -25,19 +25,7 @@ pub(super) fn validate(
             },
         );
     }
-    match &input.face.availability {
-        PlatformColorEmojiAvailability::Resolved => {}
-        PlatformColorEmojiAvailability::Unavailable(_) => {
-            return Err(KucUnicodeColorGlyphEvidenceError::ColorEmojiUnavailable {
-                face: Box::new(input.face.clone()),
-            });
-        }
-        PlatformColorEmojiAvailability::Error(_) => {
-            return Err(KucUnicodeColorGlyphEvidenceError::ColorEmojiFaceError {
-                face: Box::new(input.face.clone()),
-            });
-        }
-    }
+    validate_availability(input)?;
     let Some(source_path) = input.face.source_file_path.as_ref() else {
         return Err(KucUnicodeColorGlyphEvidenceError::ColorEmojiUnpinned {
             profile_id: actual_profile,
@@ -63,6 +51,25 @@ pub(super) fn validate(
             profile_id: actual_profile,
         })
     }
+}
+
+fn validate_availability(
+    input: &KucUnicodeColorGlyphEvidenceInput,
+) -> Result<(), KucUnicodeColorGlyphEvidenceError> {
+    match &input.face.availability {
+        PlatformColorEmojiAvailability::Resolved => {}
+        PlatformColorEmojiAvailability::Unavailable(_) => {
+            return Err(KucUnicodeColorGlyphEvidenceError::ColorEmojiUnavailable {
+                face: Box::new(input.face.clone()),
+            });
+        }
+        PlatformColorEmojiAvailability::Error(_) => {
+            return Err(KucUnicodeColorGlyphEvidenceError::ColorEmojiFaceError {
+                face: Box::new(input.face.clone()),
+            });
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn face_artifact(

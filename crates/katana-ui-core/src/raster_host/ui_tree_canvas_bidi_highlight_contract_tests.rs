@@ -10,9 +10,27 @@ const AREA_HEIGHT: usize = 80;
  * 選択・hit・装飾を同じ座標系で観測できる描画面を使う。 */
 const BIDI_RASTER_WIDTH: usize = 8_192;
 const LINK_TARGET: &str = "https://example.test/arabic";
+const UNDERLINED_FRAGMENT_RANGE: (usize, usize) = (1, 2);
+const LINKED_FRAGMENT_RANGE: (usize, usize) = (2, 3);
 
 #[test]
 fn adjacent_styled_bidi_spans_share_a_renderer_shaping_request() {
+    let (renderer, area, root) = adjacent_bidi_fixture();
+    let mut canvas = Canvas::new(BIDI_RASTER_WIDTH, AREA_HEIGHT, 0);
+    let mut without_highlight = Canvas::new(BIDI_RASTER_WIDTH, AREA_HEIGHT, 0);
+
+    let link_hit = renderer
+        .host_action_hit_rects(&root, area)
+        .into_iter()
+        .find(|hit| hit.action.payload == LINK_TARGET)
+        .expect("the individual linked span keeps its hit geometry");
+    renderer.render(&mut canvas, &root, area);
+    renderer.render(&mut without_highlight, &adjacent_bidi_root(false), area);
+
+    assert_adjacent_fragment_geometry(&canvas, &without_highlight, link_hit);
+}
+
+fn adjacent_bidi_fixture() -> (UiTreeCanvasRenderer, UiTreeRenderArea, UiNode) {
     let theme = ThemeSnapshot::dark();
     let renderer = UiTreeCanvasRenderer::new(theme.clone()).with_code_text_raster_config(
         PlatformTextRasterConfig::default(),
@@ -26,17 +44,14 @@ fn adjacent_styled_bidi_spans_share_a_renderer_shaping_request() {
         scroll_y: 0.0,
     };
     let root = adjacent_bidi_root(true);
-    let mut canvas = Canvas::new(BIDI_RASTER_WIDTH, AREA_HEIGHT, 0);
-    let mut without_highlight = Canvas::new(BIDI_RASTER_WIDTH, AREA_HEIGHT, 0);
+    (renderer, area, root)
+}
 
-    let link_hit = renderer
-        .host_action_hit_rects(&root, area)
-        .into_iter()
-        .find(|hit| hit.action.payload == LINK_TARGET)
-        .expect("the individual linked span keeps its hit geometry");
-    renderer.render(&mut canvas, &root, area);
-    renderer.render(&mut without_highlight, &adjacent_bidi_root(false), area);
-
+fn assert_adjacent_fragment_geometry(
+    canvas: &Canvas,
+    without_highlight: &Canvas,
+    link_hit: crate::raster_host::UiTreeHostActionHit,
+) {
     let body_run = canvas
         .text_runs()
         .iter()
@@ -44,13 +59,19 @@ fn adjacent_styled_bidi_spans_share_a_renderer_shaping_request() {
         .expect("three adjacent body spans in one bidi visual run share one shaping request");
     let non_linked_rect = body_run
         .model()
-        .highlight_rects(UiTextSelectionRange::new(1, 2))
+        .highlight_rects(UiTextSelectionRange::new(
+            UNDERLINED_FRAGMENT_RANGE.0,
+            UNDERLINED_FRAGMENT_RANGE.1,
+        ))
         .into_iter()
         .next()
         .expect("the underlined source grapheme must retain geometry");
     let linked_rect = body_run
         .model()
-        .highlight_rects(UiTextSelectionRange::new(2, 3))
+        .highlight_rects(UiTextSelectionRange::new(
+            LINKED_FRAGMENT_RANGE.0,
+            LINKED_FRAGMENT_RANGE.1,
+        ))
         .into_iter()
         .next()
         .expect("the linked source grapheme must retain geometry");
@@ -68,11 +89,11 @@ fn adjacent_styled_bidi_spans_share_a_renderer_shaping_request() {
     );
 
     assert!(
-        rect_differs(&canvas, &without_highlight, non_linked_rect),
+        rect_differs(canvas, without_highlight, non_linked_rect),
         "the underlined fragment background must cover its own raster-derived geometry",
     );
     assert!(
-        !rect_differs_outside(&canvas, &without_highlight, linked_rect, non_linked_rect),
+        !rect_differs_outside(canvas, without_highlight, linked_rect, non_linked_rect),
         "the background must not leak past the shared raster boundary into the linked fragment",
     );
 }

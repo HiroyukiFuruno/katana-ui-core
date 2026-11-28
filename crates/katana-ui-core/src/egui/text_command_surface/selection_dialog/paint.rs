@@ -17,6 +17,7 @@ const VERTICAL_PADDING: f32 = 6.0;
 const MINIMUM_HIT_HEIGHT: f32 = 28.0;
 const ALPHA_CHANNEL: usize = crate::render_model::RGBA_CHANNEL_COUNT - 1;
 
+mod label;
 mod text;
 use text::{DialogText, styled_spans};
 
@@ -118,21 +119,10 @@ impl DialogPainter {
         style: &TextCommandSurfaceStyle,
         operations: &mut Vec<TextSurfacePaintOperation>,
     ) -> Result<egui::Response, String> {
-        let spans = styled_spans(text, style);
-        let text = text.value;
         let scale = ui.ctx().pixels_per_point();
         let width = ui.available_width().max(1.0);
-        let raster = self
-            .rasterizer
-            .rasterize(&PlatformTextRasterRequest {
-                spans,
-                font: style.text_raster.font.clone(),
-                fallback_color_rgba: style.text_raster.fallback_color_rgba,
-                line_height_px: style.text_raster.line_height_px,
-                max_width_px: Some((width - HORIZONTAL_PADDING * 2.0).max(1.0)),
-                scale_factor: scale,
-            })
-            .map_err(|error| error.to_string())?;
+        let raster = self.rasterize_label(text, style, width, scale)?;
+        let text = text.value;
         let size = egui::vec2(
             width,
             (raster.height as f32 / scale + VERTICAL_PADDING * 2.0).max(MINIMUM_HIT_HEIGHT),
@@ -140,7 +130,7 @@ impl DialogPainter {
         let (bounds, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let response = ui.interact(
             bounds,
-            ui.id().with(key),
+            ui.scope_id().with(key),
             if interactive && enabled {
                 egui::Sense::click()
             } else {
@@ -163,66 +153,8 @@ impl DialogPainter {
             ),
         );
         operations.push(fill(bounds, ui.clip_rect(), background));
-        let pixels: Vec<u8> = raster.rgba_pixels.iter().flatten().copied().collect();
-        let texture = TextSurfacePaintTexture {
-            identity: format!("kuc.dialog:{}", hex::encode(Sha256::digest(&pixels))),
-            width: raster.width as u32,
-            height: raster.height as u32,
-            rgba_pixels: pixels,
-        };
-        let text_bounds = egui::Rect::from_min_size(
-            bounds.min + egui::vec2(HORIZONTAL_PADDING, VERTICAL_PADDING),
-            egui::vec2(texture.width as f32 / scale, texture.height as f32 / scale),
-        );
-        let max_texture_side = ui.ctx().input(|input| input.max_texture_side).max(1);
-        for (tile_bounds, tile) in texture_tiles(rect(text_bounds), &texture, max_texture_side) {
-            let handle = self.textures.texture_for_rgba(
-                ui.ctx(),
-                &tile.identity,
-                tile.width as usize,
-                tile.height as usize,
-                &tile.rgba_pixels,
-            );
-            ui.painter().image(
-                handle.id(),
-                egui::Rect::from_min_size(
-                    egui::pos2(tile_bounds.x as f32, tile_bounds.y as f32),
-                    egui::vec2(tile_bounds.width as f32, tile_bounds.height as f32),
-                ),
-                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-                egui::Color32::WHITE,
-            );
-            operations.push(TextSurfacePaintOperation {
-                layer: EguiTextSurfaceDrawLayer::TextTexture,
-                clip_bounds: rect(ui.clip_rect()),
-                kind: TextSurfacePaintOperationKind::Texture {
-                    bounds: tile_bounds,
-                    texture: tile,
-                },
-            });
-        }
-        if interactive {
-            publish_labeled_button_accesskit(
-                ui,
-                response.id,
-                text,
-                !enabled,
-                rect(bounds),
-                key,
-                AccessKitTargetClass::SearchControl,
-            );
-        } else {
-            ui.ctx().accesskit_node_builder(response.id, |node| {
-                node.set_role(egui::accesskit::Role::Label);
-                node.set_label(text);
-                node.set_bounds(egui::accesskit::Rect {
-                    x0: bounds.min.x.into(),
-                    y0: bounds.min.y.into(),
-                    x1: bounds.max.x.into(),
-                    y1: bounds.max.y.into(),
-                });
-            });
-        }
+        self.paint_label_texture(ui, bounds, scale, raster, operations);
+        Self::publish_label(ui, &response, text, key, enabled, interactive, bounds);
         Ok(response)
     }
 }

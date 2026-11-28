@@ -68,59 +68,87 @@ pub(super) fn chip_group(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            GROUP_X,
-            GROUP_Y,
-            GROUP_WIDTH,
-            GROUP_HEIGHT,
-            group_fill(palette),
-        ),
+        group_surface(palette),
         chip_block(palette, scenario, m::PX_0, CHIP_Y),
         chip_block(palette, scenario, m::PX_1, CHIP_Y),
         chip_block(palette, scenario, m::PX_2, SECOND_ROW_Y),
-        Block::outlined(
-            OVERFLOW_X,
-            CHIP_Y,
-            OVERFLOW_WIDTH,
-            CHIP_HEIGHT,
-            overflow_fill(palette, scenario),
-        ),
-        Block::new(
-            SCROLL_TRACK_X,
-            SCROLL_TRACK_Y,
-            SCROLL_TRACK_WIDTH,
-            SCROLL_TRACK_HEIGHT,
-            palette.border,
-        ),
-        Block::new(
-            SCROLL_TRACK_X,
-            SCROLL_TRACK_Y,
-            SCROLL_THUMB_WIDTH,
-            SCROLL_TRACK_HEIGHT,
-            scroll_thumb_fill(palette, scenario),
-        ),
-        Block::new(
-            REORDER_X,
-            REORDER_Y,
-            REORDER_WIDTH,
-            REORDER_HEIGHT,
-            reorder_fill(palette, scenario),
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
+        overflow_chip(palette, scenario),
+        scroll_track(palette),
+        scroll_thumb(palette, scenario),
+        reorder_handle(palette, scenario),
+        surface_token(palette),
+        status_panel(palette),
     ]
+}
+
+fn group_surface(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        GROUP_X,
+        GROUP_Y,
+        GROUP_WIDTH,
+        GROUP_HEIGHT,
+        group_fill(palette),
+    )
+}
+
+fn overflow_chip(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        OVERFLOW_X,
+        CHIP_Y,
+        OVERFLOW_WIDTH,
+        CHIP_HEIGHT,
+        overflow_fill(palette, scenario),
+    )
+}
+
+fn scroll_track(palette: &VisualPalette) -> Block {
+    Block::new(
+        SCROLL_TRACK_X,
+        SCROLL_TRACK_Y,
+        SCROLL_TRACK_WIDTH,
+        SCROLL_TRACK_HEIGHT,
+        palette.border,
+    )
+}
+
+fn scroll_thumb(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        SCROLL_TRACK_X,
+        SCROLL_TRACK_Y,
+        SCROLL_THUMB_WIDTH,
+        SCROLL_TRACK_HEIGHT,
+        scroll_thumb_fill(palette, scenario),
+    )
+}
+
+fn reorder_handle(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        REORDER_X,
+        REORDER_Y,
+        REORDER_WIDTH,
+        REORDER_HEIGHT,
+        reorder_fill(palette, scenario),
+    )
+}
+
+fn surface_token(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn status_panel(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

@@ -1,8 +1,14 @@
 use super::artifact_model::EguiTextSurfaceFrameRecord;
 use crate::render_model::UiRect;
-use crate::text_surface::{
-    TextSurfaceAccessibilityNode, TextSurfaceAccessibilityTarget, TextSurfaceLayout,
-};
+use crate::text_surface::TextSurfaceLayout;
+
+mod nodes;
+
+#[cfg(test)]
+use crate::text_surface::TextSurfaceAccessibilityTarget;
+#[cfg(test)]
+use nodes::accessibility_target_key;
+use nodes::{AuxiliaryNode, accessibility_nodes};
 
 pub(super) fn publish_accesskit(
     ui: &mut egui::Ui,
@@ -13,8 +19,33 @@ pub(super) fn publish_accesskit(
     single_line: bool,
 ) {
     let runs = text_runs(root_id, layout);
-    let mut auxiliary = accessibility_nodes(root_id, &record.frame.accessibility);
-    let text_input_node = ui.ctx().accesskit_node_builder(root_id, |node| {
+    if let Some(node) =
+        build_text_input_node(ui, root_id, record, layout, placeholder, single_line, &runs)
+    {
+        crate::egui::text_command_surface::accesskit_evidence::record_text_input_node(
+            ui.ctx(),
+            node,
+        );
+    }
+    publish_accessibility_children(
+        ui,
+        root_id,
+        record,
+        runs,
+        accessibility_nodes(root_id, &record.frame.accessibility),
+    );
+}
+
+fn build_text_input_node(
+    ui: &mut egui::Ui,
+    root_id: egui::Id,
+    record: &EguiTextSurfaceFrameRecord,
+    layout: &TextSurfaceLayout,
+    placeholder: &str,
+    single_line: bool,
+    runs: &[TextRun],
+) -> Option<crate::egui::text_command_surface::accesskit_projection::AccessKitTextInputNode> {
+    ui.ctx().accesskit_node_builder(root_id, |node| {
         let root = &record.frame.accessibility.root;
         node.set_role(if single_line {
             egui::accesskit::Role::TextInput
@@ -39,20 +70,23 @@ pub(super) fn publish_accesskit(
         if let Some(reason) = root.disabled_reason.as_deref() {
             node.set_description(reason);
         }
-        let selection = text_selection(&runs, record.frame.selection.range);
+        let selection = text_selection(runs, record.frame.selection.range);
         node.set_text_selection(selection);
         crate::egui::text_command_surface::accesskit_projection::AccessKitTextInputNode::from_accesskit_node(node)
-    });
-    if let Some(node) = text_input_node {
-        crate::egui::text_command_surface::accesskit_evidence::record_text_input_node(
-            ui.ctx(),
-            node,
-        );
-    }
+    })
+}
+
+fn publish_accessibility_children(
+    ui: &mut egui::Ui,
+    root_id: egui::Id,
+    record: &EguiTextSurfaceFrameRecord,
+    runs: Vec<TextRun>,
+    auxiliary: Vec<AuxiliaryNode<'_>>,
+) {
     let child_id = root_id.with("kuc-text-surface-accessibility-children");
     let child_ui = ui.new_child(
         egui::UiBuilder::new()
-            .id(child_id)
+            .scope_id(child_id)
             .accessibility_parent(root_id)
             .max_rect(egui_rect(record.frame.surface_bounds)),
     );
@@ -68,7 +102,7 @@ pub(super) fn publish_accesskit(
             node.set_character_widths(run.character_widths);
         });
     }
-    for node in auxiliary.drain(..) {
+    for node in auxiliary {
         let _ = child_ui.interact(egui_rect(node.source.bounds), node.id, egui::Sense::hover());
         child_ui.ctx().accesskit_node_builder(node.id, |builder| {
             builder.set_role(egui::accesskit::Role::Button);
@@ -99,84 +133,109 @@ struct TextRun {
     character_widths: Vec<f32>,
 }
 
-struct AuxiliaryNode<'a> {
-    id: egui::Id,
-    source: &'a TextSurfaceAccessibilityNode,
-}
-
 fn text_runs(root_id: egui::Id, layout: &TextSurfaceLayout) -> Vec<TextRun> {
     layout
         .lines
         .iter()
         .enumerate()
-        .filter_map(|(physical_row, line)| {
-            let graphemes = layout
-                .graphemes
-                .iter()
-                .filter(|grapheme| grapheme.bounds.y == line.bounds.y)
-                .collect::<Vec<_>>();
-            let grapheme_start = graphemes
-                .first()
-                .map_or(layout.graphemes.len(), |first| first.grapheme_index);
-            let grapheme_end = graphemes
-                .last()
-                .map_or(grapheme_start, |last| last.grapheme_index.saturating_add(1));
-            let mut value = String::new();
-            let mut character_lengths = Vec::new();
-            let mut character_positions = Vec::new();
-            let mut character_widths = Vec::new();
-            let mut character_offsets = vec![0];
-            for grapheme in &graphemes {
-                let segment = layout.text().get(grapheme.byte_start..grapheme.byte_end)?;
-                if segment == "\r\n" {
-                    value.push_str(segment);
-                    character_lengths.push(segment.len() as u8);
-                    character_positions.push((grapheme.bounds.x - line.bounds.x) as f32);
-                    character_widths.push(0.0);
-                    character_offsets.push(character_lengths.len());
-                    continue;
-                }
-                let mut first_character = true;
-                for character in segment.chars() {
-                    value.push(character);
-                    character_lengths.push(character.len_utf8() as u8);
-                    character_positions.push((grapheme.bounds.x - line.bounds.x) as f32);
-                    character_widths.push(if first_character {
-                        grapheme.bounds.width as f32
-                    } else {
-                        0.0
-                    });
-                    first_character = false;
-                }
-                character_offsets.push(character_lengths.len());
-            }
-            Some(TextRun {
-                id: root_id.with(("text-run", physical_row)),
-                grapheme_start,
-                grapheme_end,
-                character_offsets,
-                value,
-                bounds: line.bounds,
-                character_lengths,
-                character_positions,
-                character_widths,
-            })
-        })
+        .filter_map(|(physical_row, line)| text_run(root_id, layout, physical_row, line))
         .collect()
 }
 
-fn accessibility_nodes<'a>(
+fn text_run(
     root_id: egui::Id,
-    tree: &'a crate::text_surface::TextSurfaceAccessibilityTree,
-) -> Vec<AuxiliaryNode<'a>> {
-    tree.gutter_targets
+    layout: &TextSurfaceLayout,
+    physical_row: usize,
+    line: &crate::text_surface::TextSurfaceLineBox,
+) -> Option<TextRun> {
+    let graphemes = layout
+        .graphemes
         .iter()
-        .chain(tree.context_target.iter())
-        .map(|source| AuxiliaryNode {
-            id: root_id.with(accessibility_target_key(&source.target)),
-            source,
-        })
-        .collect()
+        .filter(|grapheme| grapheme.bounds.y == line.bounds.y)
+        .collect::<Vec<_>>();
+    let grapheme_start = graphemes
+        .first()
+        .map_or(layout.graphemes.len(), |first| first.grapheme_index);
+    let grapheme_end = graphemes
+        .last()
+        .map_or(grapheme_start, |last| last.grapheme_index.saturating_add(1));
+    let mut builder = TextRunBuilder::new(line.bounds.x);
+    for grapheme in graphemes {
+        builder.push(
+            layout.text().get(grapheme.byte_start..grapheme.byte_end)?,
+            grapheme.bounds,
+        );
+    }
+    Some(builder.finish(
+        root_id,
+        physical_row,
+        grapheme_start,
+        grapheme_end,
+        line.bounds,
+    ))
+}
+
+struct TextRunBuilder {
+    line_x: i32,
+    value: String,
+    character_lengths: Vec<u8>,
+    character_positions: Vec<f32>,
+    character_widths: Vec<f32>,
+    character_offsets: Vec<usize>,
+}
+
+impl TextRunBuilder {
+    fn new(line_x: i32) -> Self {
+        Self {
+            line_x,
+            value: String::new(),
+            character_lengths: Vec::new(),
+            character_positions: Vec::new(),
+            character_widths: Vec::new(),
+            character_offsets: vec![0],
+        }
+    }
+
+    fn push(&mut self, segment: &str, bounds: UiRect) {
+        if segment == "\r\n" {
+            self.value.push_str(segment);
+            self.character_lengths.push(segment.len() as u8);
+            self.character_positions
+                .push((bounds.x - self.line_x) as f32);
+            self.character_widths.push(0.0);
+        } else {
+            for (index, character) in segment.chars().enumerate() {
+                self.value.push(character);
+                self.character_lengths.push(character.len_utf8() as u8);
+                self.character_positions
+                    .push((bounds.x - self.line_x) as f32);
+                self.character_widths
+                    .push(if index == 0 { bounds.width as f32 } else { 0.0 });
+            }
+        }
+        self.character_offsets.push(self.character_lengths.len());
+    }
+
+    fn finish(
+        self,
+        root_id: egui::Id,
+        physical_row: usize,
+        grapheme_start: usize,
+        grapheme_end: usize,
+        bounds: UiRect,
+    ) -> TextRun {
+        TextRun {
+            id: root_id.with(("text-run", physical_row)),
+            grapheme_start,
+            grapheme_end,
+            character_offsets: self.character_offsets,
+            value: self.value,
+            bounds,
+            character_lengths: self.character_lengths,
+            character_positions: self.character_positions,
+            character_widths: self.character_widths,
+        }
+    }
 }
 
 fn text_selection(
@@ -210,20 +269,6 @@ fn text_position(runs: &[TextRun], grapheme_index: usize) -> egui::accesskit::Te
     egui::accesskit::TextPosition {
         node: run.id.accesskit_id(),
         character_index,
-    }
-}
-
-fn accessibility_target_key(target: &TextSurfaceAccessibilityTarget) -> String {
-    match target {
-        TextSurfaceAccessibilityTarget::Surface => "surface".to_string(),
-        TextSurfaceAccessibilityTarget::GutterRow { logical_row } => {
-            format!("gutter-row:{logical_row}")
-        }
-        TextSurfaceAccessibilityTarget::GutterMarker {
-            logical_row,
-            marker_id,
-        } => format!("gutter-marker:{logical_row}:{marker_id}"),
-        TextSurfaceAccessibilityTarget::ContextSelection => "context-selection".to_string(),
     }
 }
 

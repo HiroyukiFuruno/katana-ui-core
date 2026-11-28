@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn navigation_focus_scope_is_explicit_and_survives_wire_roundtrip() -> Result<(), serde_json::Error>
+{
+    let mut strip =
+        CommandChromeSearchStrip::new(SearchControlStrip::new("search"), test_strings());
+    assert_eq!(
+        strip.navigation_focus_scope_model(),
+        SearchNavigationFocusScope::QueryFocused
+    );
+    assert!(
+        strip.synchronize_navigation_focus_scope(SearchNavigationFocusScope::AnyTextInputFocused)
+    );
+    assert!(
+        !strip.synchronize_navigation_focus_scope(SearchNavigationFocusScope::AnyTextInputFocused)
+    );
+    assert_eq!(
+        strip.navigation_focus_scope_model(),
+        SearchNavigationFocusScope::AnyTextInputFocused
+    );
+    let wire = serde_json::to_value(&strip)?;
+    assert_eq!(wire["navigation_focus_scope"], "AnyTextInputFocused");
+    let restored: CommandChromeSearchStrip = serde_json::from_value(wire)?;
+    assert_eq!(
+        restored.navigation_focus_scope_model(),
+        SearchNavigationFocusScope::AnyTextInputFocused
+    );
+    Ok(())
+}
+
+#[test]
 fn available_capability_reports_no_disabled_reason() {
     let capability = CommandChromeCapability::available();
     assert!(capability.is_available());

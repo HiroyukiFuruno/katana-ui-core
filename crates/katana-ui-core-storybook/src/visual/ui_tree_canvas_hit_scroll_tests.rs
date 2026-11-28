@@ -1,3 +1,6 @@
+use super::ui_tree_canvas_hit_scroll_scenario::{
+    assert_scrolled_hit, assert_scrolled_render, scrolled_area, scrolled_root,
+};
 use super::*;
 use crate::test_assert::KucTestExpect;
 
@@ -91,58 +94,15 @@ fn scroll_area_button_hit_rects_follow_rendered_scroll_offset() {
 fn root_scroll_area_hit_rects_and_render_keep_viewport_origin_when_scrolled() {
     let theme = ThemeSnapshot::dark();
     let palette = UiTreeCanvasPalette::from_theme(&theme);
-    let root = UiNode::new(UiNodeKind::ScrollArea, "")
-        .scroll_area(UiScrollAreaProps {
-            viewport_width: 120,
-            viewport_height: 60,
-            content_height: 80,
-            ..UiScrollAreaProps::default()
-        })
-        .child(
-            UiNode::new(UiNodeKind::Column, "")
-                .child(UiNode::from(Text::new("hidden")).height(UiDimension::px(20)))
-                .child(
-                    UiNode::from(Button::new("second"))
-                        .width(UiDimension::px(60))
-                        .height(UiDimension::px(20))
-                        .host_action(UiHostActionSpec::command("second", "second")),
-                ),
-        );
-    let area = UiTreeRenderArea {
-        x: 10,
-        y: 40,
-        width: 120,
-        height: 60,
-        scroll_y: 20.0,
-    };
+    let root = scrolled_root();
+    let area = scrolled_area();
     let renderer = UiTreeCanvasRenderer::new(theme);
-
     let hits = renderer.host_action_hit_rects(&root, area);
     let hit = hits
         .first()
         .kuc_expect("scrolled button hit must be collected");
-    assert_eq!("second", hit.action.action_id);
-    assert_eq!(
-        UiTreeHitRect {
-            x: 10,
-            y: 40,
-            width: 60,
-            height: 20,
-        },
-        hit.rect
-    );
-
-    let mut canvas = Canvas::new(180, 120, palette.background);
-    renderer.render(&mut canvas, &root, area);
-
-    assert_eq!(
-        palette.selection,
-        canvas.pixels()[hit.rect.y * canvas.width() + hit.rect.x]
-    );
-    assert_eq!(
-        palette.background,
-        canvas.pixels()[hit.rect.y.saturating_sub(1) * canvas.width() + hit.rect.x]
-    );
+    assert_scrolled_hit(hit);
+    assert_scrolled_render(&renderer, &root, area, palette, hit);
 }
 
 #[test]

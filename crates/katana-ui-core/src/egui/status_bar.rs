@@ -3,6 +3,7 @@
 mod accessibility;
 mod adapter;
 mod alignment;
+mod interaction;
 mod paint;
 mod paint_plan;
 mod popover;

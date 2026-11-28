@@ -167,23 +167,7 @@ fn surface_host_action_hits_keep_fractional_cursor_across_non_text_siblings() {
 fn surface_host_document_typography_keeps_sub_legacy_line_heights_in_action_layout() {
     let document_typography =
         UiTreeDocumentTypography::new().with_body(UiTreeTextRoleTypography::new(10.0, 12, 0));
-    let body: UiNode = Text::new("Body").text_role("body").into();
-    let body = body
-        .stable_node_id(UiNodeId::new("body"))
-        .host_action(UiHostActionSpec::command("body", "Body"));
-    let child: UiNode = Text::new("Child").text_role("body").into();
-    let child = child
-        .stable_node_id(UiNodeId::new("child"))
-        .host_action(UiHostActionSpec::command("child", "Child"));
-    let accordion = UiNode::from(Accordion::new("Details").open(true).child(child))
-        .text(UiTextProps {
-            role: "html-accordion".to_owned(),
-            ..UiTextProps::default()
-        })
-        .stable_node_id(UiNodeId::new("accordion"));
-    let root = UiNode::new(UiNodeKind::Column, "")
-        .child(body)
-        .child(accordion);
+    let root = sub_legacy_action_root();
     let host =
         UiTreeSurfaceHost::with_document_typography(ThemeSnapshot::dark(), document_typography);
     let action_hits = host.document_host_action_hits(&root, test_area());
@@ -216,6 +200,26 @@ fn surface_host_document_typography_keeps_sub_legacy_line_heights_in_action_layo
     assert_eq!(12, child_action.rect.height);
     assert_eq!(body_action.rect, body_node.rect);
     assert_eq!(child_action.rect, child_node.rect);
+}
+
+fn sub_legacy_action_root() -> UiNode {
+    let body: UiNode = Text::new("Body").text_role("body").into();
+    let body = body
+        .stable_node_id(UiNodeId::new("body"))
+        .host_action(UiHostActionSpec::command("body", "Body"));
+    let child: UiNode = Text::new("Child").text_role("body").into();
+    let child = child
+        .stable_node_id(UiNodeId::new("child"))
+        .host_action(UiHostActionSpec::command("child", "Child"));
+    let accordion = UiNode::from(Accordion::new("Details").open(true).child(child))
+        .text(UiTextProps {
+            role: "html-accordion".to_owned(),
+            ..UiTextProps::default()
+        })
+        .stable_node_id(UiNodeId::new("accordion"));
+    UiNode::new(UiNodeKind::Column, "")
+        .child(body)
+        .child(accordion)
 }
 
 #[test]

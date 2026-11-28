@@ -4,7 +4,7 @@ use super::ui_tree_canvas_hover::UiTreeCanvasHover;
 use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::ui_tree_canvas_tree_parts as parts;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
-use katana_ui_core::render_model::{UiNode, UiTreeLineStyle};
+use katana_ui_core::render_model::{UiNode, UiTreeLineStyle, UiTreeNodeProps};
 
 const DOTTED_LINE_PERIOD: usize = 4;
 const DASHED_LINE_PERIOD: usize = 8;
@@ -39,30 +39,7 @@ impl UiTreeViewRenderer {
                 break;
             }
             let row_width = parts::row_background_width(area.width, area.x, x);
-            Self::draw_indent_lines(canvas, node, tree_node.depth, x, *y, palette.muted_border);
-            if tree_node.id == node.props().tree.hovered_id {
-                canvas.fill_rect(
-                    x,
-                    *y,
-                    row_width,
-                    parts::ROW_HEIGHT,
-                    palette.hover_background,
-                );
-            }
-            if tree_node.selected || tree_node.active {
-                canvas.fill_rect(x, *y, row_width, parts::ROW_HEIGHT, palette.selection);
-            }
-            if tree_node.id == node.props().tree.hovered_id {
-                UiTreeCanvasHover::draw_border(
-                    canvas,
-                    &node.props().tree.row_hover_border,
-                    x,
-                    *y,
-                    row_width,
-                    parts::ROW_HEIGHT,
-                    palette,
-                );
-            }
+            Self::draw_row_background(canvas, node, tree_node, x, *y, row_width, palette);
             let label_x = if node.props().tree.icons_visible {
                 parts::draw_affordance(
                     canvas,
@@ -89,6 +66,35 @@ impl UiTreeViewRenderer {
             *y = y.saturating_add(parts::ROW_HEIGHT);
         }
         *y = y.saturating_add(parts::NODE_GAP);
+    }
+
+    fn draw_row_background(
+        canvas: &mut Canvas,
+        node: &UiNode,
+        tree_node: &UiTreeNodeProps,
+        x: usize,
+        y: usize,
+        row_width: usize,
+        palette: UiTreeCanvasPalette,
+    ) {
+        Self::draw_indent_lines(canvas, node, tree_node.depth, x, y, palette.muted_border);
+        if tree_node.id == node.props().tree.hovered_id {
+            canvas.fill_rect(x, y, row_width, parts::ROW_HEIGHT, palette.hover_background);
+        }
+        if tree_node.selected || tree_node.active {
+            canvas.fill_rect(x, y, row_width, parts::ROW_HEIGHT, palette.selection);
+        }
+        if tree_node.id == node.props().tree.hovered_id {
+            UiTreeCanvasHover::draw_border(
+                canvas,
+                &node.props().tree.row_hover_border,
+                x,
+                y,
+                row_width,
+                parts::ROW_HEIGHT,
+                palette,
+            );
+        }
     }
 
     fn file_icon<'a>(node: &'a UiNode, icon: &'a str) -> &'a str {

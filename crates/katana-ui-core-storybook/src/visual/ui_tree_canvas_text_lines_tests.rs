@@ -14,6 +14,10 @@ use katana_ui_core::render_model::{UiDimension, UiNode, UiTextSpan, UiTextSpanSt
 use katana_ui_core::theme::{ColorToken, ThemeSnapshot};
 
 const TEST_BACKGROUND: u32 = 0x151515;
+const SPAN_TEST_CANVAS_WIDTH: usize = 320;
+const SPAN_TEST_CANVAS_HEIGHT: usize = 120;
+const SPAN_TEST_DRAW_Y: usize = 8;
+const CLIPPED_VIEWPORT_HEIGHT: usize = 1;
 const STRIKE_COLOR: u32 = 0xcc6633;
 const RED_SHIFT: u32 = 16;
 const GREEN_SHIFT: u32 = 8;
@@ -42,27 +46,7 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
     let palette = crate::visual::ui_tree_canvas_palette::UiTreeCanvasPalette::from_theme(
         &ThemeSnapshot::dark(),
     );
-    let mut canvas = Canvas::new(320, 120, TEST_BACKGROUND);
-
-    UiTreeTextLines::draw_spans(
-        &mut canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area: UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: 320,
-                height: 120,
-                scroll_y: 0.0,
-            },
-            palette,
-            metrics,
-        },
-        0,
-        8,
-    );
+    let canvas = draw_alert_span(&renderer, &node, palette, metrics, visible_area());
     assert!(
         canvas
             .pixels()
@@ -71,26 +55,7 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
         "bold alert span should draw visible pixels"
     );
 
-    let mut clipped = Canvas::new(320, 120, TEST_BACKGROUND);
-    UiTreeTextLines::draw_spans(
-        &mut clipped,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area: UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: 320,
-                height: 1,
-                scroll_y: metrics.line_height as f32,
-            },
-            palette,
-            metrics,
-        },
-        0,
-        8,
-    );
+    let clipped = draw_alert_span(&renderer, &node, palette, metrics, clipped_area(metrics));
     assert!(
         clipped
             .pixels()
@@ -98,4 +63,52 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
             .all(|pixel| *pixel == TEST_BACKGROUND),
         "a fully clipped span line must not draw"
     );
+}
+
+fn draw_alert_span(
+    renderer: &TextRenderer,
+    node: &UiNode,
+    palette: crate::visual::ui_tree_canvas_palette::UiTreeCanvasPalette,
+    metrics: UiTreeTextMetrics,
+    area: UiTreeRenderArea,
+) -> Canvas {
+    let mut canvas = Canvas::new(
+        SPAN_TEST_CANVAS_WIDTH,
+        SPAN_TEST_CANVAS_HEIGHT,
+        TEST_BACKGROUND,
+    );
+    UiTreeTextLines::draw_spans(
+        &mut canvas,
+        UiTreeTextLineContext {
+            renderer,
+            code_renderer: renderer,
+            node,
+            area,
+            palette,
+            metrics,
+        },
+        0,
+        SPAN_TEST_DRAW_Y,
+    );
+    canvas
+}
+
+fn visible_area() -> UiTreeRenderArea {
+    UiTreeRenderArea {
+        x: 0,
+        y: 0,
+        width: SPAN_TEST_CANVAS_WIDTH,
+        height: SPAN_TEST_CANVAS_HEIGHT,
+        scroll_y: 0.0,
+    }
+}
+
+fn clipped_area(metrics: UiTreeTextMetrics) -> UiTreeRenderArea {
+    UiTreeRenderArea {
+        x: 0,
+        y: 0,
+        width: SPAN_TEST_CANVAS_WIDTH,
+        height: CLIPPED_VIEWPORT_HEIGHT,
+        scroll_y: metrics.line_height as f32,
+    }
 }

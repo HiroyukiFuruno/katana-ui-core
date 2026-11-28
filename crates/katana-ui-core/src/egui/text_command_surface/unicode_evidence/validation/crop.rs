@@ -25,6 +25,32 @@ pub(super) fn artifact(
     crop: &KucRgbaCropEvidence,
     require_chromatic: bool,
 ) -> Result<KucRgbaCropArtifact, KucUnicodeColorGlyphEvidenceError> {
+    validate_pixels(target, crop)?;
+    let chromatic_pixel_count = crop
+        .pixels
+        .iter()
+        .filter(|pixel| {
+            pixel[ALPHA_CHANNEL_INDEX] != 0 && (pixel[0] != pixel[1] || pixel[1] != pixel[2])
+        })
+        .count();
+    if require_chromatic && chromatic_pixel_count == 0 {
+        return Err(KucUnicodeColorGlyphEvidenceError::InvalidCrop {
+            target: target.to_string(),
+            reason: "monochrome",
+        });
+    }
+    Ok(KucRgbaCropArtifact {
+        bounds: crop.bounds,
+        rgba_sha256: super::serialization::hash_pixels(&crop.pixels),
+        pixel_count: crop.pixels.len(),
+        chromatic_pixel_count,
+    })
+}
+
+fn validate_pixels(
+    target: &str,
+    crop: &KucRgbaCropEvidence,
+) -> Result<(), KucUnicodeColorGlyphEvidenceError> {
     let Some(expected_pixels) = crop
         .bounds
         .width
@@ -59,28 +85,9 @@ pub(super) fn artifact(
             reason: "empty",
         });
     }
-    let chromatic_pixel_count = crop
-        .pixels
-        .iter()
-        .filter(|pixel| {
-            pixel[ALPHA_CHANNEL_INDEX] != 0 && (pixel[0] != pixel[1] || pixel[1] != pixel[2])
-        })
-        .count();
-    if require_chromatic && chromatic_pixel_count == 0 {
-        return Err(KucUnicodeColorGlyphEvidenceError::InvalidCrop {
-            target: target.to_string(),
-            reason: "monochrome",
-        });
-    }
-    Ok(KucRgbaCropArtifact {
-        bounds: crop.bounds,
-        rgba_sha256: super::serialization::hash_pixels(&crop.pixels),
-        pixel_count: crop.pixels.len(),
-        chromatic_pixel_count,
-    })
+    Ok(())
 }
 
-#[cfg(test)]
 #[cfg(test)]
 #[path = "crop_tests.rs"]
 mod tests;

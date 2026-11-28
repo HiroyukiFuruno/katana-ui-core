@@ -75,8 +75,10 @@ pub(super) fn presentation_from_input(
                 "kuc.sanitized-document/{}/search",
                 input.identity.stable_fingerprint()
             )),
+            query_focus_request: None,
             label: search.label,
             value: search.value,
+            navigation_focus_scope: Default::default(),
         }
     });
     presentation
@@ -126,6 +128,7 @@ fn text_presentation(input: &SanitizedDocumentRootInput) -> TextSurfacePresentat
         readonly: input.readonly,
         disabled: false,
         ime_enabled: true,
+        input_policy: crate::text_surface::TextSurfaceInputPolicyPresentation::default(),
         scroll_request: None,
         focus_request: None,
     }

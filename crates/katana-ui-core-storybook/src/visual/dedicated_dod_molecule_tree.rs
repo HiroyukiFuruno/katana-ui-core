@@ -154,42 +154,9 @@ fn draw_tree_row(
     let row_center_y = row_y + m::PX_8;
     let disclosure_x = layout.x + parts::DISCLOSURE_X + node.depth * parts::INDENT_STEP;
     let marker_x = layout.x + parts::NODE_ICON_X + node.depth * parts::INDENT_STEP;
-    let label_x = if line_options.icons_visible {
-        layout.x + parts::LABEL_X + node.depth * parts::INDENT_STEP
-    } else {
-        layout.x + parts::NODE_ICON_X + node.depth * parts::INDENT_STEP
-    };
-    if node.selected {
-        common::fill(
-            canvas,
-            Rect::new(
-                layout.x + parts::TREE_PANEL_X + m::PX_2,
-                row_y - m::PX_2,
-                parts::TREE_PANEL_WIDTH - m::PX_2 - m::PX_2,
-                parts::ROW_HEIGHT,
-            ),
-            if keyboard_committed {
-                common::SUCCESS
-            } else {
-                palette.accent
-            },
-        );
-    }
-    if node.id == focused_id {
-        common::outline(
-            canvas,
-            palette,
-            Rect::new(
-                layout.x + parts::TREE_PANEL_X + m::PX_1,
-                row_y - m::PX_3,
-                parts::TREE_PANEL_WIDTH - m::PX_2,
-                parts::ROW_HEIGHT + m::PX_2,
-            ),
-        );
-    }
-    if matches!(node.kind, UiTreeNodeKind::Directory) {
-        parts::draw_disclosure(canvas, palette.muted, disclosure_x, row_y, node.expanded);
-    }
+    draw_row_selection(canvas, palette, node, layout, row_y, keyboard_committed);
+    draw_row_focus(canvas, palette, node, layout, row_y, focused_id);
+    draw_row_disclosure(canvas, palette, node, disclosure_x, row_y);
     if line_options.visible {
         draw_indent_guides(
             canvas,
@@ -207,19 +174,98 @@ fn draw_tree_row(
             },
         );
     }
-    if line_options.icons_visible && matches!(node.kind, UiTreeNodeKind::Directory) {
-        parts::branch_marker(canvas, marker_x, row_y);
-    } else if line_options.icons_visible {
-        parts::leaf_marker(canvas, marker_x, row_y);
-    }
+    draw_row_marker(canvas, line_options.icons_visible, node, marker_x, row_y);
     text.draw(
         canvas,
         &node.label,
-        label_x,
+        row_label_x(layout.x, node.depth, line_options.icons_visible),
         row_y + m::PX_2,
         m::FONT_8,
         palette.text,
     );
+}
+
+fn draw_row_selection(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    node: &UiTreeNodeProps,
+    layout: TreeRowLayout,
+    row_y: usize,
+    keyboard_committed: bool,
+) {
+    if node.selected {
+        common::fill(
+            canvas,
+            Rect::new(
+                layout.x + parts::TREE_PANEL_X + m::PX_2,
+                row_y - m::PX_2,
+                parts::TREE_PANEL_WIDTH - m::PX_2 - m::PX_2,
+                parts::ROW_HEIGHT,
+            ),
+            if keyboard_committed {
+                common::SUCCESS
+            } else {
+                palette.accent
+            },
+        );
+    }
+}
+
+fn draw_row_focus(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    node: &UiTreeNodeProps,
+    layout: TreeRowLayout,
+    row_y: usize,
+    focused_id: &str,
+) {
+    if node.id == focused_id {
+        common::outline(
+            canvas,
+            palette,
+            Rect::new(
+                layout.x + parts::TREE_PANEL_X + m::PX_1,
+                row_y - m::PX_3,
+                parts::TREE_PANEL_WIDTH - m::PX_2,
+                parts::ROW_HEIGHT + m::PX_2,
+            ),
+        );
+    }
+}
+
+fn draw_row_disclosure(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    node: &UiTreeNodeProps,
+    disclosure_x: usize,
+    row_y: usize,
+) {
+    if matches!(node.kind, UiTreeNodeKind::Directory) {
+        parts::draw_disclosure(canvas, palette.muted, disclosure_x, row_y, node.expanded);
+    }
+}
+
+fn draw_row_marker(
+    canvas: &mut Canvas,
+    icons_visible: bool,
+    node: &UiTreeNodeProps,
+    x: usize,
+    y: usize,
+) {
+    if icons_visible && matches!(node.kind, UiTreeNodeKind::Directory) {
+        parts::branch_marker(canvas, x, y);
+    } else if icons_visible {
+        parts::leaf_marker(canvas, x, y);
+    }
+}
+
+fn row_label_x(origin_x: usize, depth: usize, icons_visible: bool) -> usize {
+    let base_x = if icons_visible {
+        parts::LABEL_X
+    } else {
+        parts::NODE_ICON_X
+    };
+    origin_x + base_x + depth * parts::INDENT_STEP
 }
 
 fn tree_items() -> Vec<FileTreeItem> {

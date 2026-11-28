@@ -66,115 +66,169 @@ pub(super) fn empty_state(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            EMPTY_STATE_X,
-            EMPTY_STATE_Y,
-            EMPTY_STATE_WIDTH,
-            EMPTY_STATE_HEIGHT,
-            panel_fill(palette, scenario),
-        ),
-        Block::outlined(
-            ILLUSTRATION_X,
-            ILLUSTRATION_Y,
-            ILLUSTRATION_SIZE,
-            ILLUSTRATION_SIZE,
-            illustration_fill(palette, scenario),
-        ),
-        Block::new(
-            alignment_marker_x(scenario),
-            ALIGNMENT_MARKER_Y,
-            ALIGNMENT_MARKER_WIDTH,
-            ALIGNMENT_MARKER_HEIGHT,
-            illustration_fill(palette, scenario),
-        ),
-        Block::outlined(
+        empty_state_frame(palette, scenario),
+        illustration_block(palette, scenario),
+        alignment_marker(palette, scenario),
+        action_block(
             PRIMARY_X,
             PRIMARY_Y,
             PRIMARY_WIDTH,
-            ACTION_HEIGHT,
             primary_fill(palette, scenario),
         ),
-        Block::outlined(
+        action_block(
             SECONDARY_X,
             SECONDARY_Y,
             SECONDARY_WIDTH,
-            ACTION_HEIGHT,
             secondary_fill(palette, scenario),
         ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
-        Block::new(
-            ILLUSTRATION_X + m::PX_8,
-            ILLUSTRATION_Y + m::PX_8,
-            m::PX_12,
-            m::PX_12,
-            palette.background,
-        ),
+        surface_token_block(palette),
+        status_block(palette),
+        illustration_cutout(palette),
     ]
+}
+
+fn empty_state_frame(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        EMPTY_STATE_X,
+        EMPTY_STATE_Y,
+        EMPTY_STATE_WIDTH,
+        EMPTY_STATE_HEIGHT,
+        panel_fill(palette, scenario),
+    )
+}
+
+fn illustration_block(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        ILLUSTRATION_X,
+        ILLUSTRATION_Y,
+        ILLUSTRATION_SIZE,
+        ILLUSTRATION_SIZE,
+        illustration_fill(palette, scenario),
+    )
+}
+
+fn alignment_marker(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        alignment_marker_x(scenario),
+        ALIGNMENT_MARKER_Y,
+        ALIGNMENT_MARKER_WIDTH,
+        ALIGNMENT_MARKER_HEIGHT,
+        illustration_fill(palette, scenario),
+    )
+}
+
+fn action_block(x: usize, y: usize, width: usize, fill: u32) -> Block {
+    Block::outlined(x, y, width, ACTION_HEIGHT, fill)
+}
+
+fn surface_token_block(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn status_block(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn illustration_cutout(palette: &VisualPalette) -> Block {
+    Block::new(
+        ILLUSTRATION_X + m::PX_8,
+        ILLUSTRATION_Y + m::PX_8,
+        m::PX_12,
+        m::PX_12,
+        palette.background,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
     [
-        TextSpec::new(
-            HEADING_X,
-            HEADING_Y,
-            m::FONT_10,
-            palette.text,
-            heading_label(scenario),
-        ),
-        TextSpec::new(
-            BODY_X,
-            BODY_Y,
-            m::FONT_8,
-            palette.muted,
-            body_label(scenario),
-        ),
-        TextSpec::new(
-            PRIMARY_X + TEXT_X_OFFSET,
-            PRIMARY_Y + ACTION_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.text,
-            "reload",
-        ),
-        TextSpec::new(
-            SECONDARY_X + TEXT_X_OFFSET,
-            SECONDARY_Y + ACTION_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.text,
-            "docs",
-        ),
-        TextSpec::new(
-            SURFACE_TOKEN_X + TEXT_X_OFFSET,
-            SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "surface token",
-        ),
-        TextSpec::new(
-            STATUS_X + TEXT_X_OFFSET,
-            STATUS_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            status_label(scenario),
-        ),
-        TextSpec::new(
-            EMPTY_STATE_X + TEXT_X_OFFSET,
-            EMPTY_STATE_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "empty content contract",
-        ),
+        heading_spec(palette, scenario),
+        body_spec(palette, scenario),
+        primary_action_spec(palette),
+        secondary_action_spec(palette),
+        surface_token_spec(palette),
+        status_spec(palette, scenario),
+        contract_spec(palette),
     ]
+}
+
+fn heading_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        HEADING_X,
+        HEADING_Y,
+        m::FONT_10,
+        palette.text,
+        heading_label(scenario),
+    )
+}
+
+fn body_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        BODY_X,
+        BODY_Y,
+        m::FONT_8,
+        palette.muted,
+        body_label(scenario),
+    )
+}
+
+fn primary_action_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        PRIMARY_X + TEXT_X_OFFSET,
+        PRIMARY_Y + ACTION_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.text,
+        "reload",
+    )
+}
+
+fn secondary_action_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SECONDARY_X + TEXT_X_OFFSET,
+        SECONDARY_Y + ACTION_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.text,
+        "docs",
+    )
+}
+
+fn surface_token_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SURFACE_TOKEN_X + TEXT_X_OFFSET,
+        SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "surface token",
+    )
+}
+
+fn status_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        STATUS_X + TEXT_X_OFFSET,
+        STATUS_Y + STATUS_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        status_label(scenario),
+    )
+}
+
+fn contract_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        EMPTY_STATE_X + TEXT_X_OFFSET,
+        EMPTY_STATE_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "empty content contract",
+    )
 }

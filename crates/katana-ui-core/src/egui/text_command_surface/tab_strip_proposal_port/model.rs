@@ -94,6 +94,35 @@ pub struct TabStripProposal {
     origin: Option<TabStripProposalOrigin>,
 }
 
+/// 同一確定passで生じた関連操作を、hostが一度だけ仲裁するための通知単位。
+///
+/// 既定のproposal配送は従来どおり個別であり、batchを明示的にopt-inした
+/// proposal portだけがこの型を受け取る。操作の意味や優先順位はhostが決める。
+pub struct TabStripProposalBatch {
+    proposals: Vec<TabStripProposal>,
+}
+
+impl TabStripProposalBatch {
+    pub fn new(proposals: Vec<TabStripProposal>) -> Self {
+        Self { proposals }
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.proposals.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.proposals.is_empty()
+    }
+
+    /// hostの優先規則で採用する操作を選ぶため、batchを消費して返す。
+    pub fn into_proposals(self) -> Vec<TabStripProposal> {
+        self.proposals
+    }
+}
+
 impl TabStripProposal {
     pub const fn new(
         nonce: u64,
@@ -135,76 +164,8 @@ impl TabStripProposal {
     }
 
     pub fn consume_for_port(self) {
-        let _ = self.correlation.payload.len();
-        match self.operation {
-            TabStripProposalOperation::SelectTab(target)
-            | TabStripProposalOperation::RequestClose(target)
-            | TabStripProposalOperation::ConfirmClose(target)
-            | TabStripProposalOperation::CloseOthers(target)
-            | TabStripProposalOperation::CloseToLeft(target)
-            | TabStripProposalOperation::CloseToRight(target)
-            | TabStripProposalOperation::CreateGroup(target)
-            | TabStripProposalOperation::RemoveFromGroup(target)
-            | TabStripProposalOperation::StartDrag(target) => {
-                let _ = target.payload.len();
-            }
-            TabStripProposalOperation::SelectPrevious
-            | TabStripProposalOperation::SelectNext
-            | TabStripProposalOperation::OpenOverflow
-            | TabStripProposalOperation::CloseAll
-            | TabStripProposalOperation::RestoreClosed
-            | TabStripProposalOperation::CancelDrag => {}
-            TabStripProposalOperation::SetPinned { tab, pinned } => {
-                let _ = tab.payload.len();
-                let _ = pinned;
-            }
-            TabStripProposalOperation::MoveTabToGroup { tab, group } => {
-                let _ = tab.payload.len();
-                let _ = group.payload.len();
-            }
-            TabStripProposalOperation::SetGroupCollapsed { group, collapsed } => {
-                let _ = group.payload.len();
-                let _ = collapsed;
-            }
-            TabStripProposalOperation::RenameGroup { group, name } => {
-                let _ = group.payload.len();
-                let _ = name.value.len();
-            }
-            TabStripProposalOperation::RecolorGroup { group, swatch } => {
-                let _ = group.payload.len();
-                let _ = swatch.payload.len();
-            }
-            TabStripProposalOperation::Ungroup(group)
-            | TabStripProposalOperation::CloseGroup(group) => {
-                let _ = group.payload.len();
-            }
-            TabStripProposalOperation::ReorderTab {
-                source,
-                destination,
-            } => {
-                let _ = source.payload.len();
-                consume_tab_placement(destination);
-            }
-            TabStripProposalOperation::ReorderGroup {
-                source,
-                destination,
-            } => {
-                let _ = source.payload.len();
-                consume_group_placement(destination);
-            }
-            TabStripProposalOperation::FinishDrag {
-                committed,
-                destination,
-            } => {
-                let _ = committed;
-                if let Some(destination) = destination {
-                    consume_tab_placement(destination);
-                }
-            }
-            TabStripProposalOperation::HoverCollapsedGroup { group } => {
-                let _ = group.payload.len();
-            }
-        }
+        /* WHY: 操作とopaque targetは所有値であり、読み返さず破棄するだけで消費が完了する。 */
+        drop(self);
     }
 
     #[cfg(test)]
@@ -280,24 +241,4 @@ pub(crate) enum TabStripProposalOperationClass {
     FinishDragWithoutDestination,
     CancelDrag,
     Other,
-}
-fn consume_tab_placement(placement: TabStripTabPlacement) {
-    match placement {
-        TabStripTabPlacement::Before(target) | TabStripTabPlacement::After(target) => {
-            let _ = target.payload.len();
-        }
-        TabStripTabPlacement::InGroup(group) => {
-            let _ = group.payload.len();
-        }
-        TabStripTabPlacement::EndOfStrip | TabStripTabPlacement::NewGroup => {}
-    }
-}
-
-fn consume_group_placement(placement: TabStripGroupPlacement) {
-    match placement {
-        TabStripGroupPlacement::Before(target) | TabStripGroupPlacement::After(target) => {
-            let _ = target.payload.len();
-        }
-        TabStripGroupPlacement::EndOfStrip => {}
-    }
 }

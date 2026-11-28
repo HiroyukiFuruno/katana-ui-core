@@ -29,23 +29,19 @@ use geometry::{
     ContainerPadding, ScrollHitClip, child_render_area, clip_scroll_hit, duplicate_panel_label,
     node_cursor, scroll_source_y,
 };
-#[cfg(test)]
-use katana_ui_core::facade::UiCoreFacade;
 use katana_ui_core::molecule::SettingsListLayoutMetrics;
 use katana_ui_core::render_model::{
     UI_LINK_OPEN_ACTION_ID, UiCursor, UiHostActionPlan, UiNode, UiNodeId, UiNodeKind, UiTextSpan,
 };
 use katana_ui_core::theme::ThemeSnapshot;
-#[cfg(test)]
-use std::cell::Cell;
-
-#[cfg(test)]
-thread_local! {
-    static VIEWPORT_INTERACTION_VISIT_COUNT: Cell<usize> = const { Cell::new(0) };
-}
-
 #[path = "ui_tree_canvas_hit_methods.rs"]
 mod methods;
+#[cfg(test)]
+#[path = "ui_tree_canvas_hit_test_support.rs"]
+mod test_support;
+#[path = "ui_tree_canvas_hit_viewport.rs"]
+mod viewport;
+use viewport::{clip_action_hits_to_viewport, clip_node_hits_to_viewport, semantic_node_id};
 
 pub(super) struct UiTreeHostActionHitCollector<'a> {
     area: UiTreeRenderArea,
@@ -68,22 +64,6 @@ pub(super) struct UiTreeHostActionHitCollector<'a> {
 }
 
 impl UiTreeHostActionHitCollector<'_> {
-    #[cfg(test)]
-    pub(super) fn collect(root: &UiNode, area: UiTreeRenderArea) -> Vec<UiTreeHostActionHit> {
-        let facade = UiCoreFacade::default();
-        let text = TextRenderer::load(&facade, facade.default_font_role());
-        let export_text = TextRenderer::load(&facade, facade.default_font_role());
-        let code_text = TextRenderer::load(&facade, "code");
-        Self::collect_with_renderers(
-            root,
-            area,
-            &text,
-            &export_text,
-            &code_text,
-            UiTreeDocumentTypography::default(),
-        )
-    }
-
     pub(super) fn collect_with_renderers<'a>(
         root: &UiNode,
         area: UiTreeRenderArea,
@@ -101,28 +81,6 @@ impl UiTreeHostActionHitCollector<'_> {
             typography,
             ScrollHitClip::Viewport,
         )
-    }
-
-    #[cfg(test)]
-    pub(super) fn collect_with_visit_count(
-        root: &UiNode,
-        area: UiTreeRenderArea,
-    ) -> (Vec<UiTreeHostActionHit>, usize) {
-        let facade = UiCoreFacade::default();
-        let text = TextRenderer::load(&facade, facade.default_font_role());
-        let export_text = TextRenderer::load(&facade, facade.default_font_role());
-        let code_text = TextRenderer::load(&facade, "code");
-        let mut collector = Self::collector(
-            root,
-            area,
-            &text,
-            &export_text,
-            &code_text,
-            UiTreeDocumentTypography::default(),
-            ScrollHitClip::Viewport,
-        );
-        collector.node(root, 0);
-        (collector.hits, collector.visited_node_count)
     }
 
     pub(super) fn collect_viewport_with_renderers<'a>(
@@ -165,13 +123,8 @@ impl UiTreeHostActionHitCollector<'_> {
         );
         collector.node(root, area.x);
         #[cfg(test)]
-        VIEWPORT_INTERACTION_VISIT_COUNT.with(|count| count.set(collector.visited_node_count));
+        test_support::record_viewport_interaction_visit_count(collector.visited_node_count);
         (collector.hits, collector.node_hits)
-    }
-
-    #[cfg(test)]
-    pub(super) fn viewport_interaction_visit_count() -> usize {
-        VIEWPORT_INTERACTION_VISIT_COUNT.with(Cell::get)
     }
 
     pub(super) fn collect_node_hits_with_renderers<'a>(
@@ -333,101 +286,5 @@ impl UiTreeHostActionHitCollector<'_> {
             #[cfg(test)]
             visited_node_count: 0,
         }
-    }
-}
-
-fn clip_action_hits_to_viewport(
-    hits: Vec<UiTreeHostActionHit>,
-    area: UiTreeRenderArea,
-) -> Vec<UiTreeHostActionHit> {
-    hits.into_iter()
-        .filter_map(|mut hit| {
-            hit.rect = clip_document_rect_to_viewport(hit.rect, area)?;
-            Some(hit)
-        })
-        .collect()
-}
-
-fn clip_node_hits_to_viewport(
-    hits: Vec<UiTreeNodeHit>,
-    area: UiTreeRenderArea,
-) -> Vec<UiTreeNodeHit> {
-    hits.into_iter()
-        .filter_map(|mut hit| {
-            hit.rect = clip_document_rect_to_viewport(hit.rect, area)?;
-            Some(hit)
-        })
-        .collect()
-}
-
-fn clip_document_rect_to_viewport(
-    rect: UiTreeHitRect,
-    area: UiTreeRenderArea,
-) -> Option<UiTreeHitRect> {
-    let source_y = area.scroll_y.round().max(0.0) as usize;
-    let visible_left = rect.x;
-    let visible_right = rect.x.saturating_add(rect.width).min(area.width);
-    let visible_top = rect.y.max(source_y);
-    let visible_bottom = rect
-        .y
-        .saturating_add(rect.height)
-        .min(source_y.saturating_add(area.height));
-    if visible_right <= visible_left || visible_bottom <= visible_top {
-        return None;
-    }
-    Some(UiTreeHitRect {
-        x: area.x.saturating_add(visible_left),
-        y: area.y.saturating_add(visible_top.saturating_sub(source_y)),
-        width: visible_right.saturating_sub(visible_left),
-        height: visible_bottom.saturating_sub(visible_top),
-    })
-}
-
-fn semantic_node_id(node: &UiNode) -> Option<UiNodeId> {
-    let value = node.props().common.semantic_node_id.trim();
-    if value.is_empty() {
-        return None;
-    }
-    Some(value.to_string().into())
-}
-
-#[cfg(test)]
-mod viewport_clip_tests {
-    use super::{UiTreeHitRect, UiTreeRenderArea, clip_document_rect_to_viewport};
-
-    #[test]
-    fn empty_document_rect_is_not_hittable() {
-        let area = UiTreeRenderArea {
-            x: 0,
-            y: 0,
-            width: 20,
-            height: 20,
-            scroll_y: 0.0,
-        };
-
-        assert_eq!(
-            None,
-            clip_document_rect_to_viewport(
-                UiTreeHitRect {
-                    x: 20,
-                    y: 0,
-                    width: 0,
-                    height: 10,
-                },
-                area
-            )
-        );
-        assert_eq!(
-            None,
-            clip_document_rect_to_viewport(
-                UiTreeHitRect {
-                    x: 0,
-                    y: 20,
-                    width: 10,
-                    height: 0,
-                },
-                area
-            )
-        );
     }
 }

@@ -70,25 +70,28 @@ impl PlatformInputMethod {
 }
 
 #[cfg(target_os = "macos")]
+type Source = *const std::ffi::c_void;
+#[cfg(target_os = "macos")]
+#[link(name = "Carbon", kind = "framework")]
+unsafe extern "C" {
+    fn TISCopyCurrentKeyboardInputSource() -> Source;
+    fn TISGetInputSourceProperty(source: Source, property: Source) -> Source;
+    static kTISPropertyInputSourceID: Source;
+}
+#[cfg(target_os = "macos")]
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFStringGetCString(
+        string: Source,
+        buffer: *mut std::ffi::c_char,
+        size: isize,
+        encoding: u32,
+    ) -> bool;
+    fn CFRelease(value: Source);
+}
+
+#[cfg(target_os = "macos")]
 fn macos() -> io::Result<String> {
-    use std::ffi::{c_char, c_void};
-    type Source = *const c_void;
-    #[link(name = "Carbon", kind = "framework")]
-    unsafe extern "C" {
-        fn TISCopyCurrentKeyboardInputSource() -> Source;
-        fn TISGetInputSourceProperty(source: Source, property: Source) -> Source;
-        static kTISPropertyInputSourceID: Source;
-    }
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFStringGetCString(
-            string: Source,
-            buffer: *mut c_char,
-            size: isize,
-            encoding: u32,
-        ) -> bool;
-        fn CFRelease(value: Source);
-    }
     /* WHY: Carbon の標準 TIS API で現在の入力ソースを取得し、OS の自己申告値を混ぜない。 */
     let source = unsafe { TISCopyCurrentKeyboardInputSource() };
     if source.is_null() {

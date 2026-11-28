@@ -77,6 +77,8 @@ if [[ ! "${coverage_image_id}" =~ ^runtime-v1:sha256:[0-9a-f]{64}$ ]]; then
   exit 1
 fi
 
+python3 scripts/coverage/volumes.py mark-used
+
 docker run --rm \
   --volume "${coverage_source_snapshot}:/source:ro" \
   --volume kuc-coverage-cargo-registry:/usr/local/cargo/registry \

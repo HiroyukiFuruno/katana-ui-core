@@ -51,6 +51,17 @@ impl KucLiveUnicodeObservation {
         if !valid_hash(font_file) || !valid_hash(&self.font_identity.1) {
             return Err(trace("font identity is invalid"));
         }
+        let frame = self.build_native_frame(control, committed_range)?;
+        let crop = self.build_native_crop(control)?;
+        let hashes = self.build_native_hashes(&frame, receipt, font_file)?;
+        Ok((frame, crop, hashes))
+    }
+
+    fn build_native_frame(
+        &self,
+        control: &Self,
+        committed_range: (usize, usize),
+    ) -> Result<NativeFrameObservations, KucUnicodeColorGlyphEvidenceError> {
         let accesskit = self
             .accesskit
             .as_ref()
@@ -76,7 +87,14 @@ impl KucLiveUnicodeObservation {
             root_id: self.root_id.clone(),
             frame_id: self.frame_id.clone(),
         };
-        let crop = RgbaCropObservation {
+        Ok(frame)
+    }
+
+    fn build_native_crop(
+        &self,
+        control: &Self,
+    ) -> Result<RgbaCropObservation, KucUnicodeColorGlyphEvidenceError> {
+        RgbaCropObservation {
             width: self.crop.bounds.width,
             height: self.crop.bounds.height,
             pixels: self.crop.pixels.clone(),
@@ -88,7 +106,15 @@ impl KucLiveUnicodeObservation {
             control_rgba_sha256: String::new(),
         }
         .seal()
-        .map_err(trace)?;
+        .map_err(trace)
+    }
+
+    fn build_native_hashes(
+        &self,
+        frame: &NativeFrameObservations,
+        receipt: &EguiTextCommandSurfaceRootEventForwardingReceipt,
+        font_file: &str,
+    ) -> Result<NativeObservationHashes, KucUnicodeColorGlyphEvidenceError> {
         let (measurement_sha256, caret_sha256, hit_test_sha256, accesskit_sha256) =
             frame.observation_hashes().map_err(trace)?;
         let receipt_bytes = serde_json::to_vec(&(
@@ -109,12 +135,12 @@ impl KucLiveUnicodeObservation {
             frame_sha256: self.root_frame_hash.clone(),
             root_sha256: self.root_rgba_hash.clone(),
             receipt_sha256: hex::encode(Sha256::digest(receipt_bytes)),
-            font_file_sha256: font_file.clone(),
+            font_file_sha256: font_file.to_owned(),
             font_catalog_sha256: self.font_identity.1.clone(),
             root_id: self.root_id.clone(),
             frame_id: self.frame_id.clone(),
         };
-        Ok((frame, crop, hashes))
+        Ok(hashes)
     }
 
     fn validate_receipt(

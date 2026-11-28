@@ -230,6 +230,11 @@ mod tests {
             height: 72,
             scroll_y: 0.0,
         };
+        assert_alert_token_shapes(palette, area);
+        assert_alert_tone_fallbacks(palette);
+    }
+
+    fn assert_alert_token_shapes(palette: UiTreeCanvasPalette, area: UiTreeRenderArea) {
         for (token, tone, expected) in [
             ("alert-tip", UiTone::Success, palette.alert_tip_accent),
             (
@@ -267,6 +272,9 @@ mod tests {
             assert_eq!(expected, alert_accent(&node, palette));
             assert!(canvas.pixels().contains(&expected));
         }
+    }
+
+    fn assert_alert_tone_fallbacks(palette: UiTreeCanvasPalette) {
         for (tone, expected) in [
             (UiTone::Success, palette.alert_tip_accent),
             (UiTone::Warning, palette.alert_warning_accent),

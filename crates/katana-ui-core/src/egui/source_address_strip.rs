@@ -1,6 +1,8 @@
 //! egui projection for the generic source-address strip.
 
 mod adapter;
+mod controls;
+mod input;
 mod interaction;
 mod lifecycle;
 mod paint;

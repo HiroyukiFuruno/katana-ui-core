@@ -2,6 +2,18 @@ use super::*;
 use crate::raster_host::ui_tree_canvas_text_metrics::UiTreeDocumentTypography;
 use crate::test_assert::KucTestExpect;
 
+const WIDE_FRAME_IMAGE_WIDTH: u32 = 400;
+const WIDE_FRAME_IMAGE_HEIGHT: u32 = 80;
+const WIDE_FRAME_HEIGHT: u16 = 120;
+const OVERLAY_CONTROL_SIZE: u16 = 20;
+const OPAQUE_GREEN_RGBA: [u8; 4] = [0, 255, 0, 255];
+const NARROW_FRAME_IMAGE_WIDTH: u32 = 4;
+const NARROW_FRAME_IMAGE_HEIGHT: u32 = 2;
+const NARROW_FRAME_HEIGHT: u16 = 40;
+const NARROW_CONTROL_SIZE: u16 = 4;
+const NARROW_FRAME_AREA_WIDTH: usize = 16;
+const NARROW_FRAME_AREA_HEIGHT: usize = 42;
+
 #[test]
 fn media_frame_image_surface_emits_rendered_image_hit_for_semantic_viewer_target() {
     let frame = ImageSurface::from_rgba("surface", "surface", 4, 2, [0, 255, 0, 255].repeat(8))
@@ -47,36 +59,7 @@ fn media_frame_image_surface_emits_rendered_image_hit_for_semantic_viewer_target
 
 #[test]
 fn media_frame_centers_image_and_places_overlay_controls_on_frame_right_edge() {
-    let frame = ImageSurface::from_rgba(
-        "surface",
-        "surface",
-        400,
-        80,
-        [0, 255, 0, 255].repeat(400 * 80),
-    )
-    .kuc_expect("image surface should be valid");
-    let image = UiNode::from(frame)
-        .visual_role(UiVisualRole::MediaFrame)
-        .height(UiDimension::Px(120));
-    let root = UiNode::from(
-        Stack::new().child(image).child(
-            UiNode::from(Button::new("Zoom"))
-                .width(UiDimension::px(20))
-                .height(UiDimension::px(20))
-                .host_action(UiHostActionSpec::surface_control("ui.surface.zoom", "Zoom"))
-                .position(UiPosition::Absolute)
-                .margin(top_right_overlay_margin())
-                .z_index(UiZIndex::value(2)),
-        ),
-    )
-    .height(UiDimension::Px(120));
-    let common = root
-        .props()
-        .common
-        .clone()
-        .semantic_node_id("viewer-diagram-node");
-    let root = root.common(common);
-
+    let root = media_frame_with_top_right_control();
     let area = UiTreeRenderArea {
         x: 0,
         y: 0,
@@ -116,39 +99,48 @@ fn media_frame_centers_image_and_places_overlay_controls_on_frame_right_edge() {
     );
 }
 
-#[test]
-fn absolute_overlay_controls_do_not_expand_parent_semantic_node_hit() {
-    let frame = ImageSurface::from_rgba("surface", "surface", 4, 2, [0, 255, 0, 255].repeat(8))
-        .kuc_expect("image surface should be valid");
+fn media_frame_with_top_right_control() -> UiNode {
+    let frame = ImageSurface::from_rgba(
+        "surface",
+        "surface",
+        WIDE_FRAME_IMAGE_WIDTH,
+        WIDE_FRAME_IMAGE_HEIGHT,
+        OPAQUE_GREEN_RGBA.repeat((WIDE_FRAME_IMAGE_WIDTH * WIDE_FRAME_IMAGE_HEIGHT) as usize),
+    )
+    .kuc_expect("image surface should be valid");
     let image = UiNode::from(frame)
         .visual_role(UiVisualRole::MediaFrame)
-        .height(UiDimension::Px(40));
+        .height(UiDimension::Px(WIDE_FRAME_HEIGHT));
     let root = UiNode::from(
         Stack::new().child(image).child(
             UiNode::from(Button::new("Zoom"))
-                .width(UiDimension::px(4))
-                .height(UiDimension::px(4))
+                .width(UiDimension::px(OVERLAY_CONTROL_SIZE))
+                .height(UiDimension::px(OVERLAY_CONTROL_SIZE))
                 .host_action(UiHostActionSpec::surface_control("ui.surface.zoom", "Zoom"))
                 .position(UiPosition::Absolute)
-                .margin(bottom_right_overlay_margin())
+                .margin(top_right_overlay_margin())
                 .z_index(UiZIndex::value(2)),
         ),
     )
-    .height(UiDimension::Px(40));
+    .height(UiDimension::Px(WIDE_FRAME_HEIGHT));
     let common = root
         .props()
         .common
         .clone()
         .semantic_node_id("viewer-diagram-node");
-    let root = root.common(common);
+    root.common(common)
+}
 
+#[test]
+fn absolute_overlay_controls_do_not_expand_parent_semantic_node_hit() {
+    let root = media_frame_with_bottom_right_control();
     let hits = UiTreeHostActionHitCollector::collect_node_hits_with_renderers(
         &root,
         UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 16,
-            height: 42,
+            width: NARROW_FRAME_AREA_WIDTH,
+            height: NARROW_FRAME_AREA_HEIGHT,
             scroll_y: 0.0,
         },
         &TextRenderer::load(&UiCoreFacade::default(), "body"),
@@ -169,4 +161,36 @@ fn absolute_overlay_controls_do_not_expand_parent_semantic_node_hit() {
     assert_eq!(1, semantic_hits.len());
     assert_eq!(6, semantic_hits[0].rect.x);
     assert_eq!(4, semantic_hits[0].rect.width);
+}
+
+fn media_frame_with_bottom_right_control() -> UiNode {
+    let frame = ImageSurface::from_rgba(
+        "surface",
+        "surface",
+        NARROW_FRAME_IMAGE_WIDTH,
+        NARROW_FRAME_IMAGE_HEIGHT,
+        OPAQUE_GREEN_RGBA.repeat((NARROW_FRAME_IMAGE_WIDTH * NARROW_FRAME_IMAGE_HEIGHT) as usize),
+    )
+    .kuc_expect("image surface should be valid");
+    let image = UiNode::from(frame)
+        .visual_role(UiVisualRole::MediaFrame)
+        .height(UiDimension::Px(NARROW_FRAME_HEIGHT));
+    let root = UiNode::from(
+        Stack::new().child(image).child(
+            UiNode::from(Button::new("Zoom"))
+                .width(UiDimension::px(NARROW_CONTROL_SIZE))
+                .height(UiDimension::px(NARROW_CONTROL_SIZE))
+                .host_action(UiHostActionSpec::surface_control("ui.surface.zoom", "Zoom"))
+                .position(UiPosition::Absolute)
+                .margin(bottom_right_overlay_margin())
+                .z_index(UiZIndex::value(2)),
+        ),
+    )
+    .height(UiDimension::Px(NARROW_FRAME_HEIGHT));
+    let common = root
+        .props()
+        .common
+        .clone()
+        .semantic_node_id("viewer-diagram-node");
+    root.common(common)
 }

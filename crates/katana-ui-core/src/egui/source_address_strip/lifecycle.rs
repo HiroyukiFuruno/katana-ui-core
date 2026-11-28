@@ -15,7 +15,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 impl EguiSourceAddressStripAdapter {
-    pub fn new(id_source: impl egui::AsId) -> Result<Self, EguiSourceAddressStripError> {
+    pub fn new(
+        id_source: impl std::hash::Hash + std::fmt::Debug,
+    ) -> Result<Self, EguiSourceAddressStripError> {
         let config = PlatformTextRasterConfig::default();
         let catalog = Arc::new(crate::text_raster::PlatformFontCatalog::new(
             config.catalog_policy().clone(),
@@ -27,13 +29,13 @@ impl EguiSourceAddressStripAdapter {
     }
 
     pub fn with_catalog_and_metrics(
-        id_source: impl egui::AsId,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         catalog: Arc<crate::text_raster::PlatformFontCatalog>,
         config: PlatformTextRasterConfig,
         metrics: SharedTextMetrics,
     ) -> Result<Self, EguiSourceAddressStripError> {
         Ok(Self {
-            field_id: egui::Id::new(id_source),
+            field_id: egui::Id::unique(id_source),
             text_surface_adapter: EguiTextSurfaceAdapter::with_catalog_and_metrics(
                 Arc::clone(&catalog),
                 config.clone(),
@@ -50,12 +52,12 @@ impl EguiSourceAddressStripAdapter {
     }
 
     pub(crate) fn with_resources_and_metrics(
-        id_source: impl egui::AsId,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         resources: &PlatformTextRasterResources,
         metrics: SharedTextMetrics,
     ) -> Self {
         Self {
-            field_id: egui::Id::new(id_source),
+            field_id: egui::Id::unique(id_source),
             text_surface_adapter: EguiTextSurfaceAdapter::with_resources_and_metrics(
                 resources,
                 Rc::clone(&metrics),

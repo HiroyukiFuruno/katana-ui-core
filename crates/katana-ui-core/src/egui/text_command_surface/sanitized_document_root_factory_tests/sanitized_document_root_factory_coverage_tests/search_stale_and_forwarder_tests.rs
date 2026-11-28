@@ -18,16 +18,7 @@ fn sanitized_physical_search_frame_is_stale_after_newer_same_identity_sync() {
         egui::accesskit::Role::TextInput,
         "検索語 ⭐️",
     );
-    let _ = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![pointer_button(bounds.center(), true)],
-    );
-    let _ = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![pointer_button(bounds.center(), false)],
-    );
+    coverage_click_search_point(&context, &mut root, bounds.center());
     let (_, frame) = run_search_root_frame(
         &context,
         &mut root,
@@ -38,32 +29,15 @@ fn sanitized_physical_search_frame_is_stale_after_newer_same_identity_sync() {
     assert_eq!(frame.output.events().event_cardinality(), 0);
     assert_eq!(frame.search_events.borrow().as_ref().map_or(0, Vec::len), 1);
 
-    assert!(root
-        .synchronize(input_with_rejecting_recorders(
+    assert!(
+        root.synchronize(input_with_rejecting_recorders(
             2,
             Rc::new(RefCell::new(0)),
             Rc::new(RefCell::new(0)),
         ))
-        .expect("newer same-identity synchronization succeeds"));
-    let mut forwarder = RecordingForwarder {
-        calls: 0,
-        transport_debug: None,
-    };
-    assert_eq!(
-        frame.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
+        .expect("newer same-identity synchronization succeeds")
     );
-    assert_eq!(*text_calls.borrow(), 0);
-    assert_eq!(*unit_calls.borrow(), 0);
-    assert_eq!(forwarder.calls, 0);
-    assert!(frame.search_events.borrow().is_some());
-    assert!(!format!("{frame:?}").contains("日本語 ⭐️👩‍💻"));
-    assert!(!format!("{frame:?}").contains("payload"));
-    assert_eq!(
-        frame.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
-    );
-    assert_eq!(forwarder.calls, 0);
+    coverage_assert_stale_search_frame(&frame, &text_calls, &unit_calls);
 }
 
 #[test]
@@ -91,26 +65,7 @@ fn forwarder_error_consumes_root_tab_and_search_batches() {
         ((query_bounds.x0 + query_bounds.x1) / 2.0) as f32,
         ((query_bounds.y0 + query_bounds.y1) / 2.0) as f32,
     );
-    let _ = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerButton {
-            pos: query,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::default(),
-        }],
-    );
-    let _ = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerButton {
-            pos: query,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::default(),
-        }],
-    );
+    coverage_click_search_point(&context, &mut root, query);
     let (_, frame) = run_search_root_frame(
         &context,
         &mut root,
@@ -132,4 +87,30 @@ fn forwarder_error_consumes_root_tab_and_search_batches() {
         Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
     );
     assert_eq!(forwarder.calls, 1);
+}
+
+fn coverage_assert_stale_search_frame(
+    frame: &super::SanitizedDocumentRootFrame,
+    text_calls: &Rc<RefCell<usize>>,
+    unit_calls: &Rc<RefCell<usize>>,
+) {
+    let mut forwarder = RecordingForwarder {
+        calls: 0,
+        transport_debug: None,
+    };
+    assert_eq!(
+        frame.forward_events_once(&mut forwarder),
+        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
+    );
+    assert_eq!(*text_calls.borrow(), 0);
+    assert_eq!(*unit_calls.borrow(), 0);
+    assert_eq!(forwarder.calls, 0);
+    assert!(frame.search_events.borrow().is_some());
+    assert!(!format!("{frame:?}").contains("日本語 ⭐️👩‍💻"));
+    assert!(!format!("{frame:?}").contains("payload"));
+    assert_eq!(
+        frame.forward_events_once(&mut forwarder),
+        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
+    );
+    assert_eq!(forwarder.calls, 0);
 }

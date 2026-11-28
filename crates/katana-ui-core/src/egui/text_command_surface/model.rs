@@ -12,6 +12,8 @@ impl EguiTextCommandSurface {
     pub fn new(text: TextSurface) -> Self {
         Self {
             text,
+            controlled_text_state_id: None,
+            controlled_text_binding_initialized: false,
             toolbar: None,
             floating: None,
             deferred_floating_toolbar: None,

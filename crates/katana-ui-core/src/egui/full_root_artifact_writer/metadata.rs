@@ -194,6 +194,12 @@ mod tests {
 
     #[test]
     fn full_root_artifact_error_messages_are_stable() {
+        assert_stable_validation_error_messages();
+        assert_stable_encoding_error_messages();
+        assert_stable_filesystem_error_messages();
+    }
+
+    fn assert_stable_validation_error_messages() {
         assert!(
             FullRootArtifactError::InvalidPath("path is empty")
                 .to_string()
@@ -215,6 +221,9 @@ mod tests {
             FullRootArtifactError::EmptyPixels.to_string(),
             "root frame pixels are empty"
         );
+    }
+
+    fn assert_stable_encoding_error_messages() {
         assert_eq!(
             FullRootArtifactError::FrameHashMismatch.to_string(),
             "root frame pixel hash does not match its record"
@@ -231,6 +240,9 @@ mod tests {
             .to_string(),
             "root frame has 4 RGBA bytes; expected 8"
         );
+    }
+
+    fn assert_stable_filesystem_error_messages() {
         let io = || std::io::Error::other("opaque io failure");
         assert!(
             FullRootArtifactError::CreateDirectory(io())

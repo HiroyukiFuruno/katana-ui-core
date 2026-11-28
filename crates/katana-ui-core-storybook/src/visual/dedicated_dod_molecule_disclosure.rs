@@ -28,6 +28,18 @@ pub(super) fn accordion(
     x: usize,
     y: usize,
 ) {
+    draw_accordion_preview(canvas, text, palette, scenario, x, y);
+    draw_status(canvas, text, palette, scenario, x, y);
+}
+
+fn draw_accordion_preview(
+    canvas: &mut Canvas,
+    text: &TextRenderer,
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+    x: usize,
+    y: usize,
+) {
     common::preview(
         canvas,
         text,
@@ -77,7 +89,6 @@ pub(super) fn accordion(
             ),
         ],
     );
-    draw_status(canvas, text, palette, scenario, x, y);
 }
 
 fn header_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {

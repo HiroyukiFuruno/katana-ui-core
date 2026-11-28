@@ -1,11 +1,10 @@
 use super::interaction_spec::StorybookInteractionSpec;
-use super::layout_metrics::LayoutRect;
 use super::screen_state_tabs::TabsScreenAction;
 use super::visual_interaction_test_support::{
     assert_clicked_page_changes_body, assert_settings_page_changes_body, component_body_pixel_diff,
-    pixel_at, rect_pixel_diff, require_some,
+    pixel_at, require_some,
 };
-use super::window_interaction::{StorybookWindowState, apply_click, apply_context_click_for_test};
+use super::window_interaction::{StorybookWindowState, apply_click};
 use super::{StorybookVisual, dedicated_tabs, palette, preview_detail, render};
 use crate::catalog::StoryPresetLabels;
 use katana_ui_core::theme::ThemeSnapshot;
@@ -23,6 +22,9 @@ const ACTIVE_FOLLOW_PRESET: usize = 6;
 const REQUIRED_PRESET_COUNT: usize = 17;
 const REQUIRED_OPTION_COUNT: usize = 17;
 const BODY_DIFF_THRESHOLD: usize = 80;
+
+#[path = "visual_interaction_tabs_context_menu_tests.rs"]
+mod context_menu_tests;
 
 #[test]
 fn tabs_exposes_katana_workspace_tab_contract() {
@@ -94,8 +96,14 @@ fn tabs_preview_action_adds_tab() {
 #[test]
 fn tabs_live_controls_cover_add_close_pin_move_group_and_overflow() -> Result<(), String> {
     let mut state = tabs_state();
+    assert_tab_add_and_close(&mut state)?;
+    assert_tab_pin_and_move(&mut state)?;
+    assert_tab_group_and_overflow(&mut state)?;
+    Ok(())
+}
 
-    click_control(&mut state, TabsScreenAction::AddTab)?;
+fn assert_tab_add_and_close(state: &mut StorybookWindowState) -> Result<(), String> {
+    click_control(state, TabsScreenAction::AddTab)?;
     assert!(
         state
             .screen_state
@@ -106,7 +114,7 @@ fn tabs_live_controls_cover_add_close_pin_move_group_and_overflow() -> Result<()
     );
     assert_eq!("closeable_tab_added", state.screen_state.last_event);
 
-    click_control(&mut state, TabsScreenAction::CloseActive)?;
+    click_control(state, TabsScreenAction::CloseActive)?;
     assert!(
         !state
             .screen_state
@@ -116,116 +124,44 @@ fn tabs_live_controls_cover_add_close_pin_move_group_and_overflow() -> Result<()
             .any(|tab| tab.id == "notes.md")
     );
     assert_eq!("closeable_tab_closed", state.screen_state.last_event);
+    Ok(())
+}
 
-    click_control(&mut state, TabsScreenAction::TogglePinActive)?;
-    assert!(active_tab(&state)?.pinned);
+fn assert_tab_pin_and_move(state: &mut StorybookWindowState) -> Result<(), String> {
+    click_control(state, TabsScreenAction::TogglePinActive)?;
+    assert!(active_tab(state)?.pinned);
     assert_eq!(
         "tabs.pinned=true left-fixed",
         state.screen_state.state_label
     );
 
-    click_control(&mut state, TabsScreenAction::CloseActive)?;
-    assert!(active_tab(&state)?.pinned);
+    click_control(state, TabsScreenAction::CloseActive)?;
+    assert!(active_tab(state)?.pinned);
     assert_eq!(
         "tabs.pinned=true close=blocked",
         state.screen_state.state_label
     );
 
-    click_control(&mut state, TabsScreenAction::TogglePinActive)?;
-    let before_move_order: Vec<String> =
-        tab_order(&state).into_iter().map(str::to_string).collect();
-    click_control(&mut state, TabsScreenAction::MoveActiveRight)?;
-    let order: Vec<String> = tab_order(&state).into_iter().map(str::to_string).collect();
+    click_control(state, TabsScreenAction::TogglePinActive)?;
+    let before_move_order: Vec<String> = tab_order(state).into_iter().map(str::to_string).collect();
+    click_control(state, TabsScreenAction::MoveActiveRight)?;
+    let order: Vec<String> = tab_order(state).into_iter().map(str::to_string).collect();
     assert_ne!(before_move_order, order);
     assert_eq!("closeable_tab_reordered", state.screen_state.last_event);
+    Ok(())
+}
 
-    click_control(&mut state, TabsScreenAction::GroupActive)?;
-    assert_eq!(Some("docs"), active_tab(&state)?.group_id.as_deref());
+fn assert_tab_group_and_overflow(state: &mut StorybookWindowState) -> Result<(), String> {
+    click_control(state, TabsScreenAction::GroupActive)?;
+    assert_eq!(Some("docs"), active_tab(state)?.group_id.as_deref());
     assert_eq!("closeable_tab_group_changed", state.screen_state.last_event);
 
-    click_control(&mut state, TabsScreenAction::ToggleOverflow)?;
+    click_control(state, TabsScreenAction::ToggleOverflow)?;
     assert!(state.screen_state.tabs.overflow_open);
     assert_eq!(
         "closeable_tab_overflow_opened",
         state.screen_state.last_event
     );
-    Ok(())
-}
-
-#[test]
-fn tabs_right_click_opens_katana_tab_context_menu() -> Result<(), String> {
-    let mut state = tabs_state();
-    let component = preview_detail::component_action_hit_rect(PAGE);
-    let scratch = require_some(
-        dedicated_tabs::tab_rect_for_test(&state.screen_state.tabs, "scratch.md"),
-        "scratch tab rect",
-    )?;
-    let before = render::render_storybook_canvas_with_screen_state(
-        state.theme_id,
-        state.selected_page,
-        state.preset_index,
-        state.screen_state.clone(),
-    );
-
-    assert!(apply_context_click_for_test(
-        &mut state,
-        component.x + scratch.x + 1,
-        component.y + scratch.y + 1
-    ));
-    assert_eq!("tab_context_menu", state.screen_state.last_action);
-    assert_eq!(
-        "closeable_tab_context_menu_opened",
-        state.screen_state.last_event
-    );
-    assert_eq!("tabs.context_menu", state.screen_state.last_setting);
-    assert_eq!(
-        vec![
-            "閉じる",
-            "他のタブを閉じる",
-            "すべて閉じる",
-            "右側のタブを閉じる",
-            "左側のタブを閉じる",
-            "ピン留め",
-            "グループに追加",
-            "新しいグループを作成",
-            "Docs",
-        ],
-        dedicated_tabs::context_menu_labels_for_test(&state.screen_state.tabs)
-    );
-
-    let labels = dedicated_tabs::context_menu_labels_for_test(&state.screen_state.tabs);
-    let menu = require_some(
-        dedicated_tabs::context_menu_rect_for_test(&state.screen_state.tabs),
-        "context menu rect",
-    )?;
-    let after = render::render_storybook_canvas_with_screen_state(
-        state.theme_id,
-        state.selected_page,
-        state.preset_index,
-        state.screen_state.clone(),
-    );
-    assert!(
-        rect_pixel_diff(
-            LayoutRect::new(
-                component.x + menu.x,
-                component.y + menu.y,
-                menu.width,
-                menu.height
-            ),
-            &before,
-            &after
-        ) > 80
-    );
-    let row_height = menu.height / labels.len();
-    assert!(apply_click(
-        &mut state,
-        component.x + menu.x + 1,
-        component.y + menu.y + row_height + 1
-    ));
-    assert_eq!("tab_context_close_others", state.screen_state.last_action);
-    assert_eq!("closeable_tab_closed", state.screen_state.last_event);
-    assert!(state.screen_state.tabs.context_menu.is_none());
-    assert_eq!(vec!["readme.md", "scratch.md"], tab_order(&state));
     Ok(())
 }
 

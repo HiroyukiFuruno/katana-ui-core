@@ -1,6 +1,13 @@
 use katana_ui_core::render_model::UiNodeKind;
 
 pub(super) fn label_for(kind: UiNodeKind) -> &'static str {
+    atom_label(kind)
+        .or_else(|| component_label(kind))
+        .or_else(|| layout_label(kind))
+        .unwrap_or("node")
+}
+
+fn atom_label(kind: UiNodeKind) -> Option<&'static str> {
     match kind {
         UiNodeKind::Button | UiNodeKind::TextButton | UiNodeKind::IconTextButton => "button action",
         UiNodeKind::SvgButton => "svg icon action",
@@ -23,6 +30,13 @@ pub(super) fn label_for(kind: UiNodeKind) -> &'static str {
         UiNodeKind::SlideControl => "slider value",
         UiNodeKind::NotificationToast => "toast dismiss",
         UiNodeKind::Banner => "banner alert",
+        _ => return None,
+    }
+    .into()
+}
+
+fn component_label(kind: UiNodeKind) -> Option<&'static str> {
+    match kind {
         UiNodeKind::ToastStackManager => "toast stack",
         UiNodeKind::Popover => "popover layer",
         UiNodeKind::HoverCard => "hover card layer",
@@ -64,12 +78,26 @@ pub(super) fn label_for(kind: UiNodeKind) -> &'static str {
         UiNodeKind::ShortcutCheatsheet => "shortcut help",
         UiNodeKind::SettingsList => "settings list",
         UiNodeKind::CollapsiblePanel => "collapsible panel",
+        _ => return virtualization_label(kind),
+    }
+    .into()
+}
+
+fn virtualization_label(kind: UiNodeKind) -> Option<&'static str> {
+    match kind {
         UiNodeKind::VirtualizedList => "virtual rows",
         UiNodeKind::VirtualizedTree => "virtual tree",
         UiNodeKind::SkeletonCluster => "skeleton cluster",
         UiNodeKind::MotionPrimitive => "motion primitive",
         UiNodeKind::WindowControlButtonGroup => "window controls",
         UiNodeKind::StartupStatePanel => "startup state",
+        _ => return None,
+    }
+    .into()
+}
+
+fn layout_label(kind: UiNodeKind) -> Option<&'static str> {
+    match kind {
         UiNodeKind::Row => "row layout",
         UiNodeKind::Column => "column layout",
         UiNodeKind::Stack => "stack layout",
@@ -78,6 +106,7 @@ pub(super) fn label_for(kind: UiNodeKind) -> &'static str {
         UiNodeKind::SplitPane => "split pane",
         UiNodeKind::AlignCenter => "align center",
         UiNodeKind::Panel => "panel surface",
-        _ => "node",
+        _ => return None,
     }
+    .into()
 }

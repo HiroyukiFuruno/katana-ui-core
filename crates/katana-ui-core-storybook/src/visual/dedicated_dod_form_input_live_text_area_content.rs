@@ -115,9 +115,14 @@ pub(super) fn status_rows(
 }
 
 fn static_rows(preset_index: usize) -> &'static [&'static str] {
-    match preset_index {
-        NEWLINE_PRESET_INDEX => &["newline key", "Shift+Enter", "Enter submit", "multi-line"],
-        WRAP_PRESET_INDEX => &["長文 line 1", "line 2 wraps", "line 3 keeps", "line 4"],
+    chrome_rows(preset_index)
+        .or_else(|| slot_rows(preset_index))
+        .or_else(|| text_option_rows(preset_index))
+        .unwrap_or(&["chat composer", "English", "日本語 🔷", "Cmd+Enter"])
+}
+
+fn chrome_rows(preset_index: usize) -> Option<&'static [&'static str]> {
+    Some(match preset_index {
         chrome::RESIZE_PRESET_INDEX => &[
             "resize option",
             "default false",
@@ -151,6 +156,12 @@ fn static_rows(preset_index: usize) -> &'static [&'static str] {
             "display=true",
             "wrap=false",
         ],
+        _ => return None,
+    })
+}
+
+fn slot_rows(preset_index: usize) -> Option<&'static [&'static str]> {
+    Some(match preset_index {
         slots::TEXT_AREA_LEADING_SVG_PRESET_INDEX => &[
             "leading svg slot",
             "caller svg source",
@@ -169,6 +180,14 @@ fn static_rows(preset_index: usize) -> &'static [&'static str] {
             "callback ready",
             "textarea entry props",
         ],
+        _ => return None,
+    })
+}
+
+fn text_option_rows(preset_index: usize) -> Option<&'static [&'static str]> {
+    Some(match preset_index {
+        NEWLINE_PRESET_INDEX => &["newline key", "Shift+Enter", "Enter submit", "multi-line"],
+        WRAP_PRESET_INDEX => &["長文 line 1", "line 2 wraps", "line 3 keeps", "line 4"],
         VALUE_PRESET_INDEX => &["value option", "typed text", "state sync", "action value"],
         PLACEHOLDER_PRESET_INDEX => &[
             "placeholder",
@@ -189,8 +208,8 @@ fn static_rows(preset_index: usize) -> &'static [&'static str] {
         TRAILING_SLOT_RESERVED_PRESET_INDEX => {
             &["trailing slot", "reserve space", "no button", "clip width"]
         }
-        _ => &["chat composer", "English", "日本語 🔷", "Cmd+Enter"],
-    }
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

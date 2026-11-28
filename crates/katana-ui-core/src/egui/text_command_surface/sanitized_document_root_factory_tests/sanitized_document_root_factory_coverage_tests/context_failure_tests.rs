@@ -97,35 +97,8 @@ fn context_menu_missing_and_callback_rejection_fail_at_root_frame() {
             ))
             .expect("retain succeeds");
         let context = egui::Context::default();
-        let (_, initial) = run_root_frame_events(
-            &context,
-            &mut root,
-            vec![egui::Event::PointerMoved(egui::Pos2::ZERO)],
-        );
-        let viewport = initial.output.evidence_text.record.frame.viewport_bounds;
-        let point = egui::pos2(viewport.x as f32 + 20.0, viewport.y as f32 + 12.0);
-        let _ = run_root_frame_events(&context, &mut root, vec![egui::Event::PointerMoved(point)]);
-        let _ = run_root_frame_events(&context, &mut root, vec![secondary_button(point, true)]);
-        let (_, opened) =
-            run_root_frame_events(&context, &mut root, vec![secondary_button(point, false)]);
-        let item = opened
-            .output
-            .context_menu_record
-            .as_ref()
-            .unwrap()
-            .items
-            .first()
-            .unwrap();
-        let item_point = egui::pos2(
-            item.bounds.x as f32 + item.bounds.width as f32 / 2.0,
-            item.bounds.y as f32 + item.bounds.height as f32 / 2.0,
-        );
-        let _ = run_root_frame_events(
-            &context,
-            &mut root,
-            vec![egui::Event::PointerMoved(item_point)],
-        );
-        let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(item_point, true)]);
+        let (_, opened) = coverage_open_context_menu(&context, &mut root);
+        let item_point = coverage_press_context_leaf(&context, &mut root, &opened);
         if !capability {
             let result =
                 run_root_frame_result(&context, &mut root, vec![pointer_button(item_point, false)]);
@@ -140,26 +113,55 @@ fn context_menu_missing_and_callback_rejection_fail_at_root_frame() {
         let frame =
             run_root_frame_result(&context, &mut root, vec![pointer_button(item_point, false)])
                 .expect("callback rejection should defer to host dispatch");
-        let mut forwarder = RetainingForwarder {
-            calls: 0,
-            transport_debug: None,
-            transport: None,
-        };
-        assert!(frame.forward_events_once(&mut forwarder).is_ok());
-        assert_eq!(*calls.borrow(), 0, "callback rejection pre-dispatch");
-        assert_eq!(forwarder.calls, 1);
-        assert_eq!(
-            forwarder.dispatch_root_once(),
-            Err(SanitizedDocumentRootEventDispatchError::OpaqueHostEffect)
-        );
-        assert_eq!(*calls.borrow(), 1, "callback rejection host dispatch");
-        assert_eq!(
-            forwarder.dispatch_root_once(),
-            Err(SanitizedDocumentRootEventDispatchError::AlreadyConsumed)
-        );
-        assert_eq!(
-            frame.forward_events_once(&mut forwarder),
-            Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
-        );
+        coverage_assert_context_callback_rejected(&frame, &calls);
     }
+}
+
+fn coverage_press_context_leaf(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    opened: &super::SanitizedDocumentRootFrame,
+) -> egui::Pos2 {
+    let item = opened
+        .output
+        .context_menu_record
+        .as_ref()
+        .unwrap()
+        .items
+        .first()
+        .unwrap();
+    let item_point = egui::pos2(
+        item.bounds.x as f32 + item.bounds.width as f32 / 2.0,
+        item.bounds.y as f32 + item.bounds.height as f32 / 2.0,
+    );
+    let _ = run_root_frame_events(context, root, vec![egui::Event::PointerMoved(item_point)]);
+    let _ = run_root_frame_events(context, root, vec![pointer_button(item_point, true)]);
+    item_point
+}
+
+fn coverage_assert_context_callback_rejected(
+    frame: &super::SanitizedDocumentRootFrame,
+    calls: &Rc<RefCell<usize>>,
+) {
+    let mut forwarder = RetainingForwarder {
+        calls: 0,
+        transport_debug: None,
+        transport: None,
+    };
+    assert!(frame.forward_events_once(&mut forwarder).is_ok());
+    assert_eq!(*calls.borrow(), 0, "callback rejection pre-dispatch");
+    assert_eq!(forwarder.calls, 1);
+    assert_eq!(
+        forwarder.dispatch_root_once(),
+        Err(SanitizedDocumentRootEventDispatchError::OpaqueHostEffect)
+    );
+    assert_eq!(*calls.borrow(), 1, "callback rejection host dispatch");
+    assert_eq!(
+        forwarder.dispatch_root_once(),
+        Err(SanitizedDocumentRootEventDispatchError::AlreadyConsumed)
+    );
+    assert_eq!(
+        frame.forward_events_once(&mut forwarder),
+        Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
+    );
 }

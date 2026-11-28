@@ -7,6 +7,8 @@ use katana_ui_core::render_model::{UiDimension, UiNode};
 
 #[path = "ui_tree_canvas_text_cursor.rs"]
 mod text_cursor;
+#[path = "ui_tree_canvas_text_draw.rs"]
+mod text_draw;
 #[path = "ui_tree_canvas_text_lines.rs"]
 pub(in crate::raster_host) mod text_lines;
 #[path = "ui_tree_canvas_text_table.rs"]
@@ -19,8 +21,12 @@ pub(in crate::raster_host) fn is_paragraph_separator(character: char) -> bool {
 }
 
 use text_cursor::logical_canvas_boundary;
-use text_lines::{UiTreeTextLineContext, UiTreeTextLines};
-use text_table::{UiTreeTextTable, UiTreeTextTableContext};
+use text_draw::{
+    UiTreeTextDrawContext, UiTreeTextDrawLayout, draw_table_at_logical_y,
+    draw_text_content_at_logical_y,
+};
+use text_lines::UiTreeTextLines;
+use text_table::UiTreeTextTable;
 pub(super) use text_types::{UiTreeTextContext, UiTreeTextRenderer};
 
 const TEXT_CLIP_VERTICAL_GUARD_RATIO: f32 = 0.35;
@@ -84,118 +90,100 @@ impl UiTreeTextRenderer {
             context.code_text,
             &node.props().font_role,
         );
-        let mut metrics = UiTreeTextMetrics::for_node_with_typography(node, context.typography);
+        let metrics = UiTreeTextMetrics::for_node_with_typography(node, context.typography);
         let requested_height = dimension_px(&node.props().common.height);
         let content_x = text_content_x(node, x);
         if node.props().text.role == "table" {
             let content_height =
                 UiTreeTextTable::content_height(renderer, node, content_x, area, metrics);
             let advance_height = explicit_or_content_height(requested_height, content_height);
-            let physical_y = logical_canvas_boundary(logical_y);
-            canvas.with_fractional_y_origin(logical_y, physical_y, |canvas| {
-                canvas.with_clip(
-                    content_x,
-                    physical_y,
-                    text_clip_width(node, area, content_x),
-                    advance_height,
-                    &mut |canvas| {
-                        UiTreeTextTable::draw(
-                            canvas,
-                            UiTreeTextTableContext {
-                                renderer,
-                                node,
-                                area,
-                                palette: context.palette,
-                                metrics,
-                            },
-                            content_x,
-                            physical_y,
-                        );
-                    },
-                );
-            });
-            return advance_height;
-        }
-        let line_count = UiTreeTextLines::line_count(
-            renderer,
-            context.code_text,
-            node,
-            content_x,
-            area,
-            metrics,
-        );
-        if requested_height > 0 {
-            metrics.background_height = requested_height;
-        } else {
-            metrics.background_height = metrics
-                .background_height
-                .max(text_line_box_height(line_count, metrics));
-        }
-        let clip_height = text_clip_height(requested_height, line_count, metrics);
-
-        let clip_width = text_clip_width(node, area, content_x);
-        let draw_metrics = draw_metrics_for_node(node, metrics);
-        let background_y = logical_canvas_boundary(logical_y);
-        canvas.with_fractional_y_origin(logical_y, background_y, |canvas| {
-            UiTreeTextRoleRenderer::draw_background(
+            draw_table_at_logical_y(
                 canvas,
-                node,
-                x,
-                background_y,
-                area,
-                context.palette,
-                metrics,
-            );
-        });
-        let text_y = logical_y + metrics.top_margin as f32;
-        if node.props().text.spans.is_empty() {
-            canvas.with_clip_at_logical_y(
-                content_x,
-                logical_y,
-                clip_width,
-                clip_height as f32,
-                &mut |canvas| {
-                    UiTreeTextLines::draw_plain_at_logical_y(
-                        canvas,
-                        UiTreeTextLineContext {
-                            renderer,
-                            code_renderer: context.code_text,
-                            node,
-                            area,
-                            palette: context.palette,
-                            metrics: draw_metrics,
-                        },
-                        content_x,
-                        content_x,
-                        text_y,
-                    );
+                UiTreeTextDrawContext {
+                    text: context,
+                    node,
+                    area,
+                    renderer,
+                    metrics,
+                },
+                UiTreeTextDrawLayout {
+                    content_x,
+                    logical_y,
+                    clip_height: advance_height,
+                    clip_width: text_clip_width(node, area, content_x),
                 },
             );
-            return text_advance_height(requested_height, line_count, metrics);
+            return advance_height;
         }
-        canvas.with_clip_at_logical_y(
-            content_x,
-            logical_y,
-            clip_width,
-            clip_height as f32,
-            &mut |canvas| {
-                UiTreeTextLines::draw_spans_at_logical_y(
-                    canvas,
-                    UiTreeTextLineContext {
-                        renderer,
-                        code_renderer: context.code_text,
-                        node,
-                        area,
-                        palette: context.palette,
-                        metrics: draw_metrics,
-                    },
-                    content_x,
-                    text_y,
-                );
+        draw_non_table_at_logical_y(
+            canvas,
+            NonTableDrawRequest {
+                context: UiTreeTextDrawContext {
+                    text: context,
+                    node,
+                    area,
+                    renderer,
+                    metrics,
+                },
+                x,
+                content_x,
+                logical_y,
+                requested_height,
             },
-        );
-        text_advance_height(requested_height, line_count, metrics)
+        )
     }
+}
+
+struct NonTableDrawRequest<'a> {
+    context: UiTreeTextDrawContext<'a>,
+    x: usize,
+    content_x: usize,
+    logical_y: f32,
+    requested_height: usize,
+}
+
+fn draw_non_table_at_logical_y(canvas: &mut Canvas, request: NonTableDrawRequest<'_>) -> usize {
+    let mut context = request.context;
+    let line_count = UiTreeTextLines::line_count(
+        context.renderer,
+        context.text.code_text,
+        context.node,
+        request.content_x,
+        context.area,
+        context.metrics,
+    );
+    let mut metrics = context.metrics;
+    metrics.background_height = if request.requested_height > 0 {
+        request.requested_height
+    } else {
+        metrics
+            .background_height
+            .max(text_line_box_height(line_count, metrics))
+    };
+    let background_y = logical_canvas_boundary(request.logical_y);
+    canvas.with_fractional_y_origin(request.logical_y, background_y, |canvas| {
+        UiTreeTextRoleRenderer::draw_background(
+            canvas,
+            context.node,
+            request.x,
+            background_y,
+            context.area,
+            context.text.palette,
+            metrics,
+        );
+    });
+    context.metrics = draw_metrics_for_node(context.node, metrics);
+    draw_text_content_at_logical_y(
+        canvas,
+        context,
+        UiTreeTextDrawLayout {
+            content_x: request.content_x,
+            logical_y: request.logical_y,
+            clip_height: text_clip_height(request.requested_height, line_count, metrics),
+            clip_width: text_clip_width(context.node, context.area, request.content_x),
+        },
+    );
+    text_advance_height(request.requested_height, line_count, metrics)
 }
 
 fn remaining_width(area: UiTreeRenderArea, x: usize) -> usize {

@@ -128,64 +128,8 @@ fn legacy_01_24_settings_mutate_option_and_repaint_body() {
     }
 }
 
-#[test]
-fn legacy_01_24_state_is_isolated_by_page_and_preset() {
-    for case in legacy_01_24_contracts() {
-        let mut state = StorybookWindowState::default();
-
-        state.select_page(case.page);
-        assert!(click_preview(&mut state, case.page), "{} click", case.label);
-        assert!(
-            click_settings(&mut state, case.page),
-            "{} settings",
-            case.label
-        );
-        let stored_preset_index = state.preset_index;
-        let stored = state.screen_state.clone();
-
-        state.select_page(other_page(case.page));
-        assert_eq!(
-            "idle", state.screen_state.state_label,
-            "{} page leak",
-            case.label
-        );
-        assert_eq!(
-            "none", state.screen_state.last_action,
-            "{} action leak",
-            case.label
-        );
-        assert_eq!(
-            0, state.screen_state.settings_revision,
-            "{} setting leak",
-            case.label
-        );
-
-        state.select_page(case.page);
-        assert_eq!(
-            stored,
-            state.screen_state.clone(),
-            "{} page restore",
-            case.label
-        );
-        if StoryPresetLabels::for_page(case.page).len() > SECOND_PRESET_INDEX {
-            let other_preset_index = other_preset_index(case.page, stored_preset_index);
-            state.select_preset(other_preset_index);
-            assert_eq!(
-                expected_preset_default_state_label(case.page, other_preset_index),
-                state.screen_state.state_label,
-                "{} preset leak",
-                case.label
-            );
-            state.select_preset(stored_preset_index);
-            assert_eq!(
-                stored,
-                state.screen_state.clone(),
-                "{} preset restore",
-                case.label
-            );
-        }
-    }
-}
+#[path = "legacy_01_24_state_isolation_tests.rs"]
+mod legacy_01_24_state_isolation_tests;
 
 fn new_state(page: &'static str) -> StorybookWindowState {
     StorybookWindowState {

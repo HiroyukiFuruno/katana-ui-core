@@ -1,4 +1,4 @@
-use super::{DiagnosticsList, DiagnosticsListPlanner};
+use super::DiagnosticsList;
 use crate::atom::{Chip, ChipSize, ChipTone, ChipVariant, Text};
 use crate::interaction::VirtualRange;
 use crate::molecule::virtualization::MoleculeVirtualization;
@@ -14,11 +14,7 @@ impl From<DiagnosticsList> for UiNode {
         if value.state.loading {
             return render_optional_slot(node, value.loading_slot);
         }
-        let visible = DiagnosticsListPlanner::visible_items_for_scope(
-            &value.items,
-            &value.options,
-            value.state.selected_scope_key.as_ref(),
-        );
+        let visible = value.state.visible_items(&value.items, &value.options);
         let range = value.virtual_range_model();
         node = node.interaction(interaction_state(&value, &visible, range.as_ref()));
         if visible.is_empty() {

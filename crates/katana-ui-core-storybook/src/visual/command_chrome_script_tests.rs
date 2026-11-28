@@ -1,4 +1,4 @@
-use super::command_chrome_script::run_scripted_sequence;
+use super::command_chrome_script::{CommandChromeScriptFrame, run_scripted_sequence};
 #[path = "command_chrome_script_assertions_tests.rs"]
 mod command_chrome_script_assertions_tests;
 use command_chrome_script_assertions_tests::{
@@ -18,6 +18,37 @@ use katana_ui_core::molecule::structured::{
 };
 use std::error::Error;
 
+const FRAME_INITIAL: usize = 0;
+const FRAME_HOVER: usize = 1;
+const FRAME_FLOATING_FOCUS: usize = 2;
+const FRAME_FLOATING_OUTSIDE_CLOSE: usize = 3;
+const FRAME_INLINE_BOLD: usize = 5;
+const FRAME_DROPDOWN_OPEN: usize = 6;
+const FRAME_DROPDOWN_NEXT: usize = 7;
+const FRAME_DROPDOWN_PREVIOUS: usize = 8;
+const FRAME_DROPDOWN_HOME: usize = 9;
+const FRAME_DROPDOWN_END: usize = 10;
+const FRAME_DROPDOWN_ACTIVATE_SELECTED: usize = 11;
+const FRAME_DROPDOWN_REOPEN: usize = 12;
+const FRAME_DROPDOWN_ACTIVATE_FIRST: usize = 13;
+const FRAME_DROPDOWN_REOPEN_OUTSIDE: usize = 14;
+const FRAME_DROPDOWN_OUTSIDE_CLOSE: usize = 15;
+const FRAME_DROPDOWN_REOPEN_ESCAPE: usize = 16;
+const FRAME_DROPDOWN_ESCAPE_CLOSE: usize = 17;
+const FRAME_FLOATING_ESCAPE_CLOSE: usize = 19;
+const FRAME_TEXT_INPUT: usize = 21;
+const FRAME_IME_PREEDIT: usize = 22;
+const FRAME_CONTROLLED_PRESENTATION: usize = 23;
+const FRAME_IME_COMMIT: usize = 24;
+const FRAME_MATCH_CASE: usize = 25;
+const FRAME_WHOLE_WORD: usize = 26;
+const FRAME_REPLACE_VALUE: usize = 28;
+const FRAME_REPLACE_ONE: usize = 29;
+const FRAME_REPLACE_ALL: usize = 30;
+const FRAME_REGEX_UNAVAILABLE: usize = 31;
+const FRAME_SEARCH_CLOSE: usize = 32;
+const FRAME_FLOATING_HIDDEN: usize = 33;
+
 #[test]
 fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
 -> Result<(), Box<dyn Error>> {
@@ -25,63 +56,93 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
     let frames = &sequence.frames;
 
     assert_eq!(FRAME_COUNT, frames.len());
-    assert_fixture_inventory(&frames[0]);
-    assert_initial_floating_surface(&frames[0])?;
-    assert_hover_tooltip(&frames[1])?;
+    assert_fixture_inventory(&frames[FRAME_INITIAL]);
+    assert_initial_floating_surface(&frames[FRAME_INITIAL])?;
+    assert_hover_tooltip(&frames[FRAME_HOVER])?;
+    assert_floating_and_dropdown_contract(frames)?;
+    assert_text_and_search_contract(frames);
+    assert_accesskit_labels(frames);
+    Ok(())
+}
 
-    assert_floating_event(&frames[2], FloatingCommandToolbarEvent::FocusRetained);
-    assert_floating_command(&frames[2], "floating-bold");
-    assert_floating_closed(&frames[3], FloatingCommandToolbarCloseReason::OutsideClick);
-    assert_no_toolbar_command(&frames[3]);
+fn assert_floating_and_dropdown_contract(
+    frames: &[CommandChromeScriptFrame],
+) -> Result<(), Box<dyn Error>> {
+    assert_floating_event(
+        &frames[FRAME_FLOATING_FOCUS],
+        FloatingCommandToolbarEvent::FocusRetained,
+    );
+    assert_floating_command(&frames[FRAME_FLOATING_FOCUS], "floating-bold");
+    assert_floating_closed(
+        &frames[FRAME_FLOATING_OUTSIDE_CLOSE],
+        FloatingCommandToolbarCloseReason::OutsideClick,
+    );
+    assert_no_toolbar_command(&frames[FRAME_FLOATING_OUTSIDE_CLOSE]);
 
     assert_no_command(frames, "disabled");
-    assert_toolbar_command(&frames[5], "inline-bold");
+    assert_toolbar_command(&frames[FRAME_INLINE_BOLD], "inline-bold");
 
-    assert_dropdown_opened(&frames[6])?;
-    assert_dropdown_focus(&frames[6], "code-01");
-    assert_dropdown_focus(&frames[7], "code-02");
-    assert_dropdown_focus(&frames[8], "code-01");
+    assert_dropdown_opened(&frames[FRAME_DROPDOWN_OPEN])?;
+    assert_dropdown_focus(&frames[FRAME_DROPDOWN_OPEN], "code-01");
+    assert_dropdown_focus(&frames[FRAME_DROPDOWN_NEXT], "code-02");
+    assert_dropdown_focus(&frames[FRAME_DROPDOWN_PREVIOUS], "code-01");
     assert!(
-        frames[9].toolbar.events.is_empty(),
+        frames[FRAME_DROPDOWN_HOME].toolbar.events.is_empty(),
         "Home keeps code-01 focused"
     );
-    assert_dropdown_focus(&frames[10], "code-17");
-    assert_dropdown_item_activated(&frames[11], "code-17");
-    assert_dropdown_opened(&frames[12])?;
-    assert_dropdown_item_activated(&frames[13], "code-01");
-    assert_dropdown_opened(&frames[14])?;
-    assert_dropdown_closed(&frames[15], CommandChromeDropdownCloseReason::OutsideClick);
-    assert_no_toolbar_command(&frames[15]);
-    assert_dropdown_opened(&frames[16])?;
-    assert_dropdown_closed(&frames[17], CommandChromeDropdownCloseReason::Escape);
+    assert_dropdown_focus(&frames[FRAME_DROPDOWN_END], "code-17");
+    assert_dropdown_item_activated(&frames[FRAME_DROPDOWN_ACTIVATE_SELECTED], "code-17");
+    assert_dropdown_opened(&frames[FRAME_DROPDOWN_REOPEN])?;
+    assert_dropdown_item_activated(&frames[FRAME_DROPDOWN_ACTIVATE_FIRST], "code-01");
+    assert_dropdown_opened(&frames[FRAME_DROPDOWN_REOPEN_OUTSIDE])?;
+    assert_dropdown_closed(
+        &frames[FRAME_DROPDOWN_OUTSIDE_CLOSE],
+        CommandChromeDropdownCloseReason::OutsideClick,
+    );
+    assert_no_toolbar_command(&frames[FRAME_DROPDOWN_OUTSIDE_CLOSE]);
+    assert_dropdown_opened(&frames[FRAME_DROPDOWN_REOPEN_ESCAPE])?;
+    assert_dropdown_closed(
+        &frames[FRAME_DROPDOWN_ESCAPE_CLOSE],
+        CommandChromeDropdownCloseReason::Escape,
+    );
 
-    assert_floating_closed(&frames[19], FloatingCommandToolbarCloseReason::Escape);
+    assert_floating_closed(
+        &frames[FRAME_FLOATING_ESCAPE_CLOSE],
+        FloatingCommandToolbarCloseReason::Escape,
+    );
+    Ok(())
+}
 
+fn assert_text_and_search_contract(frames: &[CommandChromeScriptFrame]) {
+    assert_text_and_ime_contract(frames);
+    assert_search_control_contract(frames);
+}
+
+fn assert_text_and_ime_contract(frames: &[CommandChromeScriptFrame]) {
     assert_text_event(
-        &frames[21],
+        &frames[FRAME_TEXT_INPUT],
         |event| matches!(event, TextAreaEvent::TextInput(value) if value == "日本語 ⭐️"),
     );
-    assert_text_event(&frames[21], |event| {
+    assert_text_event(&frames[FRAME_TEXT_INPUT], |event| {
         matches!(event, TextAreaEvent::EmojiInput { grapheme_count: 5 })
     });
-    assert_search_event(
-        &frames[21],
-        |event| matches!(event, SearchControlStripEvent::SearchQueryChanged(value) if value.contains("日本語") && value.contains('⭐')),
-    );
     assert_text_event(
-        &frames[22],
+        &frames[FRAME_IME_PREEDIT],
         |event| matches!(event, TextAreaEvent::ImeComposition(state) if state.preedit == "ほし"),
     );
     assert!(
-        frames[22].search.events.is_empty(),
+        frames[FRAME_IME_PREEDIT].search.events.is_empty(),
         "IME preedit must not publish a committed search mutation"
     );
     assert!(
-        frames[23].search.events.is_empty(),
+        frames[FRAME_CONTROLLED_PRESENTATION]
+            .search
+            .events
+            .is_empty(),
         "controlled presentation must not synthesize a search command"
     );
     assert!(
-        frames[23]
+        frames[FRAME_CONTROLLED_PRESENTATION]
             .search
             .record
             .query
@@ -90,10 +151,22 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
             .contains("同期検索 ⭐️")
     );
     assert_text_event(
-        &frames[24],
+        &frames[FRAME_IME_COMMIT],
         |event| matches!(event, TextAreaEvent::ImeCommit(value) if value == "⭐️"),
     );
-    assert_search_event(&frames[25], |event| {
+}
+
+fn assert_search_control_contract(frames: &[CommandChromeScriptFrame]) {
+    assert_search_query_and_options_contract(frames);
+    assert_search_replace_and_close_contract(frames);
+}
+
+fn assert_search_query_and_options_contract(frames: &[CommandChromeScriptFrame]) {
+    assert_search_event(
+        &frames[FRAME_TEXT_INPUT],
+        |event| matches!(event, SearchControlStripEvent::SearchQueryChanged(value) if value.contains("日本語") && value.contains('⭐')),
+    );
+    assert_search_event(&frames[FRAME_MATCH_CASE], |event| {
         matches!(
             event,
             SearchControlStripEvent::SearchOptionChanged {
@@ -102,7 +175,7 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
             }
         )
     });
-    assert_search_event(&frames[26], |event| {
+    assert_search_event(&frames[FRAME_WHOLE_WORD], |event| {
         matches!(
             event,
             SearchControlStripEvent::SearchOptionChanged {
@@ -111,11 +184,14 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
             }
         )
     });
+}
+
+fn assert_search_replace_and_close_contract(frames: &[CommandChromeScriptFrame]) {
     assert_search_event(
-        &frames[28],
+        &frames[FRAME_REPLACE_VALUE],
         |event| matches!(event, SearchControlStripEvent::ReplaceValueChanged(value) if value.contains("置換") && value.contains('⭐')),
     );
-    assert_search_event(&frames[29], |event| {
+    assert_search_event(&frames[FRAME_REPLACE_ONE], |event| {
         matches!(
             event,
             SearchControlStripEvent::ReplaceRequested {
@@ -124,7 +200,7 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
             }
         )
     });
-    assert_search_event(&frames[30], |event| {
+    assert_search_event(&frames[FRAME_REPLACE_ALL], |event| {
         matches!(
             event,
             SearchControlStripEvent::ReplaceRequested {
@@ -134,18 +210,20 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
         )
     });
     assert!(
-        frames[31].search.events.is_empty(),
+        frames[FRAME_REGEX_UNAVAILABLE].search.events.is_empty(),
         "the unavailable regex capability must not publish an event"
     );
     assert!(
-        frames[32]
+        frames[FRAME_SEARCH_CLOSE]
             .search
             .events
             .contains(&CommandChromeSearchEvent::CloseRequested)
     );
-    assert!(frames[33].floating.events.is_empty());
-    assert!(frames[33].floating.record.is_some());
+    assert!(frames[FRAME_FLOATING_HIDDEN].floating.events.is_empty());
+    assert!(frames[FRAME_FLOATING_HIDDEN].floating.record.is_some());
+}
 
+fn assert_accesskit_labels(frames: &[CommandChromeScriptFrame]) {
     let accesskit_labels = frames
         .iter()
         .flat_map(|frame| frame.accesskit_labels.iter())
@@ -165,7 +243,6 @@ fn command_chrome_script_covers_the_complete_actual_egui_raw_input_contract()
             .iter()
             .any(|label| label.as_str() == "リンク ⭐️")
     );
-    Ok(())
 }
 
 #[test]

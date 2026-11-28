@@ -86,9 +86,13 @@ fn explicit_stack_action_uses_stack_rect_without_stealing_child_button() {
         },
     );
 
+    assert_overlay_stack_hits(&hits);
+}
+
+fn assert_overlay_stack_hits(hits: &[UiTreeHostActionHit]) {
     assert_eq!(
         vec!["surface.overlay.backdrop", "surface.overlay.close"],
-        action_ids(&hits)
+        action_ids(hits)
     );
     let backdrop = hits
         .iter()

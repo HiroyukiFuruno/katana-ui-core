@@ -1,6 +1,7 @@
 use super::{
-    TextSurface, TextSurfaceAction, TextSurfaceEvent, TextSurfaceGraphemeBox, TextSurfaceGutter,
-    TextSurfaceGutterRow, TextSurfaceLayout, TextSurfaceProps, TextSurfaceViewport,
+    TextSurface, TextSurfaceAction, TextSurfaceActionOutcome, TextSurfaceEvent,
+    TextSurfaceFrameRecord, TextSurfaceGraphemeBox, TextSurfaceGutter, TextSurfaceGutterRow,
+    TextSurfaceLayout, TextSurfaceProps, TextSurfaceViewport,
 };
 use crate::atom::TextArea;
 use crate::render_model::UiIconProps;
@@ -15,12 +16,29 @@ const LINE_HEIGHT: u32 = 20;
 
 #[cfg(test)]
 mod tests {
+    use super::super::{
+        TextSurfaceAutomaticGutterOverride, TextSurfaceAutomaticGutterPresentation,
+        TextSurfaceAutomaticGutterRangeOverride, TextSurfaceGutterRangeStartAnchor,
+        TextSurfaceGutterRowId,
+    };
     use super::*;
 
     #[test]
     fn gutter_reuses_line_box_geometry_and_emits_only_typed_generic_events() {
+        let (mut surface, layout) = gutter_surface_and_layout();
+        let frame = surface.frame(&layout);
+        let row = surface.apply_action(TextSurfaceAction::ActivateGutterRow { logical_row: 0 });
+        let marker = surface.apply_action(TextSurfaceAction::ActivateGutterMarker {
+            logical_row: 1,
+            marker_id: "marker.two".to_string(),
+        });
+
+        assert_gutter_frame_and_events(&frame, &row, &marker);
+    }
+
+    fn gutter_surface_and_layout() -> (TextSurface, TextSurfaceLayout) {
         let text_area = TextArea::new("editor").value("a\nb");
-        let mut surface = TextSurface::new(
+        let surface = TextSurface::new(
             TextSurfaceProps::new(
                 text_area,
                 vec![UiTextSpan::plain("a\nb")],
@@ -51,14 +69,14 @@ mod tests {
                 grapheme_box(2, 2, 3, TEXT_ORIGIN_X, LINE_HEIGHT as i32),
             ],
         );
+        (surface, layout)
+    }
 
-        let frame = surface.frame(&layout);
-        let row = surface.apply_action(TextSurfaceAction::ActivateGutterRow { logical_row: 0 });
-        let marker = surface.apply_action(TextSurfaceAction::ActivateGutterMarker {
-            logical_row: 1,
-            marker_id: "marker.two".to_string(),
-        });
-
+    fn assert_gutter_frame_and_events(
+        frame: &TextSurfaceFrameRecord,
+        row: &TextSurfaceActionOutcome,
+        marker: &TextSurfaceActionOutcome,
+    ) {
         assert_eq!(2, frame.gutter.len());
         assert_eq!("active-line", frame.gutter[0].visual_role);
         assert_eq!(
@@ -87,11 +105,22 @@ mod tests {
     #[test]
     fn automatic_range_marker_resolves_current_utf8_layout_by_priority_and_input_order()
     -> Result<(), Box<dyn std::error::Error>> {
-        use super::super::{
-            TextSurfaceAutomaticGutterPresentation, TextSurfaceAutomaticGutterRangeOverride,
-            TextSurfaceGutterRangeStartAnchor,
-        };
         let source = "日本語\n⭐️\nthird";
+        let gutter = priority_range_gutter();
+        let mut surface = TextSurface::new(TextSurfaceProps::new(
+            TextArea::new("editor").value(source),
+            vec![UiTextSpan::plain(source)],
+            TextSurfaceViewport::new(0, 0, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
+        ));
+        let mut presentation = super::super::TextSurfacePresentation::from_props(surface.props());
+        presentation.automatic_gutter = Some(gutter);
+        surface.synchronize_presentation(presentation);
+        let frame = surface.frame(&priority_range_layout(source));
+        assert_priority_marker_frame(&frame)?;
+        Ok(())
+    }
+
+    fn priority_range_gutter() -> TextSurfaceAutomaticGutterPresentation {
         let high = TextSurfaceAutomaticGutterRangeOverride {
             byte_start: "日本語\n".len(),
             byte_end: "日本語\n⭐️".len(),
@@ -114,19 +143,14 @@ mod tests {
             marker_id: "generic.same-priority-later".to_string(),
             ..high.clone()
         };
-        let gutter = TextSurfaceAutomaticGutterPresentation::new()
+        TextSurfaceAutomaticGutterPresentation::new()
             .override_range(low)
             .override_range(high)
-            .override_range(same_priority_later);
-        let mut surface = TextSurface::new(TextSurfaceProps::new(
-            TextArea::new("editor").value(source),
-            vec![UiTextSpan::plain(source)],
-            TextSurfaceViewport::new(0, 0, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
-        ));
-        let mut presentation = super::super::TextSurfacePresentation::from_props(surface.props());
-        presentation.automatic_gutter = Some(gutter);
-        surface.synchronize_presentation(presentation);
-        let layout = TextSurfaceLayout::from_grapheme_boxes(
+            .override_range(same_priority_later)
+    }
+
+    fn priority_range_layout(source: &str) -> TextSurfaceLayout {
+        TextSurfaceLayout::from_grapheme_boxes(
             "range",
             UiRect::new(TEXT_ORIGIN_X, 0, 80, 60),
             source,
@@ -147,8 +171,12 @@ mod tests {
                     (LINE_HEIGHT * 2) as i32,
                 ),
             ],
-        );
-        let frame = surface.frame(&layout);
+        )
+    }
+
+    fn assert_priority_marker_frame(
+        frame: &super::TextSurfaceFrameRecord,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(Some("generic.high"), frame.gutter[1].marker_id.as_deref());
         assert!(frame.gutter[1].icon.is_some());
         let marker_bounds = frame.gutter[1].marker_bounds.ok_or_else(|| {
@@ -163,12 +191,31 @@ mod tests {
     #[test]
     fn automatic_range_marker_ignores_invalid_utf8_offsets_and_reresolves_after_controlled_update()
     {
-        use super::super::{
-            TextSurfaceAutomaticGutterPresentation, TextSurfaceAutomaticGutterRangeOverride,
-            TextSurfaceGutterRangeStartAnchor,
-        };
         let source = "日本語\n⭐️\nthird";
-        let marker = TextSurfaceAutomaticGutterRangeOverride {
+        let marker = range_marker();
+        let mut surface = surface_with_invalid_range_marker(source, &marker);
+
+        let updated = "prefix\n日本語\n⭐️\nthird";
+        let mut updated_presentation =
+            super::super::TextSurfacePresentation::from_props(surface.props());
+        updated_presentation.value = updated.to_string();
+        updated_presentation.spans = vec![UiTextSpan::plain(updated)];
+        updated_presentation.automatic_gutter = Some(
+            TextSurfaceAutomaticGutterPresentation::new().override_range(
+                TextSurfaceAutomaticGutterRangeOverride {
+                    byte_start: "prefix\n日本語\n".len(),
+                    byte_end: "prefix\n日本語\n⭐️".len(),
+                    ..marker
+                },
+            ),
+        );
+        assert!(surface.synchronize_presentation(updated_presentation));
+        let frame = surface.frame(&updated_range_layout(updated));
+        assert_invalid_marker_is_omitted(&frame);
+    }
+
+    fn range_marker() -> TextSurfaceAutomaticGutterRangeOverride {
+        TextSurfaceAutomaticGutterRangeOverride {
             byte_start: "日本語\n".len(),
             byte_end: "日本語\n⭐️".len(),
             start_anchor: TextSurfaceGutterRangeStartAnchor::ContainingLine,
@@ -180,7 +227,13 @@ mod tests {
             icon: Some(UiIconProps::new(
                 "<svg viewBox=\"0 0 8 8\"><path d=\"M1 1h6v6z\"/></svg>",
             )),
-        };
+        }
+    }
+
+    fn surface_with_invalid_range_marker(
+        source: &str,
+        marker: &TextSurfaceAutomaticGutterRangeOverride,
+    ) -> TextSurface {
         let invalid = TextSurfaceAutomaticGutterRangeOverride {
             byte_start: "日".len().saturating_sub(1),
             marker_id: "invalid".to_string(),
@@ -198,23 +251,11 @@ mod tests {
                 .override_range(marker.clone()),
         );
         assert!(surface.synchronize_presentation(presentation));
+        surface
+    }
 
-        let updated = "prefix\n日本語\n⭐️\nthird";
-        let mut updated_presentation =
-            super::super::TextSurfacePresentation::from_props(surface.props());
-        updated_presentation.value = updated.to_string();
-        updated_presentation.spans = vec![UiTextSpan::plain(updated)];
-        updated_presentation.automatic_gutter = Some(
-            TextSurfaceAutomaticGutterPresentation::new().override_range(
-                TextSurfaceAutomaticGutterRangeOverride {
-                    byte_start: "prefix\n日本語\n".len(),
-                    byte_end: "prefix\n日本語\n⭐️".len(),
-                    ..marker
-                },
-            ),
-        );
-        assert!(surface.synchronize_presentation(updated_presentation));
-        let layout = TextSurfaceLayout::from_grapheme_boxes(
+    fn updated_range_layout(updated: &str) -> TextSurfaceLayout {
+        TextSurfaceLayout::from_grapheme_boxes(
             "updated-range",
             UiRect::new(TEXT_ORIGIN_X, 0, 80, 80),
             updated,
@@ -242,8 +283,10 @@ mod tests {
                     60,
                 ),
             ],
-        );
-        let frame = surface.frame(&layout);
+        )
+    }
+
+    fn assert_invalid_marker_is_omitted(frame: &super::TextSurfaceFrameRecord) {
         assert!(
             frame
                 .gutter
@@ -262,12 +305,41 @@ mod tests {
 
     #[test]
     fn gutter_builders_defaults_width_and_range_boundaries_are_total() {
-        use super::super::{
-            TextSurfaceAutomaticGutterOverride, TextSurfaceAutomaticGutterPresentation,
-            TextSurfaceAutomaticGutterRangeOverride, TextSurfaceGutterRangeStartAnchor,
-            TextSurfaceGutterRowId,
-        };
+        let source = "日\nnext";
+        let layout = gutter_total_layout(source);
+        let presentation = gutter_total_presentation(source);
+        assert_eq!(presentation.overrides.len(), 1);
 
+        let controlled = TextSurfaceGutter::from_controlled_automatic(presentation);
+        assert!(controlled.is_controlled_automatic());
+        assert!(controlled.layout_derived_width(&layout) > 0);
+        let rows = controlled.resolved_rows(&layout);
+        assert_eq!(rows[1].marker_id.as_deref(), Some("range.marker"));
+
+        let explicit = TextSurfaceGutter::new(GUTTER_WIDTH).row(
+            TextSurfaceGutterRow::new(0, "one")
+                .marker_id("explicit.marker")
+                .accessibility_label("explicit label")
+                .accessibility_description("explicit description")
+                .visual_role("explicit"),
+        );
+        assert_eq!(explicit.layout_derived_width(&layout), GUTTER_WIDTH);
+        assert_eq!(explicit.resolved_rows(&layout).len(), 1);
+    }
+
+    fn gutter_total_layout(source: &str) -> TextSurfaceLayout {
+        TextSurfaceLayout::from_grapheme_boxes(
+            "gutter-total",
+            UiRect::new(TEXT_ORIGIN_X, 0, 50, 40),
+            source,
+            vec![
+                grapheme_box(0, 0, "日".len(), TEXT_ORIGIN_X, 0),
+                grapheme_box(1, "日\n".len(), source.len(), TEXT_ORIGIN_X, 20),
+            ],
+        )
+    }
+
+    fn gutter_total_presentation(source: &str) -> TextSurfaceAutomaticGutterPresentation {
         let row_id = TextSurfaceGutterRowId::for_logical_row(1);
         assert_eq!(row_id.as_str(), "kuc-gutter-row-1");
         let row_override = TextSurfaceAutomaticGutterOverride::default()
@@ -279,17 +351,6 @@ mod tests {
         assert_eq!(
             row_override.accessibility_description.as_deref(),
             Some("row description")
-        );
-
-        let source = "日\nnext";
-        let layout = TextSurfaceLayout::from_grapheme_boxes(
-            "gutter-total",
-            UiRect::new(TEXT_ORIGIN_X, 0, 50, 40),
-            source,
-            vec![
-                grapheme_box(0, 0, "日".len(), TEXT_ORIGIN_X, 0),
-                grapheme_box(1, "日\n".len(), source.len(), TEXT_ORIGIN_X, 20),
-            ],
         );
         let following = TextSurfaceAutomaticGutterRangeOverride {
             byte_start: "日".len(),
@@ -317,30 +378,13 @@ mod tests {
             byte_end: "日".len(),
             ..following.clone()
         };
-        let presentation = TextSurfaceAutomaticGutterPresentation::default()
+        TextSurfaceAutomaticGutterPresentation::default()
             .override_row(row_id.clone(), TextSurfaceAutomaticGutterOverride::new())
             .override_row(row_id, row_override)
             .override_range(invalid_reversed)
             .override_range(invalid_end)
             .override_range(invalid_boundary)
-            .override_range(following);
-        assert_eq!(presentation.overrides.len(), 1);
-
-        let controlled = TextSurfaceGutter::from_controlled_automatic(presentation);
-        assert!(controlled.is_controlled_automatic());
-        assert!(controlled.layout_derived_width(&layout) > 0);
-        let rows = controlled.resolved_rows(&layout);
-        assert_eq!(rows[1].marker_id.as_deref(), Some("range.marker"));
-
-        let explicit = TextSurfaceGutter::new(GUTTER_WIDTH).row(
-            TextSurfaceGutterRow::new(0, "one")
-                .marker_id("explicit.marker")
-                .accessibility_label("explicit label")
-                .accessibility_description("explicit description")
-                .visual_role("explicit"),
-        );
-        assert_eq!(explicit.layout_derived_width(&layout), GUTTER_WIDTH);
-        assert_eq!(explicit.resolved_rows(&layout).len(), 1);
+            .override_range(following)
     }
 
     #[test]

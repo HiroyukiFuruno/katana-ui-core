@@ -59,6 +59,46 @@ fn frame_record_preserves_the_single_layout_identity_and_accessibility_state() {
 }
 
 #[test]
+fn selection_frame_rects_are_clipped_to_the_public_viewport() {
+    let text_area = TextArea::new("editor").value("abcdefgh");
+    let mut surface = TextSurface::new(TextSurfaceProps::new(
+        text_area,
+        vec![UiTextSpan::plain("abcdefgh")],
+        TextSurfaceViewport::new(0, 0, 144, 80),
+    ));
+    let _ = surface.apply_action(TextSurfaceAction::TextArea(TextAreaAction::Select(
+        TextAreaSelection { start: 0, end: 8 },
+    )));
+    let layout = TextSurfaceLayout::from_grapheme_boxes(
+        "raster:wrapped-selection:1",
+        UiRect::new(0, 0, 144, 80),
+        "abcdefgh",
+        vec![
+            grapheme_box(0, 0, 1, 80),
+            grapheme_box(1, 1, 2, 92),
+            grapheme_box(2, 2, 3, 104),
+            grapheme_box(3, 3, 4, 116),
+            grapheme_box(4, 4, 5, 80),
+            grapheme_box(5, 5, 6, 92),
+            grapheme_box(6, 6, 7, 104),
+            grapheme_box(7, 7, 8, 116),
+        ],
+    );
+    let viewport = UiRect::new(0, 0, 92, 80);
+    let frame = surface.frame_with_bounds(&layout, UiRect::new(0, 0, 144, 80), viewport);
+
+    assert!(!frame.selection.rects.is_empty());
+    assert!(frame.selection.rects.iter().all(|bounds| {
+        bounds.x >= viewport.x
+            && bounds.y >= viewport.y
+            && bounds.x.saturating_add_unsigned(bounds.width)
+                <= viewport.x.saturating_add_unsigned(viewport.width)
+            && bounds.y.saturating_add_unsigned(bounds.height)
+                <= viewport.y.saturating_add_unsigned(viewport.height)
+    }));
+}
+
+#[test]
 fn preedit_frame_requires_matching_composed_raster_layout_and_uses_its_geometry() {
     let text_area = TextArea::new("editor")
         .stable_state_id("surface.editor")
@@ -144,6 +184,10 @@ fn annotations_use_one_layout_and_sort_by_priority_then_input_order() {
 
     let frame = surface.frame(&layout);
 
+    assert_annotation_order(&frame);
+}
+
+fn assert_annotation_order(frame: &super::TextSurfaceFrameRecord) {
     assert_eq!(
         vec!["second", "first", "low"],
         frame

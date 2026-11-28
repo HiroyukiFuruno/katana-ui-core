@@ -107,6 +107,22 @@ impl UiTreeContextMenuRenderer {
         palette: UiTreeCanvasPalette,
     ) {
         let item_y = rect.y.saturating_add(index.saturating_mul(ITEM_HEIGHT));
+        Self::draw_item_highlight(canvas, index, rect, node, palette, item_y);
+        if item.kind == UiContextMenuItemKind::Divider {
+            Self::draw_divider(canvas, rect, palette, item_y);
+            return;
+        }
+        Self::draw_item_content(canvas, text, item, rect, palette, item_y);
+    }
+
+    fn draw_item_highlight(
+        canvas: &mut Canvas,
+        index: usize,
+        rect: ContextMenuRect,
+        node: &UiNode,
+        palette: UiTreeCanvasPalette,
+        item_y: usize,
+    ) {
         if highlighted(node, index) {
             canvas.fill_rect(
                 rect.x + 1,
@@ -116,16 +132,31 @@ impl UiTreeContextMenuRenderer {
                 palette.hover_background,
             );
         }
-        if item.kind == UiContextMenuItemKind::Divider {
-            canvas.fill_rect(
-                rect.x + DIVIDER_X_INSET,
-                item_y + ITEM_HEIGHT / 2,
-                rect.width.saturating_sub(DIVIDER_WIDTH_INSET),
-                DIVIDER_HEIGHT,
-                palette.muted_border,
-            );
-            return;
-        }
+    }
+
+    fn draw_divider(
+        canvas: &mut Canvas,
+        rect: ContextMenuRect,
+        palette: UiTreeCanvasPalette,
+        item_y: usize,
+    ) {
+        canvas.fill_rect(
+            rect.x + DIVIDER_X_INSET,
+            item_y + ITEM_HEIGHT / 2,
+            rect.width.saturating_sub(DIVIDER_WIDTH_INSET),
+            DIVIDER_HEIGHT,
+            palette.muted_border,
+        );
+    }
+
+    fn draw_item_content(
+        canvas: &mut Canvas,
+        text: &TextRenderer,
+        item: &UiContextMenuItem,
+        rect: ContextMenuRect,
+        palette: UiTreeCanvasPalette,
+        item_y: usize,
+    ) {
         if item.checked {
             canvas.fill_rect(
                 rect.x + CHECK_X,

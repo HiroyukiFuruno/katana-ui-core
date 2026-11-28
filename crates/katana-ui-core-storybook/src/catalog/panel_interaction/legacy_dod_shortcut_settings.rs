@@ -111,63 +111,65 @@ fn shortcut_combo_options() -> Vec<ShortcutSettingOption> {
     ]
 }
 
+const SHORTCUT_CHEATSHEET_OPTIONS: &[ShortcutSettingOption] = &[
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.label",
+        value_type: "String",
+        before: "Shortcuts",
+        after: "Editor keys",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.groups",
+        value_type: "usize",
+        before: "2",
+        after: "3",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.group_title",
+        value_type: "String",
+        before: "Editing",
+        after: "Navigation",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.items",
+        value_type: "usize",
+        before: "2",
+        after: "4",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.item_combo",
+        value_type: "KeyCombo",
+        before: "Cmd+F",
+        after: "Cmd+Shift+P",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.group_layout",
+        value_type: "ShortcutCheatsheetLayout",
+        before: "TwoColumn",
+        after: "OneColumn",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.query",
+        value_type: "String",
+        before: "format",
+        after: "カテゴリ",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.selected",
+        value_type: "Option<String>",
+        before: "None",
+        after: "format",
+    },
+    ShortcutSettingOption {
+        name: "shortcut_cheatsheet.result_count",
+        value_type: "usize",
+        before: "2",
+        after: "1",
+    },
+];
+
 fn shortcut_cheatsheet_options() -> Vec<ShortcutSettingOption> {
-    vec![
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.label",
-            value_type: "String",
-            before: "Shortcuts",
-            after: "Editor keys",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.groups",
-            value_type: "usize",
-            before: "2",
-            after: "3",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.group_title",
-            value_type: "String",
-            before: "Editing",
-            after: "Navigation",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.items",
-            value_type: "usize",
-            before: "2",
-            after: "4",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.item_combo",
-            value_type: "KeyCombo",
-            before: "Cmd+F",
-            after: "Cmd+Shift+P",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.group_layout",
-            value_type: "ShortcutCheatsheetLayout",
-            before: "TwoColumn",
-            after: "OneColumn",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.query",
-            value_type: "String",
-            before: "format",
-            after: "カテゴリ",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.selected",
-            value_type: "Option<String>",
-            before: "None",
-            after: "format",
-        },
-        ShortcutSettingOption {
-            name: "shortcut_cheatsheet.result_count",
-            value_type: "usize",
-            before: "2",
-            after: "1",
-        },
-    ]
+    SHORTCUT_CHEATSHEET_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

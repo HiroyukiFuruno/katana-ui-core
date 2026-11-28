@@ -14,6 +14,7 @@ use std::collections::HashSet;
 
 mod accesskit_activation;
 mod click;
+mod collection;
 mod continuations;
 mod locator;
 mod targets;

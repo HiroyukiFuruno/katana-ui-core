@@ -238,20 +238,7 @@ mod tests {
     fn navigation_helpers_cover_missing_sectioned_and_unsectioned_pages() {
         let expansion = TreeExpansionState::default();
         let rows = visible_rows(expansion);
-        let sectioned = rows
-            .iter()
-            .find_map(|row| match row {
-                NavigationRow::Page { page, .. } => Some(*page),
-                _ => None,
-            })
-            .kuc_expect("default navigation should contain a sectioned page");
-        let unsectioned = rows
-            .iter()
-            .find_map(|row| match row {
-                NavigationRow::PageWithoutSection { page, .. } => Some(*page),
-                _ => None,
-            })
-            .kuc_expect("default navigation should contain an unsectioned page");
+        let (sectioned, unsectioned) = first_page_kinds(&rows);
 
         assert_eq!(
             Some(NAV_DEPTH_PAGE),
@@ -288,5 +275,23 @@ mod tests {
             NAV_PAGE_LABEL_SAMPLE_WIDTH,
             navigation_label_sample_width(usize::MAX)
         );
+    }
+
+    fn first_page_kinds(rows: &[NavigationRow]) -> (&'static str, &'static str) {
+        let sectioned = rows
+            .iter()
+            .find_map(|row| match row {
+                NavigationRow::Page { page, .. } => Some(*page),
+                _ => None,
+            })
+            .kuc_expect("default navigation should contain a sectioned page");
+        let unsectioned = rows
+            .iter()
+            .find_map(|row| match row {
+                NavigationRow::PageWithoutSection { page, .. } => Some(*page),
+                _ => None,
+            })
+            .kuc_expect("default navigation should contain an unsectioned page");
+        (sectioned, unsectioned)
     }
 }

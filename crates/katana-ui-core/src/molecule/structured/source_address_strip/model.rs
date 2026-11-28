@@ -1,10 +1,6 @@
 use serde::{Deserialize, Serialize as DeriveSerialize};
 use std::fmt;
 
-#[cfg(test)]
-#[path = "model_tests.rs"]
-mod tests;
-
 #[derive(Debug, Clone, PartialEq, Eq, DeriveSerialize, Deserialize)]
 pub struct SourceAddressPresentation {
     visible: String,
@@ -76,6 +72,7 @@ impl fmt::Debug for SourceAddressEntry {
 pub struct SourceAddressStrip {
     presentation: SourceAddressPresentation,
     draft: String,
+    submission_policy: SourceAddressSubmissionPolicy,
     history: Vec<SourceAddressEntry>,
     candidates: Vec<SourceAddressEntry>,
     selected_history: Option<usize>,
@@ -86,12 +83,22 @@ pub struct SourceAddressStrip {
     enabled: bool,
 }
 
+/// 提出前に draft を受け入れる条件。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceAddressSubmissionPolicy {
+    /// 空欄を含むすべての draft を提出する既存の互換動作。
+    AllowBlank,
+    /// 空欄または空白だけの draft を提出前に抑止する。
+    RequireNonBlank,
+}
+
 impl SourceAddressStrip {
     #[must_use]
     pub fn new(presentation: SourceAddressPresentation) -> Self {
         Self {
             presentation,
             draft: String::new(),
+            submission_policy: SourceAddressSubmissionPolicy::AllowBlank,
             history: Vec::new(),
             candidates: Vec::new(),
             selected_history: None,
@@ -103,14 +110,16 @@ impl SourceAddressStrip {
         }
     }
 
+    /// 提出条件を設定する。
     #[must_use]
-    pub fn presentation(&self) -> &SourceAddressPresentation {
-        &self.presentation
+    pub const fn submission_policy(mut self, policy: SourceAddressSubmissionPolicy) -> Self {
+        self.submission_policy = policy;
+        self
     }
 
     #[must_use]
-    pub fn draft(&self) -> &str {
-        &self.draft
+    pub const fn configured_submission_policy(&self) -> SourceAddressSubmissionPolicy {
+        self.submission_policy
     }
 
     #[must_use]
@@ -168,6 +177,13 @@ impl SourceAddressStrip {
         action: super::actions::SourceAddressAction,
     ) -> Option<super::actions::SourceAddressEvent> {
         super::actions::apply(self, action)
+    }
+
+    pub(super) fn accepts_submission(&self) -> bool {
+        match self.submission_policy {
+            SourceAddressSubmissionPolicy::AllowBlank => true,
+            SourceAddressSubmissionPolicy::RequireNonBlank => !self.draft.trim().is_empty(),
+        }
     }
 
     pub(super) fn set_draft(
@@ -271,19 +287,7 @@ impl SourceAddressStrip {
     }
 }
 
-impl fmt::Debug for SourceAddressStrip {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("SourceAddressStrip")
-            .field("draft_present", &!self.draft.is_empty())
-            .field("history_count", &self.history.len())
-            .field("candidate_count", &self.candidates.len())
-            .field("selected_history", &self.selected_history)
-            .field("selected_candidate", &self.selected_candidate)
-            .field("history_open", &self.history_open)
-            .field("candidates_open", &self.candidates_open)
-            .field("focused", &self.focused)
-            .field("enabled", &self.enabled)
-            .finish()
-    }
-}
+#[path = "model_debug.rs"]
+mod model_debug;
+#[path = "model_query.rs"]
+mod model_query;

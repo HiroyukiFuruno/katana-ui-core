@@ -32,30 +32,11 @@ pub(super) fn from_theme(
     let icon_size_px = pixels(body_font.size * ICON_SIZE_MULTIPLIER);
     let search_input_height_px = pixels(chrome_line_height + spacing_px as f32);
     let search_input_width_px = pixels(body_font.size * SEARCH_INPUT_WIDTH_MULTIPLIER);
-    let input_paint = TextSurfacePaintStyle {
-        background_rgba: panel,
-        gutter_background_rgba: panel,
-        gutter_paints: Vec::new(),
-        selection_rgba: selection,
-        preedit_rgba: accent,
-        caret_rgba: accent_foreground,
-        annotation_paints: vec![TextSurfaceAnnotationPaint::new(
-            INVALID_INPUT_ROLE,
-            theme.color("invalid").unwrap_or(accent),
-        )],
-    };
+    let input_paint = input_paint_style(theme, panel, selection, accent, accent_foreground);
 
     Ok(TextCommandSurfaceStyle {
         text_raster: TextSurfaceRasterStyle::new(code_font, text, text_line_height),
-        text_paint: TextSurfacePaintStyle {
-            background_rgba: code_background,
-            gutter_background_rgba: panel,
-            gutter_paints: Vec::new(),
-            selection_rgba: selection,
-            preedit_rgba: accent,
-            caret_rgba: accent_foreground,
-            annotation_paints: Vec::new(),
-        },
+        text_paint: document_paint(code_background, panel, selection, accent, accent_foreground),
         chrome_raster: CommandChromeRasterStyle {
             font: body_font.clone(),
             text_color_rgba: text,
@@ -78,6 +59,45 @@ pub(super) fn from_theme(
             active_control_rgba: accent,
         },
     })
+}
+
+fn document_paint(
+    code_background: Rgba,
+    panel: Rgba,
+    selection: Rgba,
+    accent: Rgba,
+    accent_foreground: Rgba,
+) -> TextSurfacePaintStyle {
+    TextSurfacePaintStyle {
+        background_rgba: code_background,
+        gutter_background_rgba: panel,
+        gutter_paints: Vec::new(),
+        selection_rgba: selection,
+        preedit_rgba: accent,
+        caret_rgba: accent_foreground,
+        annotation_paints: Vec::new(),
+    }
+}
+
+fn input_paint_style(
+    theme: &ThemeSnapshot,
+    panel: Rgba,
+    selection: Rgba,
+    accent: Rgba,
+    accent_foreground: Rgba,
+) -> TextSurfacePaintStyle {
+    TextSurfacePaintStyle {
+        background_rgba: panel,
+        gutter_background_rgba: panel,
+        gutter_paints: Vec::new(),
+        selection_rgba: selection,
+        preedit_rgba: accent,
+        caret_rgba: accent_foreground,
+        annotation_paints: vec![TextSurfaceAnnotationPaint::new(
+            INVALID_INPUT_ROLE,
+            theme.color("invalid").unwrap_or(accent),
+        )],
+    }
 }
 
 fn required_color(

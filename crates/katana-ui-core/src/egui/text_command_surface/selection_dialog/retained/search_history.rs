@@ -13,7 +13,7 @@ pub(super) struct QueryHistoryInput {
 }
 
 impl OrderedKeyboardInput for QueryHistoryInput {
-    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event) -> bool {
+    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event, _: usize) -> bool {
         if self.ime_active {
             return false;
         }
@@ -52,12 +52,12 @@ impl OrderedKeyboardInput for QueryHistoryInput {
     }
 }
 
+enum Step {
+    Select(usize),
+    Restore(String),
+}
 impl QueryHistoryInput {
     fn navigate_history(&mut self, direction: SearchQueryHistoryDirection) {
-        enum Step {
-            Select(usize),
-            Restore(String),
-        }
         let mode = &mut self.mode;
         let eligible = mode
             .history
@@ -67,20 +67,9 @@ impl QueryHistoryInput {
         if eligible.is_empty() {
             return;
         }
-        let next = match (direction, self.traversal.as_ref()) {
-            (SearchQueryHistoryDirection::Older, None) => Step::Select(0),
-            (SearchQueryHistoryDirection::Older, Some(cursor))
-                if cursor.index + 1 < eligible.len() =>
-            {
-                Step::Select(cursor.index + 1)
-            }
-            (SearchQueryHistoryDirection::Newer, Some(cursor)) if cursor.index > 0 => {
-                Step::Select(cursor.index - 1)
-            }
-            (SearchQueryHistoryDirection::Newer, Some(cursor)) => {
-                Step::Restore(cursor.draft.clone())
-            }
-            _ => return,
+        let Some(next) = Self::history_step(direction, self.traversal.as_ref(), eligible.len())
+        else {
+            return;
         };
         let (value, target) = match next {
             Step::Select(index) => {
@@ -111,5 +100,27 @@ impl QueryHistoryInput {
                 value,
                 direction,
             });
+    }
+    fn history_step(
+        direction: SearchQueryHistoryDirection,
+        traversal: Option<&HistoryTraversal>,
+        eligible_count: usize,
+    ) -> Option<Step> {
+        let next = match (direction, traversal) {
+            (SearchQueryHistoryDirection::Older, None) => Step::Select(0),
+            (SearchQueryHistoryDirection::Older, Some(cursor))
+                if cursor.index + 1 < eligible_count =>
+            {
+                Step::Select(cursor.index + 1)
+            }
+            (SearchQueryHistoryDirection::Newer, Some(cursor)) if cursor.index > 0 => {
+                Step::Select(cursor.index - 1)
+            }
+            (SearchQueryHistoryDirection::Newer, Some(cursor)) => {
+                Step::Restore(cursor.draft.clone())
+            }
+            _ => return None,
+        };
+        Some(next)
     }
 }

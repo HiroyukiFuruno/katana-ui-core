@@ -20,6 +20,16 @@ pub enum GenericInteractionClass {
     ContextMenu,
     AccessibilityActivation,
     ViewportResize,
+    Clipboard,
+}
+
+/// Key route for an artifact Search stage after KUC focuses its query input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ConsumerArtifactSearchNavigationKey {
+    Enter,
+    ArrowDown,
+    ShiftEnter,
+    ArrowUp,
 }
 
 impl GenericInteractionClass {
@@ -111,62 +121,6 @@ impl ConsumerArtifactPlanV1 {
     }
 }
 
-/// Stage evidence that excludes host targets and token bytes while publishing Unicode observations.
-pub struct ConsumerArtifactEvidence {
-    stage_id: String,
-    leaf: ConsumerArtifactLeafId,
-    root_revision: u64,
-    png_sha256: String,
-    pixel_hash: String,
-    root_record_hash: String,
-    accesskit_snapshot_hash: String,
-    unicode_evidence_hash: String,
-    unicode_evidence_json: Vec<u8>,
-    receipt: ConsumerArtifactForwardingReceipt,
-}
-
-impl ConsumerArtifactEvidence {
-    #[must_use]
-    pub fn stage_id(&self) -> &str {
-        &self.stage_id
-    }
-    #[must_use]
-    pub fn leaf(&self) -> &ConsumerArtifactLeafId {
-        &self.leaf
-    }
-    #[must_use]
-    pub const fn root_revision(&self) -> u64 {
-        self.root_revision
-    }
-    #[must_use]
-    pub fn png_sha256(&self) -> &str {
-        &self.png_sha256
-    }
-    #[must_use]
-    pub fn pixel_hash(&self) -> &str {
-        &self.pixel_hash
-    }
-    #[must_use]
-    pub fn root_record_hash(&self) -> &str {
-        &self.root_record_hash
-    }
-    #[must_use]
-    pub fn accesskit_snapshot_hash(&self) -> &str {
-        &self.accesskit_snapshot_hash
-    }
-    #[must_use]
-    pub fn unicode_evidence_hash(&self) -> &str {
-        &self.unicode_evidence_hash
-    }
-    #[must_use]
-    pub fn unicode_evidence_json(&self) -> &[u8] {
-        &self.unicode_evidence_json
-    }
-    pub fn into_forwarding_receipt(self) -> ConsumerArtifactForwardingReceipt {
-        self.receipt
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConsumerArtifactPlanError {
     UnsupportedSchemaVersion(u16),
@@ -182,6 +136,7 @@ pub enum ConsumerArtifactPlanError {
     },
     StageAlreadyConsumed(usize),
     IncompleteStageSequence,
+    SearchNavigationRequiresSearchStage,
     StageExecutionFailed(usize),
     PlanComplete,
     TokenRootMismatch,
@@ -193,73 +148,128 @@ pub enum ConsumerArtifactPlanError {
     UnicodeEvidence(String),
     ReceiptReuse,
     ReceiptCrossBind,
+    UnsupportedClipboardBinding,
+    ClipboardPortRequired,
+    ClipboardPort(String),
+    StaleClipboardResponse,
 }
 
 impl std::fmt::Display for ConsumerArtifactPlanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnsupportedSchemaVersion(value) => {
-                write!(f, "unsupported consumer artifact schema version {value}")
-            }
-            Self::UnsupportedEffectClass(GenericEffectClass::OpaqueForwarding) => {
-                f.write_str("opaque forwarding is unsupported by consumer artifact plans")
-            }
-            Self::UnsupportedEffectClass(GenericEffectClass::NoHostEffect) => {
-                f.write_str("consumer artifact effect class is unsupported")
-            }
-            Self::EmptyPlan => f.write_str("consumer artifact plan is empty"),
-            Self::InvalidLeafId => f.write_str("consumer artifact leaf id is invalid"),
-            Self::DuplicateLeaf(value) => write!(f, "duplicate consumer artifact leaf {value}"),
-            Self::RevisionOverflow => f.write_str("consumer artifact revision overflow"),
-            Self::StaleRevision {
-                stage,
-                expected,
-                actual,
-            } => write!(
-                f,
-                "stage {stage} revision {actual} does not match expected {expected}"
-            ),
-            Self::StageAlreadyConsumed(stage) => {
-                write!(f, "consumer artifact stage {stage} was already consumed")
-            }
-            Self::IncompleteStageSequence => {
-                f.write_str("consumer artifact stages must be executed in full sequence")
-            }
-            Self::StageExecutionFailed(stage) => {
-                write!(
-                    f,
-                    "consumer artifact stage {stage} failed after root mutation"
-                )
-            }
-            Self::PlanComplete => f.write_str("consumer artifact plan is complete"),
-            Self::TokenRootMismatch => {
-                f.write_str("consumer artifact token does not match retained root")
-            }
-            Self::Root(error) => write!(f, "consumer artifact root failed: {error}"),
-            Self::ExistingMedia(path) => write!(
-                f,
-                "consumer artifact media already exists: {}",
-                path.display()
-            ),
-            Self::MissingFrame => f.write_str("consumer artifact stage did not produce a frame"),
-            Self::Artifact(error) => write!(f, "consumer artifact write failed: {error}"),
-            Self::InvalidPng(path) => {
-                write!(f, "consumer artifact PNG is invalid: {}", path.display())
-            }
-            Self::UnicodeEvidence(error) => {
-                write!(f, "consumer artifact unicode evidence failed: {error}")
-            }
-            Self::ReceiptReuse => f.write_str("consumer artifact receipt was reused"),
-            Self::ReceiptCrossBind => {
-                f.write_str("consumer artifact receipt is bound to another stage")
-            }
+        format_core_error(self, f).unwrap_or_else(|| format_artifact_error(self, f))
+    }
+}
+
+fn format_core_error(
+    error: &ConsumerArtifactPlanError,
+    f: &mut std::fmt::Formatter<'_>,
+) -> Option<std::fmt::Result> {
+    Some(match error {
+        ConsumerArtifactPlanError::UnsupportedSchemaVersion(value) => {
+            write!(f, "unsupported consumer artifact schema version {value}")
         }
+        ConsumerArtifactPlanError::UnsupportedEffectClass(GenericEffectClass::OpaqueForwarding) => {
+            f.write_str("opaque forwarding is unsupported by consumer artifact plans")
+        }
+        ConsumerArtifactPlanError::UnsupportedEffectClass(GenericEffectClass::NoHostEffect) => {
+            f.write_str("consumer artifact effect class is unsupported")
+        }
+        ConsumerArtifactPlanError::EmptyPlan => f.write_str("consumer artifact plan is empty"),
+        ConsumerArtifactPlanError::InvalidLeafId => {
+            f.write_str("consumer artifact leaf id is invalid")
+        }
+        ConsumerArtifactPlanError::DuplicateLeaf(value) => {
+            write!(f, "duplicate consumer artifact leaf {value}")
+        }
+        ConsumerArtifactPlanError::RevisionOverflow => {
+            f.write_str("consumer artifact revision overflow")
+        }
+        ConsumerArtifactPlanError::StaleRevision {
+            stage,
+            expected,
+            actual,
+        } => write!(
+            f,
+            "stage {stage} revision {actual} does not match expected {expected}"
+        ),
+        ConsumerArtifactPlanError::StageAlreadyConsumed(stage) => {
+            write!(f, "consumer artifact stage {stage} was already consumed")
+        }
+        ConsumerArtifactPlanError::IncompleteStageSequence => {
+            f.write_str("consumer artifact stages must be executed in full sequence")
+        }
+        ConsumerArtifactPlanError::SearchNavigationRequiresSearchStage => {
+            f.write_str("search navigation requires a Search interaction stage")
+        }
+        ConsumerArtifactPlanError::StageExecutionFailed(stage) => {
+            write!(
+                f,
+                "consumer artifact stage {stage} failed after root mutation"
+            )
+        }
+        _ => return None,
+    })
+}
+
+fn format_artifact_error(
+    error: &ConsumerArtifactPlanError,
+    f: &mut std::fmt::Formatter<'_>,
+) -> std::fmt::Result {
+    match error {
+        ConsumerArtifactPlanError::PlanComplete => {
+            f.write_str("consumer artifact plan is complete")
+        }
+        ConsumerArtifactPlanError::TokenRootMismatch => {
+            f.write_str("consumer artifact token does not match retained root")
+        }
+        ConsumerArtifactPlanError::Root(error) => {
+            write!(f, "consumer artifact root failed: {error}")
+        }
+        ConsumerArtifactPlanError::ExistingMedia(path) => write!(
+            f,
+            "consumer artifact media already exists: {}",
+            path.display()
+        ),
+        ConsumerArtifactPlanError::MissingFrame => {
+            f.write_str("consumer artifact stage did not produce a frame")
+        }
+        ConsumerArtifactPlanError::Artifact(error) => {
+            write!(f, "consumer artifact write failed: {error}")
+        }
+        ConsumerArtifactPlanError::InvalidPng(path) => {
+            write!(f, "consumer artifact PNG is invalid: {}", path.display())
+        }
+        ConsumerArtifactPlanError::UnicodeEvidence(error) => {
+            write!(f, "consumer artifact unicode evidence failed: {error}")
+        }
+        ConsumerArtifactPlanError::ReceiptReuse => {
+            f.write_str("consumer artifact receipt was reused")
+        }
+        ConsumerArtifactPlanError::ReceiptCrossBind => {
+            f.write_str("consumer artifact receipt is bound to another stage")
+        }
+        ConsumerArtifactPlanError::UnsupportedClipboardBinding => {
+            f.write_str("clipboard operation requires a Clipboard artifact stage")
+        }
+        ConsumerArtifactPlanError::ClipboardPortRequired => {
+            f.write_str("clipboard artifact stage requires a host clipboard port")
+        }
+        ConsumerArtifactPlanError::ClipboardPort(error) => {
+            write!(f, "consumer artifact clipboard port failed: {error}")
+        }
+        ConsumerArtifactPlanError::StaleClipboardResponse => {
+            f.write_str("consumer artifact clipboard response is stale or reused")
+        }
+        _ => unreachable!("core errors are formatted before artifact errors"),
     }
 }
 impl std::error::Error for ConsumerArtifactPlanError {}
 
+mod clipboard;
+mod evidence;
 mod execution;
 mod execution_error;
+mod execution_frame;
 mod issuer;
 mod multi_stage_plan;
 mod receipt;
@@ -271,6 +281,12 @@ mod tests;
 mod text_interactions;
 mod unicode_evidence;
 
+pub use clipboard::{
+    ConsumerArtifactClipboardOperation, ConsumerArtifactClipboardPort,
+    ConsumerArtifactClipboardPortError, ConsumerArtifactClipboardReceipt,
+    ConsumerArtifactClipboardRequest, ConsumerArtifactClipboardResponse,
+};
+pub use evidence::ConsumerArtifactEvidence;
 pub use execution::IssuedConsumerArtifactPlan;
 pub use execution_error::ConsumerArtifactPlanExecutionError;
 pub use issuer::ConsumerArtifactPlanIssuer;

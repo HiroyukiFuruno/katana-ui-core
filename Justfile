@@ -13,10 +13,11 @@ set shell := ["bash", "-uc"]
 REPO_ROOT := justfile_directory()
 RTK := env_var_or_default("RTK", `command -v rtk 2> /dev/null || true`)
 RTK_CMD := if RTK == "" { "" } else { RTK + " " }
+PROXY := if RTK == "" { "" } else { RTK + " proxy " }
 JOBS := env_var_or_default("JOBS", "2")
 CARGO_TOOL := env_var_or_default("CARGO", RTK_CMD + "cargo")
 CARGO_GUARD := (if RTK == "" { "python3 " } else { RTK + " proxy python3 " }) + quote(REPO_ROOT / "scripts/maintenance/cargo_guard.py")
-CARGO := CARGO_GUARD + " run -- " + CARGO_TOOL
+CARGO := CARGO_GUARD + " shared -- " + CARGO_TOOL
 COVERAGE_BUILD_JOBS := env_var_or_default("CARGO_BUILD_JOBS", JOBS)
 COVERAGE_TEST_THREADS := env_var_or_default("COVERAGE_TEST_THREADS", "8")
 KUC_WORKSPACE_PACKAGES := "-p katana-ui-core -p katana-ui-core-storybook -p kuc-consumer-app"
@@ -26,7 +27,7 @@ VERSION_BARE := replace(VERSION, "v", "")
 COVERAGE_MIN_LINES := "100"
 COVERAGE_IMAGE := "katana-ui-core-coverage:rust-1.97.1"
 RELEASE_REPO := env_var_or_default("RELEASE_REPO", "HiroyukiFuruno/katana-ui-core")
-KAL_VERSION := env_var_or_default("KAL_VERSION", "0.5.1")
+KAL_VERSION := env_var_or_default("KAL_VERSION", "0.5.5")
 
 default: help
 
@@ -36,8 +37,8 @@ help:
 
 # Apply Rust formatting
 fmt:
-    {{CARGO}} fmt {{KUC_FORMAT_PACKAGES}}
-    {{CARGO}} fmt -p katana-ui-core-native-ime-evidence
+    {{CARGO_GUARD}} run -- {{CARGO_TOOL}} fmt {{KUC_FORMAT_PACKAGES}}
+    {{CARGO_GUARD}} run -- {{CARGO_TOOL}} fmt -p katana-ui-core-native-ime-evidence
 
 # Check Rust formatting
 fmt-check:
@@ -74,9 +75,12 @@ ast-lint-install:
 ast-lint:
     python3 scripts/assert-storybook-ui-harness.py
     kal check
+    python3 scripts/assert-runtime-macro-length.py
+    python3 scripts/test-kal-length-gate.py
     python3 scripts/assert-kuc-state-ownership.py
     python3 scripts/assert-kuc-guardrails.py
     python3 scripts/assert-storybook-page-layout.py
+    python3 scripts/test_assert_storybook_page_layout.py
 
 # Run the non-Storybook consumer contract used by release readiness.
 consumer-app-contract:
@@ -112,6 +116,9 @@ kuc-guardrails: consumer-app-contract
     python3 scripts/test_storybook_interaction_pending_only.py
     python3 scripts/test_verify_release_target.py
     python3 scripts/test_verify_release_gate.py
+    python3 scripts/test_verification_state.py
+    python3 scripts/test_ci_verification_state.py
+    python3 scripts/test_publication_admission.py
     python3 scripts/test_verify_reusable_release_evidence.py
     python3 scripts/test_release_cleanup.py
     python3 scripts/storybook_native_window_probe.py --self-test
@@ -159,7 +166,7 @@ menu-button-contract:
 
 # Run workspace tests
 unit-test:
-    {{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --all-features --locked
+    {{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --all-features --locked --no-fail-fast
 
 # Run integration tests for generic Rust app consumption.
 integration-test: consumer-app-contract
@@ -176,7 +183,7 @@ test: unit-test
 
 # Run coverage as a release confidence gate
 coverage: fmt-check ast-lint
-    bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"
+    {{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"
     just coverage-container
 
 # Rerun the full strict suite while reusing unchanged coverage build artifacts during iteration.
@@ -214,7 +221,42 @@ coverage-container-adapter-supplement:
 
 _coverage-container-run reuse:
     docker build --tag "{{COVERAGE_IMAGE}}" --file scripts/coverage/Dockerfile scripts/coverage
-    bash scripts/coverage/run-container.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"
+    {{CARGO_GUARD}} run -- bash scripts/coverage/run-container.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"
+
+# 実操作契約を走らせる前に静的な失敗を解消する。
+egui-adapter-lint:
+    {{CARGO}} clippy -p katana-ui-core --all-targets --all-features --locked -- -D warnings
+
+# 全量検査の前に、共通アダプタに影響する契約を回収する。
+egui-adapter-contract: fmt-check ast-lint egui-adapter-lint
+    {{CARGO}} test -p katana-ui-core --lib --test 'egui_*' --all-features --locked --no-fail-fast
+
+# 同じ静的検査を重ねず、一つの依存グラフで局所証跡を生成する。
+local-verification-pipeline: egui-adapter-contract native-ime-contract kuc-guardrails overlay-lifecycle-lint menu-button-contract
+
+# 実終了結果から証跡を作り、sourceに結び付けて保存する。
+release-local-verification:
+    {{PROXY}}python3 scripts/release/verification_state.py produce
+
+# PRを変更せず、不足している工程条件を調べる。
+release-state pr:
+    {{PROXY}}python3 scripts/release/verification_state.py inspect --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}}
+
+# 未コミット・未検証・未レビューの候補をReadyにしない。
+release-ready pr:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    expected_head="$({{PROXY}}git rev-parse HEAD)"
+    {{PROXY}}python3 scripts/release/verification_state.py verify --ready --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}"
+    {{PROXY}}gh pr ready {{quote(pr)}} --repo {{quote(RELEASE_REPO)}}
+
+# 確認したheadだけを、通常のGitHubチェックを通してマージする。
+release-merge pr:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    expected_head="$({{PROXY}}git rev-parse HEAD)"
+    {{PROXY}}python3 scripts/release/verification_state.py verify --merge --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}"
+    {{PROXY}}gh pr merge {{quote(pr)}} --repo {{quote(RELEASE_REPO)}} --merge --match-head-commit "${expected_head}"
 
 # Run the local quality gate
 check: fmt-check ast-lint check-types lint unit-test native-ime-contract kuc-guardrails overlay-lifecycle-lint menu-button-contract
@@ -366,3 +408,15 @@ cargo-test:
 
 # Run the full Storybook regression gate used before publishing.
 storybook-regression: cargo-test storybook-check ast-lint kuc-guardrails overlay-lifecycle-lint menu-button-contract storybook-smoke storybook-manual-acceptance-smoke storybook-interaction-pending-only storybook-interaction-smoke storybook-requirement-gate
+
+# Show only KUC coverage cache volumes, including stopped-container references.
+coverage-volume-preview:
+    python3 scripts/coverage/volumes.py preview
+
+# Refuse cleanup while a guarded Cargo/coverage run is active.
+coverage-volume-clean:
+    {{CARGO_GUARD}} clean -- python3 scripts/coverage/volumes.py remove-unused
+
+# Real Docker regression with uniquely named disposable volumes.
+coverage-volume-test:
+    {{CARGO_GUARD}} run -- python3 scripts/coverage/test_volumes_docker.py

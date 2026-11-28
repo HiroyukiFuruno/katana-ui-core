@@ -1,12 +1,13 @@
-use super::StorybookWindowState;
-use crate::visual::dedicated_dynamic_array_editor;
-use crate::visual::preview_detail;
 use katana_ui_core::component::ComponentAction;
 use katana_ui_core::interaction::UiAction;
 use katana_ui_core::molecule::{
     ArrayEditorItem, DynamicArrayEditor, DynamicArrayEditorAction as CoreDynamicArrayEditorAction,
     DynamicArrayEditorEvent,
 };
+
+#[path = "dynamic_array_editor_hit.rs"]
+mod hit;
+pub(super) use hit::operation_at;
 
 const DEFAULT_ITEM_COUNT: usize = 3;
 const FIRST_ROW_INDEX: usize = 0;
@@ -287,18 +288,6 @@ fn assert_valid(events: &[DynamicArrayEditorEvent]) {
         ),
         "core dynamic array must validate item values"
     );
-}
-
-pub(super) fn operation_at(
-    state: &StorybookWindowState,
-    x: usize,
-    y: usize,
-) -> Option<DynamicArrayEditorAction> {
-    if state.selected_page != "dynamic-array-editor" {
-        return None;
-    }
-    let base = preview_detail::component_action_hit_rect(state.selected_page);
-    dedicated_dynamic_array_editor::action_at(base.x, base.y, x, y)
 }
 
 #[cfg(test)]

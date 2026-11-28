@@ -74,8 +74,13 @@ mod tests {
 
     #[test]
     fn drag_event_names_cover_every_public_event_variant() {
+        assert_source_events();
+        assert_target_events();
+        assert_terminal_events();
+    }
+
+    fn assert_source_events() {
         let source = source_node_id();
-        let target = target_node_id();
         let position = target_point();
         let cases = [
             (
@@ -92,6 +97,14 @@ mod tests {
                 },
                 "drag_move",
             ),
+        ];
+        assert_event_names(cases);
+    }
+
+    fn assert_target_events() {
+        let target = target_node_id();
+        let position = target_point();
+        let cases = [
             (
                 DragEvent::DragEnter {
                     target: target.clone(),
@@ -121,6 +134,13 @@ mod tests {
                 },
                 "drop",
             ),
+        ];
+        assert_event_names(cases);
+    }
+
+    fn assert_terminal_events() {
+        let source = source_node_id();
+        let cases = [
             (
                 DragEvent::DragCancel {
                     source: source.clone(),
@@ -143,7 +163,10 @@ mod tests {
                 "drag_end(committed=false)",
             ),
         ];
+        assert_event_names(cases);
+    }
 
+    fn assert_event_names<const COUNT: usize>(cases: [(DragEvent, &str); COUNT]) {
         for (event, expected_name) in cases {
             assert_eq!(expected_name, drag_event_name(&event));
         }

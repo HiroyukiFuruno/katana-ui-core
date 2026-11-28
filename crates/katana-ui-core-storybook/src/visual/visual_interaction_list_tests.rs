@@ -78,6 +78,13 @@ fn list_preview_action_updates_selection_state() {
 #[test]
 fn list_pointer_hover_focus_keyboard_and_scroll_update_body_and_state() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_list_pointer_operation(target);
+    assert_list_hover_operation(target);
+    assert_list_focus_and_keyboard_operation(target);
+    assert_list_scroll_operation(target);
+}
+
+fn assert_list_pointer_operation(target: super::layout_metrics::LayoutRect) {
     let mut pointer = page_state();
     let before_pointer = render_state(&pointer);
 
@@ -91,7 +98,9 @@ fn list_pointer_hover_focus_keyboard_and_scroll_update_body_and_state() {
     assert_eq!("selected=1", pointer.screen_state.state_label);
     assert_eq!(Some(1), pointer.screen_state.list.selected_index);
     assert!(component_body_pixel_diff(PAGE, &before_pointer, &render_state(&pointer)) > 0);
+}
 
+fn assert_list_hover_operation(target: super::layout_metrics::LayoutRect) {
     let mut hover = page_state();
     let before_hover = render_state(&hover);
     assert!(apply_hover_at(
@@ -101,7 +110,9 @@ fn list_pointer_hover_focus_keyboard_and_scroll_update_body_and_state() {
     ));
     assert!(hover.screen_state.preview_hovered);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &render_state(&hover)) > 0);
+}
 
+fn assert_list_focus_and_keyboard_operation(target: super::layout_metrics::LayoutRect) {
     let mut focus = page_state();
     let before_focus = render_state(&focus);
     assert!(focus_clickable_at_for_audit(
@@ -122,7 +133,9 @@ fn list_pointer_hover_focus_keyboard_and_scroll_update_body_and_state() {
     assert_eq!("selected=2", focus.screen_state.state_label);
     assert_eq!(Some(2), focus.screen_state.list.selected_index);
     assert!(component_body_pixel_diff(PAGE, &before_keyboard, &render_state(&focus)) > 0);
+}
 
+fn assert_list_scroll_operation(target: super::layout_metrics::LayoutRect) {
     let mut scroll = page_state();
     let before_scroll = render_state(&scroll);
     assert!(apply_list_scroll_for_audit(

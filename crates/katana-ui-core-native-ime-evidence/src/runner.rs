@@ -10,35 +10,7 @@ pub struct NativeRunner;
 
 impl NativeRunner {
     pub fn run(options: RunnerOptions) -> Result<NativeTranscript, RunnerError> {
-        if [
-            &options.run_id,
-            &options.revision,
-            &options.challenge,
-            &options.producer_id,
-            &options.runner_id,
-        ]
-        .iter()
-        .any(|value| value.trim().is_empty())
-            || options.output.as_os_str().is_empty()
-            || options.timeout.is_zero()
-        {
-            return Err(RunnerError::Core(
-                "runner options contain an empty binding or zero timeout".into(),
-            ));
-        }
-        if options.output.exists() {
-            return Err(RunnerError::Core(
-                "output already exists; each native run requires a fresh artifact path".into(),
-            ));
-        }
-        if std::time::Instant::now()
-            .checked_add(options.timeout)
-            .is_none()
-        {
-            return Err(RunnerError::Core(
-                "runner timeout overflows the monotonic clock".into(),
-            ));
-        }
+        validate_options(&options)?;
         let started = std::time::Instant::now();
         let session =
             KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())
@@ -71,4 +43,37 @@ impl NativeRunner {
         }
         Ok(transcript)
     }
+}
+
+fn validate_options(options: &RunnerOptions) -> Result<(), RunnerError> {
+    if [
+        &options.run_id,
+        &options.revision,
+        &options.challenge,
+        &options.producer_id,
+        &options.runner_id,
+    ]
+    .iter()
+    .any(|value| value.trim().is_empty())
+        || options.output.as_os_str().is_empty()
+        || options.timeout.is_zero()
+    {
+        return Err(RunnerError::Core(
+            "runner options contain an empty binding or zero timeout".into(),
+        ));
+    }
+    if options.output.exists() {
+        return Err(RunnerError::Core(
+            "output already exists; each native run requires a fresh artifact path".into(),
+        ));
+    }
+    if std::time::Instant::now()
+        .checked_add(options.timeout)
+        .is_none()
+    {
+        return Err(RunnerError::Core(
+            "runner timeout overflows the monotonic clock".into(),
+        ));
+    }
+    Ok(())
 }

@@ -91,6 +91,40 @@ mod tests {
         ]
         .join("\n");
         let api_source = source.split("#[cfg(test)]").next().unwrap_or(&source);
+        assert_internal_read_accessors(api_source);
+        let public_methods = api_source.lines().filter_map(|line| {
+            let declaration = line.trim_start();
+            (declaration.starts_with("pub fn ") || declaration.starts_with("pub const fn "))
+                .then_some(declaration)
+        });
+        let allowed_public_methods = [
+            "from_opaque_bytes",
+            "with_unit_capability",
+            "new",
+            "tooltip_text",
+            "accessibility_label_text",
+            "with_icon",
+            "enabled_state",
+            "visible_state",
+            "item",
+            "dropdown_item",
+        ];
+        for declaration in public_methods {
+            assert!(
+                allowed_public_methods
+                    .iter()
+                    .any(|name| declaration.contains(&format!("fn {name}"))),
+                "unexpected public method: {declaration}"
+            );
+        }
+
+        assert!(!api_source.contains(&["derive(", "Clone"].concat()));
+        assert!(!api_source.contains(&["derive(", "Serial", "ize"].concat()));
+        assert!(!api_source.contains(&["pub fn ", "bytes("].concat()));
+        assert!(!api_source.contains(&["pub fn ", "opaque_bytes("].concat()));
+    }
+
+    fn assert_internal_read_accessors(api_source: &str) {
         let read_accessors = [
             "groups",
             "target",
@@ -123,37 +157,6 @@ mod tests {
                 "read accessor {accessor} must remain KUC-internal"
             );
         }
-
-        let public_methods = api_source.lines().filter_map(|line| {
-            let declaration = line.trim_start();
-            (declaration.starts_with("pub fn ") || declaration.starts_with("pub const fn "))
-                .then_some(declaration)
-        });
-        let allowed_public_methods = [
-            "from_opaque_bytes",
-            "with_unit_capability",
-            "new",
-            "tooltip_text",
-            "accessibility_label_text",
-            "with_icon",
-            "enabled_state",
-            "visible_state",
-            "item",
-            "dropdown_item",
-        ];
-        for declaration in public_methods {
-            assert!(
-                allowed_public_methods
-                    .iter()
-                    .any(|name| declaration.contains(&format!("fn {name}"))),
-                "unexpected public method: {declaration}"
-            );
-        }
-
-        assert!(!api_source.contains(&["derive(", "Clone"].concat()));
-        assert!(!api_source.contains(&["derive(", "Serial", "ize"].concat()));
-        assert!(!api_source.contains(&["pub fn ", "bytes("].concat()));
-        assert!(!api_source.contains(&["pub fn ", "opaque_bytes("].concat()));
     }
 
     #[test]

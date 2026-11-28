@@ -142,6 +142,11 @@ impl StatusBar {
     }
 
     #[must_use]
+    pub const fn severity_value(&self) -> UiTone {
+        self.status.severity
+    }
+
+    #[must_use]
     pub fn segments(&self) -> &[StatusBarSegment] {
         &self.segments
     }

@@ -31,10 +31,10 @@ pub(super) fn operation_at(
     if !preview_detail::component_action_hit_rect(PAGE).contains(x, y) {
         return None;
     }
-    if state.screen_state.color_picker.blocks_focus() {
+    if state.screen_state.live.color_picker.blocks_focus() {
         return Some(ColorPickerAction::DisabledBlocked);
     }
-    if state.screen_state.color_picker.blocks_writes() {
+    if state.screen_state.live.color_picker.blocks_writes() {
         return Some(ColorPickerAction::ReadonlyBlocked);
     }
     Some(match state.preset_index {
@@ -61,6 +61,7 @@ mod tests {
         };
         disabled
             .screen_state
+            .live
             .color_picker
             .apply_option("color_picker.disabled");
         assert_eq!(
@@ -74,6 +75,7 @@ mod tests {
         };
         readonly
             .screen_state
+            .live
             .color_picker
             .apply_option("color_picker.readonly");
         assert_eq!(

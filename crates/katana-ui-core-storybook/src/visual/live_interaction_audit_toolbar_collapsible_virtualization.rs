@@ -46,7 +46,7 @@ pub(super) fn collapsible_panel_focus_scenario() -> StorybookLiveInteractionScen
         && state.screen_state.last_event == "collapsible_panel_mode_changed"
         && state.screen_state.state_label == "focus=true"
         && state.screen_state.is_button_focused()
-        && state.screen_state.collapsible_panel.focused
+        && state.screen_state.live.collapsible_panel.focused
         && body_pixel_diff > 0;
     scenario(
         COLLAPSIBLE_PANEL_PAGE,
@@ -96,7 +96,7 @@ pub(super) fn collapsible_panel_context_scenario() -> StorybookLiveInteractionSc
         && state.screen_state.last_action == "collapsible_panel_context_pin"
         && state.screen_state.last_event == "collapsible_panel_pin_changed"
         && state.screen_state.state_label == "pinned=false"
-        && state.screen_state.collapsible_panel.context_open
+        && state.screen_state.live.collapsible_panel.context_open
         && body_pixel_diff > 0;
     scenario(
         COLLAPSIBLE_PANEL_PAGE,
@@ -122,7 +122,7 @@ pub(super) fn virtualization_focus_scenario() -> StorybookLiveInteractionScenari
         && state.screen_state.last_event == "virtualized_focus_kept"
         && state.screen_state.state_label == "focus=42"
         && state.screen_state.is_button_focused()
-        && state.screen_state.virtualization.focused
+        && state.screen_state.live.virtualization.focused
         && body_pixel_diff > 0;
     scenario(
         VIRTUALIZATION_PAGE,
@@ -176,7 +176,7 @@ pub(super) fn virtualization_scroll_scenario() -> StorybookLiveInteractionScenar
         && state.screen_state.last_action == "virtualized_scroll"
         && state.screen_state.last_event == "virtual_range_changed"
         && state.screen_state.state_label == "rows=visible"
-        && state.screen_state.virtualization.range.start > 0
+        && state.screen_state.live.virtualization.range.start > 0
         && body_pixel_diff > 0;
     scenario(
         VIRTUALIZATION_PAGE,

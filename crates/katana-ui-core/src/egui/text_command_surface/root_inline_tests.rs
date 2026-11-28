@@ -23,3 +23,7 @@ include!("root_inline_tests/tab_strip_navigation.rs");
 include!("root_inline_tests/retained_command_family.rs");
 include!("root_inline_tests/support_helpers.rs");
 include!("root_inline_tests/root_catalog.rs");
+
+#[path = "root_inline_tests/tab_motion_support.rs"]
+mod tab_motion_support;
+use tab_motion_support::*;

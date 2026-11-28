@@ -1,6 +1,10 @@
 use super::{EguiStatusBarAdapter, StatusBarRenderStyle};
 use crate::molecule::{StatusBar, StatusBarMode, StatusBarSegment, StatusBarSegmentAlignment};
 
+const OVERSIZED_FONT_SIZE_PX: f32 = 2_900.0;
+const OVERSIZED_VIEWPORT_WIDTH_PX: f32 = 10_000.0;
+const OVERSIZED_VIEWPORT_HEIGHT_PX: f32 = 80.0;
+
 #[test]
 fn fresh_adapter_exposes_empty_artifact_and_raster_evidence() {
     let adapter = EguiStatusBarAdapter::new("status-bar-default-evidence")
@@ -54,51 +58,54 @@ fn unit_adapter_rejects_invalid_rasters_without_retaining_a_partial_plan() {
         "a failed frame must not expose evidence from an earlier valid segment"
     );
 
-    let mut empty_message = StatusBar::new("empty-message")
+    assert_empty_message_failure(&context, &mut adapter, &error.to_string());
+    assert_oversized_label_failure(&mut adapter);
+}
+
+fn assert_empty_message_failure(
+    context: &egui::Context,
+    adapter: &mut EguiStatusBarAdapter,
+    expected: &str,
+) {
+    let mut status = StatusBar::new("empty-message")
         .mode(StatusBarMode::SingleMessage)
         .message("");
-    let mut message_result = None;
-    crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
-        message_result = Some(adapter.show(ui, &mut empty_message));
+    let mut result = None;
+    crate::egui::run_ui_discard(context, egui::RawInput::default(), |ui| {
+        result = Some(adapter.show(ui, &mut status))
     });
-    let message_error = match message_result.expect("empty-message frame runs") {
-        Ok(_) => panic!("an empty single message must fail closed"),
-        Err(error) => error,
-    };
-    assert_eq!(message_error.to_string(), error.to_string());
+    let error = result
+        .expect("empty-message frame runs")
+        .expect_err("an empty single message must fail closed");
+    assert_eq!(error.to_string(), expected);
     assert!(adapter.artifact_paint_plan().is_none());
     assert!(adapter.raster_evidence().is_empty());
+}
 
-    let oversized_context = egui::Context::default();
-    oversized_context.set_pixels_per_point(2.0);
-    let mut oversized = StatusBar::new("oversized-label")
+fn assert_oversized_label_failure(adapter: &mut EguiStatusBarAdapter) {
+    let context = egui::Context::default();
+    context.set_pixels_per_point(2.0);
+    let mut status = StatusBar::new("oversized-label")
         .mode(StatusBarMode::MultiSegment)
         .segment(StatusBarSegment::new("oversized", "W"));
-    let mut oversized_style = StatusBarRenderStyle::standard();
-    oversized_style.font.size = 2_900.0;
-    let mut oversized_result = None;
+    let mut style = StatusBarRenderStyle::standard();
+    style.font.size = OVERSIZED_FONT_SIZE_PX;
+    let mut result = None;
     crate::egui::run_ui_discard(
-        &oversized_context,
+        &context,
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
-                egui::vec2(10_000.0, 80.0),
+                egui::vec2(OVERSIZED_VIEWPORT_WIDTH_PX, OVERSIZED_VIEWPORT_HEIGHT_PX),
             )),
             ..egui::RawInput::default()
         },
-        |ui| {
-            oversized_result = Some(adapter.show_with_style(ui, &mut oversized, &oversized_style));
-        },
+        |ui| result = Some(adapter.show_with_style(ui, &mut status, &style)),
     );
-    let oversized_error = match oversized_result.expect("oversized-label frame runs") {
-        Ok(_) => panic!("a high-DPI oversized label must fail closed"),
-        Err(error) => error,
-    };
-    assert!(
-        oversized_error
-            .to_string()
-            .contains("exceeds 16777216 pixel limit")
-    );
+    let error = result
+        .expect("oversized-label frame runs")
+        .expect_err("a high-DPI oversized label must fail closed");
+    assert!(error.to_string().contains("exceeds 16777216 pixel limit"));
     assert!(adapter.artifact_paint_plan().is_none());
     assert!(adapter.raster_evidence().is_empty());
 }

@@ -1,5 +1,61 @@
 use super::*;
 
+const CONTEXT_SURFACE_WIDTH: f32 = 100.0;
+const CONTEXT_SURFACE_HEIGHT: f32 = 20.0;
+
+fn run_context_frame(
+    context: &egui::Context,
+    events: Vec<egui::Event>,
+    surface: &mut TextSurface,
+    layout: &TextSurfaceLayout,
+    frame: &crate::text_surface::TextSurfaceFrameRecord,
+) -> Vec<crate::text_surface::TextSurfaceEvent> {
+    let mut captured = Vec::new();
+    let mut output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(CONTEXT_SURFACE_WIDTH, CONTEXT_SURFACE_HEIGHT),
+            )),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let (_, response) = ui.allocate_exact_size(
+                egui::vec2(CONTEXT_SURFACE_WIDTH, CONTEXT_SURFACE_HEIGHT),
+                egui::Sense::click_and_drag(),
+            );
+            captured = TextSurfaceInteraction::apply_interactions(
+                ui,
+                &response,
+                surface,
+                layout,
+                frame,
+                &EguiTextSurfaceInputPolicy::default(),
+                None,
+                &[],
+            );
+        },
+    );
+    output.textures_delta.clear();
+    captured
+}
+
+fn assert_context_target(
+    events: &[crate::text_surface::TextSurfaceEvent],
+    frame: &crate::text_surface::TextSurfaceFrameRecord,
+) {
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            crate::text_surface::TextSurfaceEvent::ContextTargetRequested {
+                selection
+            } if *selection == frame.selection.range
+        )),
+        "captured events: {events:?}"
+    );
+}
+
 #[test]
 fn secondary_pointer_hit_requires_secondary_activation() {
     let context = egui::Context::default();
@@ -25,41 +81,15 @@ fn secondary_pointer_inside_surface_requests_context_target() {
         UiRect::new(0, 0, 100, TEST_SURFACE_HEIGHT),
     );
     let frame = surface.frame(&layout);
-    let run = |events: Vec<egui::Event>, surface: &mut TextSurface| {
-        let mut captured = Vec::new();
-        let mut output = context.run_ui(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(100.0, 20.0),
-                )),
-                events,
-                ..Default::default()
-            },
-            |ui| {
-                let (_, response) =
-                    ui.allocate_exact_size(egui::vec2(100.0, 20.0), egui::Sense::click_and_drag());
-                captured = TextSurfaceInteraction::apply_interactions(
-                    ui,
-                    &response,
-                    surface,
-                    &layout,
-                    &frame,
-                    &EguiTextSurfaceInputPolicy::default(),
-                    None,
-                    &[],
-                );
-            },
-        );
-        output.textures_delta.clear();
-        captured
-    };
-
-    let _ = run(
+    let _ = run_context_frame(
+        &context,
         vec![egui::Event::PointerMoved(egui::pos2(10.0, 10.0))],
         &mut surface,
+        &layout,
+        &frame,
     );
-    let captured = run(
+    let captured = run_context_frame(
+        &context,
         vec![egui::Event::PointerButton {
             pos: egui::pos2(10.0, 10.0),
             button: egui::PointerButton::Secondary,
@@ -67,17 +97,11 @@ fn secondary_pointer_inside_surface_requests_context_target() {
             modifiers: egui::Modifiers::NONE,
         }],
         &mut surface,
+        &layout,
+        &frame,
     );
 
-    assert!(
-        captured.iter().any(|event| matches!(
-            event,
-            crate::text_surface::TextSurfaceEvent::ContextTargetRequested {
-                selection
-            } if *selection == frame.selection.range
-        )),
-        "captured events: {captured:?}"
-    );
+    assert_context_target(&captured, &frame);
 }
 
 #[test]
@@ -93,41 +117,15 @@ fn secondary_pointer_release_also_requests_context_target_from_actual_frame() {
         UiRect::new(0, 0, 100, TEST_SURFACE_HEIGHT),
     );
     let frame = surface.frame(&layout);
-    let run = |events: Vec<egui::Event>, surface: &mut TextSurface| {
-        let mut captured = Vec::new();
-        let mut output = context.run_ui(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(100.0, 20.0),
-                )),
-                events,
-                ..Default::default()
-            },
-            |ui| {
-                let (_, response) =
-                    ui.allocate_exact_size(egui::vec2(100.0, 20.0), egui::Sense::click_and_drag());
-                captured = TextSurfaceInteraction::apply_interactions(
-                    ui,
-                    &response,
-                    surface,
-                    &layout,
-                    &frame,
-                    &EguiTextSurfaceInputPolicy::default(),
-                    None,
-                    &[],
-                );
-            },
-        );
-        output.textures_delta.clear();
-        captured
-    };
-
-    let _ = run(
+    let _ = run_context_frame(
+        &context,
         vec![egui::Event::PointerMoved(egui::pos2(10.0, 10.0))],
         &mut surface,
+        &layout,
+        &frame,
     );
-    let _ = run(
+    let _ = run_context_frame(
+        &context,
         vec![egui::Event::PointerButton {
             pos: egui::pos2(10.0, 10.0),
             button: egui::PointerButton::Secondary,
@@ -135,8 +133,11 @@ fn secondary_pointer_release_also_requests_context_target_from_actual_frame() {
             modifiers: egui::Modifiers::NONE,
         }],
         &mut surface,
+        &layout,
+        &frame,
     );
-    let released = run(
+    let released = run_context_frame(
+        &context,
         vec![egui::Event::PointerButton {
             pos: egui::pos2(10.0, 10.0),
             button: egui::PointerButton::Secondary,
@@ -144,17 +145,11 @@ fn secondary_pointer_release_also_requests_context_target_from_actual_frame() {
             modifiers: egui::Modifiers::NONE,
         }],
         &mut surface,
+        &layout,
+        &frame,
     );
 
-    assert!(
-        released.iter().any(|event| matches!(
-            event,
-            crate::text_surface::TextSurfaceEvent::ContextTargetRequested {
-                selection
-            } if *selection == frame.selection.range
-        )),
-        "captured events: {released:?}"
-    );
+    assert_context_target(&released, &frame);
 }
 
 #[test]

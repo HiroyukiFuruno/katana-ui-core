@@ -39,6 +39,16 @@ pub struct FileTreeItem {
     pub icon: String,
 }
 
+/// KUC-owned read-only row projection used by rendering adapters.
+#[cfg(feature = "egui")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FileTreeReadOnlyRow {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) icon: String,
+    pub(crate) depth: usize,
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct FileTreeState {
     pub(super) collapsed_directory_ids: BTreeSet<String>,

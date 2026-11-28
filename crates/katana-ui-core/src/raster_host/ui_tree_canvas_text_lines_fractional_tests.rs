@@ -1,4 +1,29 @@
 use super::*;
+const FRACTIONAL_LOGICAL_Y: f32 = 31.5;
+const INTEGRAL_LOGICAL_Y: f32 = 31.0;
+
+pub(super) fn draw_fractional_span(
+    canvas: &mut Canvas,
+    renderer: &TextRenderer,
+    node: &UiNode,
+    area: UiTreeRenderArea,
+    palette: crate::raster_host::ui_tree_canvas_palette::UiTreeCanvasPalette,
+    metrics: UiTreeTextMetrics,
+) {
+    UiTreeTextLines::draw_spans_at_logical_y(
+        canvas,
+        UiTreeTextLineContext {
+            renderer,
+            code_renderer: renderer,
+            node,
+            area,
+            palette,
+            metrics,
+        },
+        0,
+        FRACTIONAL_LOGICAL_Y,
+    );
+}
 
 #[test]
 fn plain_text_fractional_logical_origin_quantizes_at_the_scaled_paint_boundary() {
@@ -19,33 +44,14 @@ fn plain_text_fractional_logical_origin_quantizes_at_the_scaled_paint_boundary()
     let mut integral_canvas = Canvas::new_scaled(160, 120, 2.0, TEST_BACKGROUND);
     let mut fractional_canvas = Canvas::new_scaled(160, 120, 2.0, TEST_BACKGROUND);
 
-    UiTreeTextLines::draw_plain_at_logical_y(
+    draw_fractional_comparison(
         &mut integral_canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area,
-            palette,
-            metrics,
-        },
-        0,
-        0,
-        31.0,
-    );
-    UiTreeTextLines::draw_plain_at_logical_y(
         &mut fractional_canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area,
-            palette,
-            metrics,
-        },
-        0,
-        0,
-        31.5,
+        &renderer,
+        &node,
+        area,
+        palette,
+        metrics,
     );
 
     let first_painted_row = |canvas: &Canvas| {
@@ -61,4 +67,34 @@ fn plain_text_fractional_logical_origin_quantizes_at_the_scaled_paint_boundary()
         fractional_top,
         "31.5 logical px must retain its half-pixel origin until scale-2 paint"
     );
+}
+
+fn draw_fractional_comparison(
+    integral_canvas: &mut Canvas,
+    fractional_canvas: &mut Canvas,
+    renderer: &TextRenderer,
+    node: &UiNode,
+    area: UiTreeRenderArea,
+    palette: crate::raster_host::ui_tree_canvas_palette::UiTreeCanvasPalette,
+    metrics: UiTreeTextMetrics,
+) {
+    for (canvas, logical_y) in [
+        (integral_canvas, INTEGRAL_LOGICAL_Y),
+        (fractional_canvas, FRACTIONAL_LOGICAL_Y),
+    ] {
+        UiTreeTextLines::draw_plain_at_logical_y(
+            canvas,
+            UiTreeTextLineContext {
+                renderer,
+                code_renderer: renderer,
+                node,
+                area,
+                palette,
+                metrics,
+            },
+            0,
+            0,
+            logical_y,
+        );
+    }
 }

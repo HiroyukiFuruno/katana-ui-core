@@ -1,8 +1,10 @@
+mod group_interaction;
+
 use super::{
     TAB_GAP_PX, TabStripDropCandidate, TabStripDropCandidateKind, TabStripGroupDescriptor,
     TabStripLabelInteraction, TabStripLabelRenderRequest, TabStripOverlayState,
-    TabStripPaintOperation, TabStripRenameDraft, TabStripRetainedError, TabStripRetainedState,
-    TabStripTabDescriptor, TabStripTrailingControl,
+    TabStripPaintOperation, TabStripRetainedError, TabStripRetainedState, TabStripTabDescriptor,
+    TabStripTrailingControl,
 };
 
 impl TabStripRetainedState {
@@ -16,115 +18,24 @@ impl TabStripRetainedState {
         operations: &mut Vec<TabStripPaintOperation>,
         active_reveal_pending: &mut bool,
     ) -> Result<(), TabStripRetainedError> {
-        let label = self.render_label(
+        let label = self.render_group_header(
             ui,
+            group,
+            &path,
+            *x,
+            bounds,
             operations,
-            TabStripLabelRenderRequest {
-                text: &group.label,
-                path: format!("{path}-header"),
-                x: *x,
-                bounds,
-                active: group.capabilities.collapsed,
-                active_reveal_pending,
-                interaction: TabStripLabelInteraction {
-                    route_path: group
-                        .capabilities
-                        .collapsible
-                        .then(|| format!("{path}-header")),
-                },
-                draggable: group.capabilities.draggable,
-                background_color: group.color_presentation.map(|color| {
-                    if group.capabilities.collapsed {
-                        color.collapsed_background
-                    } else {
-                        color.background
-                    }
-                }),
-                marker_color: group.color_presentation.map(|color| color.marker),
-            },
+            active_reveal_pending,
         )?;
-        self.group_drag_candidates.push(TabStripDropCandidate {
-            bounds: label.bounds,
-            kind: TabStripDropCandidateKind::Group(group.target.copy_for_route()),
-        });
-        if label.drag_started {
-            self.start_group_drag(group, label.bounds, ui)?;
-        }
-        if label.drag_stopped
-            && self
-                .group_drag
-                .as_ref()
-                .is_some_and(|drag| drag.source == group.target)
-        {
-            self.group_drag_release_pending = true;
-        }
-        if let Some(popup) = group.popup.as_ref()
-            && popup.request_inline_rename
-            && (!group.capabilities.renamable || popup.rename_placeholder.is_none())
-        {
-            return Err(TabStripRetainedError::InvalidInlineRenameRequest);
-        }
-        if group.capabilities.renamable
-            && group.popup.as_ref().is_some_and(|popup| {
-                popup.request_inline_rename && popup.rename_placeholder.is_some()
-            })
-            && !self
-                .inline_rename_consumed
-                .iter()
-                .any(|target| target == &group.target)
-            && let TabStripOverlayState::GroupPopup {
-                path: current,
-                rename: Some(draft),
-                ..
-            } = &mut self.overlay
-            && current == &path
-        {
-            draft.requested_start = true;
-        }
-        if matches!(self.overlay, TabStripOverlayState::Closed)
-            && group.capabilities.renamable
-            && let Some(popup) = group.popup.as_ref()
-            && popup.request_inline_rename
-            && let Some(placeholder) = popup.rename_placeholder.as_ref()
-            && !self
-                .inline_rename_consumed
-                .iter()
-                .any(|target| target == &group.target)
-        {
-            let mut draft = TabStripRenameDraft::new(&group.label.value, &placeholder.value);
-            draft.requested_start = true;
-            self.overlay = TabStripOverlayState::GroupPopup {
-                path: path.clone(),
-                anchor: egui::pos2(label.bounds.min.x, label.bounds.max.y + TAB_GAP_PX),
-                submenu_path: Vec::new(),
-                rename: Some(Box::new(draft)),
-            };
-        }
+        self.update_group_drag(ui, group, &label)?;
+        self.project_inline_group_rename(group, &path, label.bounds)?;
         if group.capabilities.accepts_tab_drop {
             self.drag_candidates.push(TabStripDropCandidate {
                 bounds: label.bounds,
                 kind: TabStripDropCandidateKind::Group(group.target.copy_for_route()),
             });
         }
-        if label.secondary_clicked && group.capabilities.menu_available && group.popup.is_some() {
-            self.overlay_input.opened_by_secondary = Some((path.clone(), label.bounds));
-            self.overlay = TabStripOverlayState::GroupPopup {
-                path: path.clone(),
-                anchor: egui::pos2(label.bounds.min.x, label.bounds.max.y + TAB_GAP_PX),
-                submenu_path: Vec::new(),
-                rename: group.popup.as_ref().and_then(|popup| {
-                    if !group.capabilities.renamable {
-                        return None;
-                    }
-                    popup.rename_placeholder.as_ref().map(|placeholder| {
-                        Box::new(TabStripRenameDraft::new(
-                            &group.label.value,
-                            &placeholder.value,
-                        ))
-                    })
-                }),
-            };
-        }
+        self.open_group_secondary_popup(group, &path, &label);
         *x += label.advance;
         if !group.capabilities.collapsed {
             let previous_member_color = self.member_color;
@@ -157,23 +68,62 @@ impl TabStripRetainedState {
         Ok(())
     }
 
-    pub(super) fn render_tab(
+    fn render_group_header(
         &mut self,
         ui: &mut egui::Ui,
-        tab: &TabStripTabDescriptor,
-        path: String,
-        x: &mut f32,
+        group: &TabStripGroupDescriptor,
+        path: &str,
+        x: f32,
         bounds: egui::Rect,
         operations: &mut Vec<TabStripPaintOperation>,
         active_reveal_pending: &mut bool,
-    ) -> Result<(), TabStripRetainedError> {
-        let label = self.render_label(
+    ) -> Result<super::TabStripLabelRender, TabStripRetainedError> {
+        self.render_label(
+            ui,
+            operations,
+            TabStripLabelRenderRequest {
+                text: &group.label,
+                path: format!("{path}-header"),
+                x,
+                bounds,
+                active: group.capabilities.collapsed,
+                active_reveal_pending,
+                interaction: TabStripLabelInteraction {
+                    route_path: group
+                        .capabilities
+                        .collapsible
+                        .then(|| format!("{path}-header")),
+                },
+                draggable: group.capabilities.draggable,
+                background_color: group.color_presentation.map(|color| {
+                    if group.capabilities.collapsed {
+                        color.collapsed_background
+                    } else {
+                        color.background
+                    }
+                }),
+                marker_color: group.color_presentation.map(|color| color.marker),
+            },
+        )
+    }
+
+    fn render_tab_label(
+        &mut self,
+        ui: &mut egui::Ui,
+        tab: &TabStripTabDescriptor,
+        path: &str,
+        x: f32,
+        bounds: egui::Rect,
+        operations: &mut Vec<TabStripPaintOperation>,
+        active_reveal_pending: &mut bool,
+    ) -> Result<super::TabStripLabelRender, TabStripRetainedError> {
+        self.render_label(
             ui,
             operations,
             TabStripLabelRenderRequest {
                 text: &tab.label,
                 path: format!("{path}-label"),
-                x: *x,
+                x,
                 bounds,
                 active: tab.capabilities.active,
                 active_reveal_pending,
@@ -184,7 +134,16 @@ impl TabStripRetainedState {
                 background_color: None,
                 marker_color: self.member_color,
             },
-        )?;
+        )
+    }
+
+    fn update_tab_interaction(
+        &mut self,
+        ui: &egui::Ui,
+        tab: &TabStripTabDescriptor,
+        path: &str,
+        label: &super::TabStripLabelRender,
+    ) -> Result<(), TabStripRetainedError> {
         if tab.capabilities.accepts_tab_drop
             || self.projection.drop_policy
                 == super::tab_strip_projection_lease::TabStripDropPolicy::NearestGhostCenter
@@ -206,13 +165,36 @@ impl TabStripRetainedState {
             self.drag_release_pending = true;
         }
         if label.secondary_clicked && tab.context_menu.is_some() {
-            self.overlay_input.opened_by_secondary = Some((path.clone(), label.bounds));
+            self.overlay_input.opened_by_secondary = Some((path.to_owned(), label.bounds));
             self.overlay = TabStripOverlayState::TabMenu {
-                path: path.clone(),
+                path: path.to_owned(),
                 anchor: egui::pos2(label.bounds.min.x, label.bounds.max.y + TAB_GAP_PX),
                 submenu_path: Vec::new(),
             };
         }
+        Ok(())
+    }
+
+    pub(super) fn render_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        tab: &TabStripTabDescriptor,
+        path: String,
+        x: &mut f32,
+        bounds: egui::Rect,
+        operations: &mut Vec<TabStripPaintOperation>,
+        active_reveal_pending: &mut bool,
+    ) -> Result<(), TabStripRetainedError> {
+        let label = self.render_tab_label(
+            ui,
+            tab,
+            &path,
+            *x,
+            bounds,
+            operations,
+            active_reveal_pending,
+        )?;
+        self.update_tab_interaction(ui, tab, &path, &label)?;
         *x += label.advance;
         if (tab.capabilities.closeable || tab.capabilities.pinned)
             && let Some(presentation) = tab.trailing_control.as_ref()

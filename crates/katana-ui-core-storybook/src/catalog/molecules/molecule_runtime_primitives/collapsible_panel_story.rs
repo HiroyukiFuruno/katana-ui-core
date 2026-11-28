@@ -5,7 +5,13 @@ use super::{
 };
 
 pub(super) fn collapsible_panel_story() -> StoryExample {
-    let mut panel = molecule::CollapsiblePanel::new("Collapsible panel", panel_width())
+    let mut panel = collapsible_panel();
+    let logs = collapsible_panel_logs(&mut panel);
+    StoryCatalog::interactive_story("collapsible-panel", panel, logs)
+}
+
+fn collapsible_panel() -> molecule::CollapsiblePanel {
+    molecule::CollapsiblePanel::new("Collapsible panel", panel_width())
         .side(PanelSide::Leading)
         .resize_handle(true)
         .expand_on_hover(true)
@@ -21,9 +27,10 @@ pub(super) fn collapsible_panel_story() -> StoryExample {
         .content(atom::Text::new(
             "Floating overlay: mode=FloatingOverlay layout_width=0 overlay_z=80",
         ))
-        .content(atom::Text::new(
-            "IconOnly: mode=IconOnly layout_width=56 child slot keeps icon navigation",
-        ));
+        .content(atom::Text::new("IconOnly: mode=IconOnly layout_width=56 child slot keeps icon navigation"))
+}
+
+fn collapsible_panel_logs(panel: &mut molecule::CollapsiblePanel) -> Vec<UiCallbackLog> {
     let target = panel.state_id().clone();
     let resized = panel.apply_action(CollapsiblePanelAction::Resize(PANEL_RESIZED_WIDTH));
     let overlay = panel.apply_action(CollapsiblePanelAction::SetMode(PanelMode::FloatingOverlay));
@@ -62,7 +69,7 @@ pub(super) fn collapsible_panel_story() -> StoryExample {
             format!("events={unpinned:?}"),
         ),
     ];
-    StoryCatalog::interactive_story("collapsible-panel", panel, logs)
+    logs
 }
 
 fn panel_width() -> CollapsiblePanelWidth {

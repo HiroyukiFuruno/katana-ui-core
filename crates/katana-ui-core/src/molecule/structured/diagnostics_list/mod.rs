@@ -1,8 +1,10 @@
 mod actions;
+mod bulk;
 mod events;
 mod options;
 mod planner;
 mod render;
+mod retained_actions;
 mod retained_selection;
 mod state;
 mod types;
@@ -48,6 +50,22 @@ pub struct DiagnosticsListRenderSnapshot {
     pub items: Vec<DiagnosticItem>,
     pub scopes: Vec<DiagnosticScopeInput>,
     pub visible: DiagnosticsVisibleSnapshot,
+}
+
+#[cfg(feature = "egui")]
+impl DiagnosticsListRenderSnapshot {
+    pub(crate) fn visible_items(&self) -> impl Iterator<Item = (usize, &DiagnosticItem)> {
+        self.visible
+            .visible_ids
+            .iter()
+            .enumerate()
+            .filter_map(|(index, id)| {
+                self.items
+                    .iter()
+                    .find(|item| &item.id == id)
+                    .map(|item| (index, item))
+            })
+    }
 }
 
 impl DiagnosticsList {
@@ -156,11 +174,7 @@ impl DiagnosticsList {
             state: self.state.clone(),
             items: self.items.clone(),
             scopes: self.scopes.clone(),
-            visible: DiagnosticsListPlanner::snapshot_for_scope(
-                &self.items,
-                &self.options,
-                self.state.selected_scope_key.as_ref(),
-            ),
+            visible: self.state.visible_snapshot(&self.items, &self.options),
         }
     }
 

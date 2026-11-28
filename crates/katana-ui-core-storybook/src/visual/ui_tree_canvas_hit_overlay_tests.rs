@@ -1,6 +1,12 @@
 use super::*;
 use crate::test_assert::KucTestExpect;
 
+const OVERLAY_CONTENT_WIDTH: usize = 180;
+const OVERLAY_CONTENT_HEIGHT: usize = 90;
+const OVERLAY_CLOSE_SIZE: usize = 32;
+const OVERLAY_WIDTH: usize = 640;
+const OVERLAY_HEIGHT: usize = 360;
+
 #[test]
 fn absolute_overlay_collects_bottom_right_control_without_style_class() {
     let root = UiNode::from(
@@ -48,17 +54,35 @@ fn absolute_overlay_collects_bottom_right_control_without_style_class() {
 
 #[test]
 fn explicit_stack_action_uses_stack_rect_without_stealing_child_button() {
+    let hits = explicit_stack_hits();
+    assert_eq!(
+        vec!["surface.overlay.backdrop", "surface.overlay.close"],
+        action_ids(&hits)
+    );
+    let backdrop = hits
+        .iter()
+        .find(|hit| hit.action.action_id == "surface.overlay.backdrop")
+        .kuc_expect("backdrop hit");
+    assert_backdrop_hit(backdrop);
+    let close = hits
+        .iter()
+        .find(|hit| hit.action.action_id == "surface.overlay.close")
+        .kuc_expect("close hit");
+    assert!(close.rect.area() < backdrop.rect.area());
+}
+
+fn explicit_stack_hits() -> Vec<UiTreeHostActionHit> {
     let root = UiNode::from(
         Stack::new()
             .child(
                 UiNode::from(Button::new("content"))
-                    .width(UiDimension::px(180))
-                    .height(UiDimension::px(90)),
+                    .width(UiDimension::px(OVERLAY_CONTENT_WIDTH as u16))
+                    .height(UiDimension::px(OVERLAY_CONTENT_HEIGHT as u16)),
             )
             .child(
                 UiNode::from(Button::new("Close"))
-                    .width(UiDimension::px(32))
-                    .height(UiDimension::px(32))
+                    .width(UiDimension::px(OVERLAY_CLOSE_SIZE as u16))
+                    .height(UiDimension::px(OVERLAY_CLOSE_SIZE as u16))
                     .host_action(UiHostActionSpec::surface_control(
                         "surface.overlay.close",
                         "Close",
@@ -68,41 +92,30 @@ fn explicit_stack_action_uses_stack_rect_without_stealing_child_button() {
                     .z_index(UiZIndex::value(2)),
             ),
     )
-    .width(UiDimension::px(640))
-    .height(UiDimension::px(360))
+    .width(UiDimension::px(OVERLAY_WIDTH as u16))
+    .height(UiDimension::px(OVERLAY_HEIGHT as u16))
     .host_action(UiHostActionSpec::surface_control(
         "surface.overlay.backdrop",
         "Close",
     ));
 
-    let hits = UiTreeHostActionHitCollector::collect(
+    UiTreeHostActionHitCollector::collect(
         &root,
         UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 640,
-            height: 360,
+            width: OVERLAY_WIDTH,
+            height: OVERLAY_HEIGHT,
             scroll_y: 0.0,
         },
-    );
+    )
+}
 
-    assert_eq!(
-        vec!["surface.overlay.backdrop", "surface.overlay.close"],
-        action_ids(&hits)
-    );
-    let backdrop = hits
-        .iter()
-        .find(|hit| hit.action.action_id == "surface.overlay.backdrop")
-        .kuc_expect("backdrop hit");
+fn assert_backdrop_hit(backdrop: &UiTreeHostActionHit) {
     assert_eq!(0, backdrop.rect.x);
     assert_eq!(0, backdrop.rect.y);
-    assert_eq!(640, backdrop.rect.width);
-    assert_eq!(360, backdrop.rect.height);
-    let close = hits
-        .iter()
-        .find(|hit| hit.action.action_id == "surface.overlay.close")
-        .kuc_expect("close hit");
-    assert!(close.rect.area() < backdrop.rect.area());
+    assert_eq!(OVERLAY_WIDTH, backdrop.rect.width);
+    assert_eq!(OVERLAY_HEIGHT, backdrop.rect.height);
 }
 
 #[test]

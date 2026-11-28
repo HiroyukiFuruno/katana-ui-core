@@ -108,7 +108,7 @@ fn assert_live_component_runtime(page: &str, setting: &str, state: &StorybookWin
 }
 
 fn assert_dynamic_array_runtime(setting: &str, state: &StorybookWindowState) {
-    let dynamic_array = &state.screen_state.dynamic_array_editor;
+    let dynamic_array = &state.screen_state.live.dynamic_array_editor;
     match setting {
         "array.rows" => {
             assert_eq!(3, dynamic_array.item_count());
@@ -130,7 +130,7 @@ fn assert_dynamic_array_runtime(setting: &str, state: &StorybookWindowState) {
 }
 
 fn assert_drag_and_drop_runtime(_setting: &str, state: &StorybookWindowState) {
-    let drag_and_drop = &state.screen_state.drag_and_drop;
+    let drag_and_drop = &state.screen_state.live.drag_and_drop;
     assert!(drag_and_drop.is_dragging());
     assert!(!drag_and_drop.committed());
 }

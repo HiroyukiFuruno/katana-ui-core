@@ -4,6 +4,7 @@ import unittest
 import importlib.util
 from pathlib import Path
 
+from storybook_ui_harness_interaction_assertions import StorybookUiInteractionHarness
 from storybook_ui_harness_sources import StorybookUiHarnessSources
 
 MODULE_PATH = Path(__file__).with_name("assert-storybook-ui-harness.py")
@@ -529,7 +530,8 @@ class StorybookUiHarnessTest(unittest.TestCase):
             path = root / "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
             source = path.read_text(encoding="utf-8")
             path.write_text(
-                source.split("const BUTTON_OPTIONS", 1)[0],
+                "use super::storybook_ui_runtime_options::BUTTON_OPTIONS;\n"
+                + source.split("const BUTTON_OPTIONS", 1)[0],
                 encoding="utf-8",
             )
             write_text(
@@ -584,6 +586,84 @@ class StorybookUiHarnessTest(unittest.TestCase):
 
             self.assertIn("button: Storybook presets must expose at least 4 tabs", failures)
 
+    def test_reads_preset_labels_from_wired_helper_modules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_minimal_repo(root, option_arm='"button" => &BUTTON_OPTIONS,')
+            write_text(
+                root / "crates/katana-ui-core-storybook/src/catalog/preset_labels.rs",
+                '#[path = "preset_label_helper.rs"]\n'
+                "mod preset_label_helper;\n"
+                "fn for_page(page: &str) {\n"
+                "    preset_label_helper::for_page(page).unwrap_or(&[])\n"
+                "}\n",
+            )
+            write_text(
+                root / "crates/katana-ui-core-storybook/src/catalog/preset_label_helper.rs",
+                "fn for_page(page: &str) { match page {\n"
+                '    "text" => Some(&["a", "b", "c", "d"]),\n'
+                '    "button" => Some(&["a", "b", "c", "d"]),\n'
+                "    _ => None,\n"
+                "} }\n",
+            )
+
+            self.assertEqual([], StorybookUiHarness(root).failures())
+
+    def test_rejects_preset_helper_module_that_is_not_wired_from_entrypoint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_minimal_repo(root, option_arm='"button" => &BUTTON_OPTIONS,')
+            write_text(
+                root / "crates/katana-ui-core-storybook/src/catalog/preset_labels.rs",
+                '#[path = "preset_label_helper.rs"]\n'
+                "mod preset_label_helper;\n"
+                "fn for_page(page: &str) { match page {\n"
+                '    "text" => &["a", "b", "c", "d"],\n'
+                "    _ => &[],\n"
+                "} }\n",
+            )
+            write_text(
+                root / "crates/katana-ui-core-storybook/src/catalog/preset_label_helper.rs",
+                "fn for_page(page: &str) { match page {\n"
+                '    "button" => Some(&["a", "b", "c", "d"]),\n'
+                "    _ => None,\n"
+                "} }\n",
+            )
+
+            failures = StorybookUiHarness(root).failures()
+
+            self.assertIn("button: missing explicit Storybook preset labels", failures)
+
+    def test_reads_options_from_wired_child_module(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_minimal_repo(root, option_arm='"button" => &BUTTON_OPTIONS,')
+            path = root / "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
+            source = path.read_text(encoding="utf-8")
+            path.write_text(
+                "use super::storybook_ui_diagnostics_options::BUTTON_OPTIONS;\n"
+                + source.replace(
+                    "const BUTTON_OPTIONS: [StorybookUiOptionContract; 4] = ["
+                    'StorybookUiOptionContract::new("a", "0", "1"),'
+                    'StorybookUiOptionContract::new("b", "0", "1"),'
+                    'StorybookUiOptionContract::new("c", "0", "1"),'
+                    'StorybookUiOptionContract::new("d", "0", "1"),];\n',
+                    "",
+                ),
+                encoding="utf-8",
+            )
+            write_text(
+                root
+                / "crates/katana-ui-core-storybook/src/visual/storybook_ui_diagnostics_options.rs",
+                "const BUTTON_OPTIONS: [StorybookUiOptionContract; 4] = ["
+                'StorybookUiOptionContract::new("a", "0", "1"),'
+                'StorybookUiOptionContract::new("b", "0", "1"),'
+                'StorybookUiOptionContract::new("c", "0", "1"),'
+                'StorybookUiOptionContract::new("d", "0", "1"),];\n',
+            )
+
+            self.assertEqual([], StorybookUiHarness(root).failures())
+
     def test_rejects_missing_leaf_change(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -627,6 +707,92 @@ class StorybookUiHarnessTest(unittest.TestCase):
 
             self.assertIn(
                 "button: split table says page-specific rendering exists, but draw_page has no branch",
+                failures,
+            )
+
+    def test_reads_dedicated_dispatch_module_only_when_wired_from_draw_page(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dedicated = root / "crates/katana-ui-core-storybook/src/visual/dedicated.rs"
+            write_text(
+                dedicated,
+                '#[path = "dedicated_dispatch.rs"]\n'
+                "mod dedicated_dispatch;\n"
+                "fn draw_page(page: &str) { dedicated_dispatch::draw(page); }\n",
+            )
+            write_text(
+                dedicated.with_name("dedicated_dispatch.rs"),
+                "fn draw(page: &str) { match page {\n"
+                '    "text" | "button" => render(),\n'
+                "    _ => fallback(),\n"
+                "} }\n",
+            )
+
+            sources = StorybookUiHarnessSources(root)
+            self.assertEqual({"text", "button"}, sources.dedicated_pages())
+
+            write_text(
+                dedicated,
+                '#[path = "dedicated_dispatch.rs"]\n'
+                "mod dedicated_dispatch;\n"
+                "fn draw_page(page: &str) { fallback(page); }\n",
+            )
+            failures = StorybookUiHarness.dedicated_page_failures(
+                {"button": "page別描画あり"}, sources.dedicated_pages()
+            )
+
+            self.assertEqual(
+                ["button: split table says page-specific rendering exists, but draw_page has no branch"],
+                failures,
+            )
+
+    def test_reads_diagnostics_runtime_child_only_when_wired(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            relative = (
+                "crates/katana-ui-core-storybook/src/visual/"
+                "visual_interaction_diagnostics_list_options_tests.rs"
+            )
+            write_text(
+                root / "crates/katana-ui-core-storybook/src/visual/mod.rs",
+                "mod visual_interaction_diagnostics_list_options_tests;\n",
+            )
+            write_text(
+                root / relative,
+                '#[path = "visual_interaction_diagnostics_list_options_tests/runtime.rs"]\n'
+                "mod runtime;\n"
+                "use runtime::assert_diagnostics_list_runtime;\n"
+                "fn diagnostics_list_window_interaction_keeps_filter_bulk_fix_preview_instance_isolated() {\n"
+                " state.select_instance(PRIMARY_INSTANCE); state.select_instance(SECONDARY_INSTANCE);\n"
+                " diagnostic_fix_preview; diagnostic_fix_preview_toggled; diagnostic_bulk_apply;\n"
+                " has_error_filter; has_bulk_applied; has_fix_preview;\n"
+                " assert_diagnostics_list_runtime(); settings_diagnostics_option; molecule_settings_changed;\n"
+                " state.screen_state.last_setting_value; component_body_pixel_diff;\n"
+                "}\n",
+            )
+            write_text(
+                root
+                / "crates/katana-ui-core-storybook/src/visual/"
+                "visual_interaction_diagnostics_list_options_tests/runtime.rs",
+                "fn assert_diagnostics_list_runtime() { option_state();\n"
+                " options.group_by_source; options.sort_by_location;\n"
+                " options.virtualization_windowed; options.fix_preview_collapsed;\n"
+                "}\n",
+            )
+
+            interaction = StorybookUiInteractionHarness(root)
+            self.assertEqual([], interaction.diagnostics_list_instance_interaction_contract_failures())
+
+            write_text(
+                root / relative,
+                '#[path = "visual_interaction_diagnostics_list_options_tests/runtime.rs"]\n'
+                "mod runtime;\n"
+                "fn diagnostics_list_window_interaction_keeps_filter_bulk_fix_preview_instance_isolated() {}\n",
+            )
+            failures = interaction.diagnostics_list_instance_interaction_contract_failures()
+
+            self.assertIn(
+                "diagnostics-list instance interaction test missing token: option_state()",
                 failures,
             )
 
@@ -812,7 +978,8 @@ class StorybookUiHarnessTest(unittest.TestCase):
             path = root / "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
             source = path.read_text(encoding="utf-8")
             path.write_text(
-                source.replace(
+                "use super::storybook_ui_form_options::INPUT_OPTIONS;\n"
+                + source.replace(
                     '"button" => &BUTTON_OPTIONS,',
                     '"button" => &BUTTON_OPTIONS, "text-input" => &INPUT_OPTIONS,',
                 ),
@@ -866,6 +1033,12 @@ class StorybookUiHarnessTest(unittest.TestCase):
                 'StorybookUiOptionContract::new("b", "0", "1"),'
                 'StorybookUiOptionContract::new("c", "0", "1"),'
                 'StorybookUiOptionContract::new("d", "0", "1"),];\n',
+            )
+            path = root / "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
+            path.write_text(
+                "use super::storybook_ui_runtime_options::BUTTON_OPTIONS;\n"
+                + path.read_text(encoding="utf-8"),
+                encoding="utf-8",
             )
 
             failures = StorybookUiHarness(root).failures()
@@ -1640,6 +1813,7 @@ def write_minimal_repo(root: Path, option_arm: str) -> None:
         "mod visual_interaction_toolbar_state_tests;\n"
         "mod visual_interaction_tabs_state_tests;\n"
         "mod visual_interaction_closeable_tab_strip_state_tests;\n"
+        "mod visual_interaction_closeable_tab_strip_context_support;\n"
         "mod visual_interaction_closeable_tab_strip_context_tests;\n"
         "mod visual_interaction_toggle_state_tests;\n"
         "mod visual_interaction_segmented_toggle_state_tests;\n",

@@ -55,6 +55,7 @@ impl UiTreeHostActionHitCollector<'_> {
             UiNodeKind::TreeView => self.tree_view(node, x),
             UiNodeKind::ScrollArea => self.scroll_area(node, x),
             UiNodeKind::Checkbox => self.checkbox(node, x),
+            UiNodeKind::ProgressBar => self.progress(node, x),
             UiNodeKind::Divider
             | UiNodeKind::Spinner
             | UiNodeKind::LoadingDots

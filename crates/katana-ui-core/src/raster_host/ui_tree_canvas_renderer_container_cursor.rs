@@ -34,6 +34,9 @@ impl UiTreeCanvasRenderer {
         } else {
             self.measured_scroll_node_height(node, self.text_context(palette), x, area)
         };
+        canvas.with_fractional_y_origin(cursor.origin, cursor.hover_surface_y, |canvas| {
+            self.draw_card_surface(canvas, node, x, cursor.hover_surface_y, area, palette);
+        });
         if should_draw_container_label(node) {
             self.draw_clipped_container_label(canvas, node, x, logical_y, area, palette, cursor);
         }

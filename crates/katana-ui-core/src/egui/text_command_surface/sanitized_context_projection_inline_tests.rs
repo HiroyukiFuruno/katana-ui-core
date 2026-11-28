@@ -78,32 +78,7 @@ fn public_surface_has_only_generic_construction_methods() {
         );
     }
 
-    let public_methods = api_source.lines().filter_map(|line| {
-        let declaration = line.trim_start();
-        (declaration.starts_with("pub fn ") || declaration.starts_with("pub const fn "))
-            .then_some(declaration)
-    });
-    let allowed = [
-        "from_opaque_bytes",
-        "with_unit_capability",
-        "new",
-        "item",
-        "build",
-        "accessibility_label_text",
-        "with_icon",
-        "enabled_state",
-        "checked_state",
-        "submenu_item",
-    ];
-    for declaration in public_methods {
-        assert!(
-            allowed
-                .iter()
-                .any(|name| declaration.contains(&format!("fn {name}"))),
-            "unexpected public method: {declaration}"
-        );
-    }
-
+    assert_constructor_only_api(&api_source);
     assert!(!api_source.contains("pub fn bytes"));
     assert!(!api_source.contains("pub fn opaque"));
     assert!(!api_source.contains("pub fn stable_fingerprint"));
@@ -188,5 +163,33 @@ fn context_fingerprint_distinguishes_every_svg_paint_policy() {
 
     for (index, fingerprint) in fingerprints.iter().enumerate() {
         assert!(!fingerprints[..index].contains(fingerprint));
+    }
+}
+
+fn assert_constructor_only_api(api_source: &str) {
+    let public_methods = api_source.lines().filter_map(|line| {
+        let declaration = line.trim_start();
+        (declaration.starts_with("pub fn ") || declaration.starts_with("pub const fn "))
+            .then_some(declaration)
+    });
+    let allowed = [
+        "from_opaque_bytes",
+        "with_unit_capability",
+        "new",
+        "item",
+        "build",
+        "accessibility_label_text",
+        "with_icon",
+        "enabled_state",
+        "checked_state",
+        "submenu_item",
+    ];
+    for declaration in public_methods {
+        assert!(
+            allowed
+                .iter()
+                .any(|name| declaration.contains(&format!("fn {name}"))),
+            "unexpected public method: {declaration}"
+        );
     }
 }

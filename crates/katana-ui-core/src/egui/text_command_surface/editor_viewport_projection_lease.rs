@@ -8,6 +8,8 @@ const MAX_SPLIT_RATIO_PERCENT: u8 = 90;
 pub struct EditorViewportProjectionLease {
     pub(super) preview: UiImageSurfaceProps,
     pub(super) split_ratio_percent: u8,
+    pub(super) controls: Option<super::PreviewControlsProjectionLease>,
+    pub(super) scroll_threshold: Option<u32>,
 }
 
 impl EditorViewportProjectionLease {
@@ -16,7 +18,22 @@ impl EditorViewportProjectionLease {
         Self {
             preview,
             split_ratio_percent: DEFAULT_SPLIT_RATIO_PERCENT,
+            scroll_threshold: None,
+            controls: None,
         }
+    }
+
+    /// プレビューを原寸スクロール表示にし、指定距離を超えると先頭へ戻る操作を出す。
+    #[must_use]
+    pub fn with_scrollable_preview(mut self, back_to_top_threshold: u32) -> Self {
+        self.scroll_threshold = Some(back_to_top_threshold);
+        self
+    }
+
+    #[must_use]
+    pub fn with_controls(mut self, controls: super::PreviewControlsProjectionLease) -> Self {
+        self.controls = Some(controls);
+        self
     }
 
     pub fn with_split_ratio_percent(

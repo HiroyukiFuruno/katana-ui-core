@@ -9,197 +9,123 @@ use super::{
 pub(in crate::visual::window_interaction::clickable_operation) fn keyboard_activate(
     state: &mut StorybookWindowState,
 ) -> bool {
-    if state.selected_page == "command-palette" {
-        state
+    activate_structure_navigation(state)
+        || activate_layout_and_surface(state)
+        || activate_shortcut_components(state)
+        || activate_selection_components(state)
+}
+
+fn activate_structure_navigation(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "command-palette" => state
             .screen_state
-            .register_command_palette_action(CommandPaletteStoryAction::KeyboardExecute);
-        return true;
-    }
-    if state.selected_page == "collapsible-panel" {
-        state
+            .register_command_palette_action(CommandPaletteStoryAction::KeyboardExecute),
+        "collapsible-panel" => state
             .screen_state
-            .register_collapsible_panel_action(CollapsiblePanelStoryAction::KeyboardToggle);
-        return true;
-    }
-    if state.selected_page == "virtualization" {
-        state
+            .register_collapsible_panel_action(CollapsiblePanelStoryAction::KeyboardToggle),
+        "virtualization" => state
             .screen_state
-            .register_virtualization_action(VirtualizationStoryAction::KeyboardFocus);
-        return true;
-    }
-    if state.selected_page == "diagnostics-list" {
-        state
+            .register_virtualization_action(VirtualizationStoryAction::KeyboardFocus),
+        "diagnostics-list" => state
             .screen_state
-            .register_diagnostics_list_action(DiagnosticsListStoryAction::KeyboardNavigate);
-        return true;
-    }
-    if state.selected_page == "empty-state" {
-        state.screen_state.register_empty_state_keyboard_action();
-        return true;
-    }
-    if state.selected_page == "tree-view" {
-        state.screen_state.register_tree_view_keyboard_select();
-        return true;
-    }
-    if state.selected_page == "drag-and-drop" {
-        state
+            .register_diagnostics_list_action(DiagnosticsListStoryAction::KeyboardNavigate),
+        "empty-state" => state.screen_state.register_empty_state_keyboard_action(),
+        "tree-view" => state.screen_state.register_tree_view_keyboard_select(),
+        "drag-and-drop" => state
             .screen_state
-            .register_drag_and_drop_action(DragAndDropAction::KeyboardDrop);
-        return true;
+            .register_drag_and_drop_action(DragAndDropAction::KeyboardDrop),
+        "panel" => state.screen_state.register_panel_keyboard_scroll(),
+        _ => return false,
     }
-    if state.selected_page == "panel" {
-        state.screen_state.register_panel_keyboard_scroll();
-        return true;
-    }
-    if state.selected_page == "row" {
-        state
+    true
+}
+
+fn activate_layout_and_surface(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "row" => state
             .screen_state
-            .register_layout_action(LayoutStoryAction::RowKeyboard);
-        return true;
-    }
-    if state.selected_page == "column" {
-        state
+            .register_layout_action(LayoutStoryAction::RowKeyboard),
+        "column" => state
             .screen_state
-            .register_layout_action(LayoutStoryAction::ColumnKeyboard);
-        return true;
-    }
-    if state.selected_page == "stack" {
-        state
+            .register_layout_action(LayoutStoryAction::ColumnKeyboard),
+        "stack" => state
             .screen_state
-            .register_layout_action(LayoutStoryAction::StackKeyboard);
-        return true;
-    }
-    if state.selected_page == "grid" {
-        state
+            .register_layout_action(LayoutStoryAction::StackKeyboard),
+        "grid" => state
             .screen_state
-            .register_layout_action(LayoutStoryAction::GridKeyboard);
-        return true;
-    }
-    if state.selected_page == "align-center" {
-        state
+            .register_layout_action(LayoutStoryAction::GridKeyboard),
+        "align-center" => state
             .screen_state
-            .register_layout_action(LayoutStoryAction::AlignCenterKeyboard);
-        return true;
-    }
-    if state.selected_page == "scroll-area" {
-        state
+            .register_layout_action(LayoutStoryAction::AlignCenterKeyboard),
+        "scroll-area" => state
             .screen_state
-            .register_scroll_area_action(ScrollAreaStoryAction::Keyboard);
-        return true;
-    }
-    if state.selected_page == "split-pane" {
-        state
+            .register_scroll_area_action(ScrollAreaStoryAction::Keyboard),
+        "split-pane" => state
             .screen_state
-            .register_split_pane_action(SplitPaneStoryAction::Keyboard);
-        return true;
-    }
-    if state.selected_page == "theme-tokens" {
-        state
+            .register_split_pane_action(SplitPaneStoryAction::Keyboard),
+        "theme-tokens" => state
             .screen_state
-            .register_theme_tokens_action(ThemeTokensStoryAction::Keyboard);
-        return true;
-    }
-    if state.selected_page == "dynamic-array-editor" {
-        state
+            .register_theme_tokens_action(ThemeTokensStoryAction::Keyboard),
+        "dynamic-array-editor" => state
             .screen_state
-            .register_dynamic_array_editor_action(DynamicArrayEditorAction::KeyboardEdit);
-        return true;
-    }
-    if state.selected_page == "notification-toast" {
-        state
+            .register_dynamic_array_editor_action(DynamicArrayEditorAction::KeyboardEdit),
+        "notification-toast" => state
             .screen_state
-            .register_notification_toast_keyboard_dismiss();
-        return true;
-    }
-    if state.selected_page == "popover" {
-        state.screen_state.register_popover_keyboard_escape();
-        return true;
-    }
-    if state.selected_page == "search-box" {
-        state.screen_state.register_search_box_action(
+            .register_notification_toast_keyboard_dismiss(),
+        "popover" => state.screen_state.register_popover_keyboard_escape(),
+        "search-box" => state.screen_state.register_search_box_action(
             crate::visual::search_box_screen_state::SearchBoxScreenAction::KeyboardSubmit,
-        );
-        return true;
+        ),
+        _ => return false,
     }
-    if state.selected_page == "search-control-strip" {
-        state
+    true
+}
+
+fn activate_shortcut_components(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "search-control-strip" => state
             .screen_state
-            .register_search_control_action(SearchControlScreenAction::KeyboardNext);
-        return true;
-    }
-    if state.selected_page == "segmented-toggle" {
-        state
+            .register_search_control_action(SearchControlScreenAction::KeyboardNext),
+        "segmented-toggle" => state
             .screen_state
-            .register_segmented_toggle_action(SegmentedToggleScreenAction::KeyboardSelect);
-        return true;
-    }
-    if state.selected_page == "shortcut-combo" {
-        state
+            .register_segmented_toggle_action(SegmentedToggleScreenAction::KeyboardSelect),
+        "shortcut-combo" => state
             .screen_state
-            .register_shortcut_combo_keyboard_preview();
-        return true;
-    }
-    if state.selected_page == "shortcut-cheatsheet" {
-        state
+            .register_shortcut_combo_keyboard_preview(),
+        "shortcut-cheatsheet" => state
             .screen_state
-            .register_shortcut_cheatsheet_keyboard_select();
-        return true;
-    }
-    if state.selected_page == "skeleton-cluster" {
-        state
+            .register_shortcut_cheatsheet_keyboard_select(),
+        "skeleton-cluster" => state
             .screen_state
-            .register_skeleton_cluster_keyboard_reduce_motion();
-        return true;
-    }
-    if state.selected_page == "motion" {
-        state.screen_state.register_motion_keyboard_tick();
-        return true;
-    }
-    if state.selected_page == "window-control-button-group" {
-        state
+            .register_skeleton_cluster_keyboard_reduce_motion(),
+        "motion" => state.screen_state.register_motion_keyboard_tick(),
+        "window-control-button-group" => state
             .screen_state
-            .register_window_control_keyboard_restore();
-        return true;
+            .register_window_control_keyboard_restore(),
+        "startup-state-panel" => state.screen_state.register_startup_state_keyboard_retry(),
+        "attachment-chip" => state.screen_state.register_attachment_chip_keyboard_retry(),
+        "chip-group" => state.screen_state.register_chip_group_keyboard_dismiss(),
+        _ => return false,
     }
-    if state.selected_page == "startup-state-panel" {
-        state.screen_state.register_startup_state_keyboard_retry();
-        return true;
-    }
-    if state.selected_page == "attachment-chip" {
-        state.screen_state.register_attachment_chip_keyboard_retry();
-        return true;
-    }
-    if state.selected_page == "chip-group" {
-        state.screen_state.register_chip_group_keyboard_dismiss();
-        return true;
-    }
-    if state.selected_page == "status-bar" {
-        state.screen_state.register_status_bar_keyboard_activate();
-        return true;
-    }
-    if state.selected_page == "side-menu" {
-        state
+    true
+}
+
+fn activate_selection_components(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "status-bar" => state.screen_state.register_status_bar_keyboard_activate(),
+        "side-menu" => state
             .screen_state
-            .register_side_menu_action(SideMenuScreenAction::KeyboardNext);
-        return true;
-    }
-    if state.selected_page == "select-box" {
-        state
+            .register_side_menu_action(SideMenuScreenAction::KeyboardNext),
+        "select-box" => state
             .screen_state
-            .register_selection_action(SelectionScreenAction::SelectKeyboardSelect);
-        return true;
-    }
-    if state.selected_page == "selection-list" {
-        state
+            .register_selection_action(SelectionScreenAction::SelectKeyboardSelect),
+        "selection-list" => state
             .screen_state
-            .register_selection_action(SelectionScreenAction::SelectionListKeyboardNext);
-        return true;
-    }
-    if state.selected_page == "settings-list" {
-        state
+            .register_selection_action(SelectionScreenAction::SelectionListKeyboardNext),
+        "settings-list" => state
             .screen_state
-            .register_settings_list_action(SettingsListStoryAction::KeyboardNext);
-        return true;
+            .register_settings_list_action(SettingsListStoryAction::KeyboardNext),
+        _ => return false,
     }
-    false
+    true
 }

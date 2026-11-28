@@ -60,6 +60,9 @@ fn text_surface_from_presentation(
         .value(text_presentation.value.clone())
         .readonly(text_presentation.readonly)
         .disabled(text_presentation.disabled)
+        .submit_key(text_presentation.input_policy.submit_key)
+        .newline_key(text_presentation.input_policy.newline_key)
+        .tab_behavior(text_presentation.input_policy.tab_behavior)
         .ime_enabled(text_presentation.ime_enabled);
     let mut props = TextSurfaceProps::new(
         text_area,

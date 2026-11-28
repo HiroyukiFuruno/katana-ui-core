@@ -76,7 +76,7 @@ fn motion_light_and_dark_surfaces_use_theme_tokens() {
 }
 
 #[test]
-fn motion_live_operations_use_core_motion_primitive_actions() {
+fn motion_pointer_action_reduces_the_core_motion_state() {
     let target = preview_detail::component_action_hit_rect(PAGE);
 
     let mut pointer_state = motion_state();
@@ -91,8 +91,19 @@ fn motion_live_operations_use_core_motion_primitive_actions() {
         pointer_state.screen_state.last_event
     );
     assert_eq!("instant=true", pointer_state.screen_state.state_label);
-    assert!(pointer_state.screen_state.runtime_structured.motion.reduced);
+    assert!(
+        pointer_state
+            .screen_state
+            .live
+            .runtime_structured
+            .motion
+            .reduced
+    );
+}
 
+#[test]
+fn motion_hover_uses_core_motion_primitive_action() {
+    let target = preview_detail::component_action_hit_rect(PAGE);
     let mut hover_state = motion_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -105,7 +116,11 @@ fn motion_live_operations_use_core_motion_primitive_actions() {
     assert_eq!("hover_start", hover_state.screen_state.last_event);
     assert_eq!("hover=motion", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+#[test]
+fn motion_keyboard_focus_advances_the_core_motion_phase() {
+    let target = preview_detail::component_action_hit_rect(PAGE);
     let mut keyboard_state = motion_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,

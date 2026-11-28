@@ -46,31 +46,40 @@ pub(super) fn show_entries(
     history: bool,
     style: &SourceAddressRenderStyle,
 ) -> Result<Vec<SourceAddressEvent>, EguiSourceAddressStripError> {
-    let entries: Vec<_> = if history {
-        strip
-            .history()
-            .iter()
-            .map(|entry| {
-                (
-                    entry.presentation().visible().to_owned(),
-                    entry.presentation().tooltip().to_owned(),
-                    entry.presentation().accessibility().to_owned(),
-                )
-            })
-            .collect()
+    let entries = entry_presentations(strip, history);
+    render_entries(adapter, paint_plan, ui, strip, history, style, &entries)
+}
+
+type EntryPresentation = (String, String, String);
+
+fn entry_presentations(strip: &SourceAddressStrip, history: bool) -> Vec<EntryPresentation> {
+    let entries = if history {
+        strip.history()
     } else {
-        strip
-            .candidates()
-            .iter()
-            .map(|entry| {
-                (
-                    entry.presentation().visible().to_owned(),
-                    entry.presentation().tooltip().to_owned(),
-                    entry.presentation().accessibility().to_owned(),
-                )
-            })
-            .collect()
+        strip.candidates()
     };
+    entries
+        .iter()
+        .map(|entry| {
+            let presentation = entry.presentation();
+            (
+                presentation.visible().to_owned(),
+                presentation.tooltip().to_owned(),
+                presentation.accessibility().to_owned(),
+            )
+        })
+        .collect()
+}
+
+fn render_entries(
+    adapter: &mut EguiSourceAddressStripAdapter,
+    paint_plan: &mut SourceAddressPaintPlan,
+    ui: &mut egui::Ui,
+    strip: &mut SourceAddressStrip,
+    history: bool,
+    style: &SourceAddressRenderStyle,
+    entries: &[EntryPresentation],
+) -> Result<Vec<SourceAddressEvent>, EguiSourceAddressStripError> {
     let mut events = Vec::new();
     for (index, (visible, tooltip, accessibility)) in entries.iter().enumerate() {
         let button = Raster::raster_button(

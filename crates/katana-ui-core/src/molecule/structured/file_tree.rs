@@ -10,6 +10,8 @@ mod file_tree_model;
 #[path = "file_tree_types.rs"]
 mod file_tree_types;
 
+#[cfg(feature = "egui")]
+pub(crate) use file_tree_types::FileTreeReadOnlyRow;
 pub use file_tree_types::{
     FileTree, FileTreeAction, FileTreeHitRect, FileTreeHitTarget, FileTreeHitTestInput,
     FileTreeItem, FileTreeState,
@@ -18,6 +20,24 @@ pub use file_tree_types::{
 const MIN_VIEWPORT_EXTENT: u32 = 1;
 
 impl FileTree {
+    #[cfg(feature = "egui")]
+    pub(crate) fn read_only_rows_with_state(
+        items: &[FileTreeItem],
+        selected_id: &str,
+        state: &FileTreeState,
+    ) -> Vec<FileTreeReadOnlyRow> {
+        file_tree_model::tree_view(items, selected_id, state)
+            .items
+            .into_iter()
+            .map(|node| FileTreeReadOnlyRow {
+                id: node.id,
+                label: node.label,
+                icon: node.icon,
+                depth: node.depth,
+            })
+            .collect()
+    }
+
     #[must_use]
     pub fn render(items: &[FileTreeItem], selected_id: &str, width: u32, height: u32) -> UiTree {
         Self::render_with_offset(items, selected_id, width, height, 0)

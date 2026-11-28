@@ -188,6 +188,7 @@ fn legacy_action_name(action: TextAreaAction) -> &'static str {
         TextAreaAction::ImeComposition(_) => "composition",
         TextAreaAction::ImeCommit(_) => "commit",
         TextAreaAction::DeleteBackward => "delete",
+        TextAreaAction::DeleteForward => "delete-forward",
         TextAreaAction::Resize(_) => "resize",
     }
 }

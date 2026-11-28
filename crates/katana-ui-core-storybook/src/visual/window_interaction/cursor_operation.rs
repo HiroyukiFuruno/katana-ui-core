@@ -41,6 +41,12 @@ mod tests {
 
     #[test]
     fn cursor_styles_cover_resize_text_passive_and_clickable_surfaces() {
+        assert_resize_cursor();
+        assert_text_cursor();
+        assert_passive_and_button_cursors();
+    }
+
+    fn assert_resize_cursor() {
         let resize_state = StorybookWindowState {
             selected_page: "text-area",
             preset_index: 3,
@@ -63,6 +69,9 @@ mod tests {
             cursor_style_at(&resize_state, resize.x, resize.y)
         );
 
+    }
+
+    fn assert_text_cursor() {
         let text_state = StorybookWindowState {
             selected_page: "text-input",
             ..StorybookWindowState::default()
@@ -74,6 +83,9 @@ mod tests {
             cursor_style_at(&text_state, field.x + 1, field.y + 1)
         );
 
+    }
+
+    fn assert_passive_and_button_cursors() {
         let passive_state = StorybookWindowState {
             selected_page: "badge",
             ..StorybookWindowState::default()

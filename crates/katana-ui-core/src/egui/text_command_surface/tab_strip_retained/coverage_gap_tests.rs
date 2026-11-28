@@ -179,6 +179,37 @@ fn requested_rename_preserves_another_groups_consumed_receipt() {
 }
 
 #[test]
+fn requested_rename_without_port_keeps_existing_consumed_receipts_without_a_pending_start() {
+    let first = TabStripGroupTarget::from_opaque_bytes(b"first");
+    let other = TabStripGroupTarget::from_opaque_bytes(b"other");
+    let mut state = state(
+        TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr"))
+            .group(group(&first, true)),
+    );
+    state.port = None;
+    state.inline_rename_consumed = vec![other.clone(), first.clone()];
+    let context = egui::Context::default();
+    for _ in 0..2 {
+        let mut draft = TabStripRenameDraft::new("Group", "Name");
+        draft.requested_start = true;
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            state
+                .render_group_popup_prefix(
+                    ui,
+                    "root-group-0",
+                    egui::Pos2::ZERO,
+                    &group(&first, true),
+                    Some(Box::new(draft.clone())),
+                )
+                .expect("visible group editor");
+        });
+        output.textures_delta.clear();
+    }
+    assert_eq!(state.inline_rename_consumed, vec![other, first]);
+    assert!(state.pending_rename_start.is_none());
+}
+
+#[test]
 fn nearest_drop_filters_group_candidates_and_preserves_visible_partial_boundary() {
     let first = TabStripTabTarget::from_opaque_bytes(b"first");
     let hidden = TabStripTabTarget::from_opaque_bytes(b"hidden");
@@ -213,3 +244,7 @@ fn nearest_drop_filters_group_candidates_and_preserves_visible_partial_boundary(
     assert!(matches!(after.destination, TabStripTabPlacement::After(value) if value == first));
     assert_eq!(after.indicator.center().x, viewport.max.x);
 }
+
+#[cfg(test)]
+#[path = "proposal_batch_tests.rs"]
+mod proposal_batch_tests;

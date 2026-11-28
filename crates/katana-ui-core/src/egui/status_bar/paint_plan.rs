@@ -134,12 +134,7 @@ mod tests {
                 &plan("status-bar-label:retained:old", [220, 220, 220, 255]),
             );
         });
-        let first_id = *first
-            .textures_delta
-            .set
-            .keys()
-            .next()
-            .expect("first texture is uploaded");
+        let first_id = uploaded_texture_id(&first, "first texture is uploaded");
         let mut first = first;
         first.textures_delta.clear();
         let second = context.run_ui(egui::RawInput::default(), |ui| {
@@ -150,14 +145,13 @@ mod tests {
         });
 
         assert_eq!(second.textures_delta.set.len(), 1);
-        let second_id = *second
-            .textures_delta
-            .set
-            .keys()
-            .next()
-            .expect("replacement texture is uploaded");
+        let second_id = uploaded_texture_id(&second, "replacement texture is uploaded");
         assert_ne!(first_id, second_id);
         let mut second = second;
         second.textures_delta.clear();
+    }
+
+    fn uploaded_texture_id(output: &egui::FullOutput, expectation: &str) -> egui::TextureId {
+        *output.textures_delta.set.keys().next().expect(expectation)
     }
 }

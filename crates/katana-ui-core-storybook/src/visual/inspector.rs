@@ -35,7 +35,11 @@ pub(super) fn draw(
     selected: Option<(&UiNode, &StoryExample)>,
     scenario: ScenarioContext<'_>,
 ) {
-    let palette = render.palette;
+    draw_panel_chrome(canvas, render.text, render.palette);
+    draw_scrollable_sections(canvas, render, selected, scenario);
+}
+
+fn draw_panel_chrome(canvas: &mut Canvas, text: &TextRenderer, palette: &VisualPalette) {
     canvas.fill_rect(
         INSPECTOR_X,
         INSPECTOR_Y,
@@ -50,7 +54,7 @@ pub(super) fn draw(
         INSPECTOR_HEIGHT,
         palette.border,
     );
-    render.text.draw(
+    text.draw(
         canvas,
         "Inspector",
         SECTION_X,
@@ -58,7 +62,7 @@ pub(super) fn draw(
         TITLE_SIZE,
         palette.text,
     );
-    render.text.draw(
+    text.draw(
         canvas,
         "settings / state / event / action",
         SECTION_X,
@@ -66,7 +70,15 @@ pub(super) fn draw(
         META_SIZE,
         palette.muted,
     );
+}
 
+fn draw_scrollable_sections(
+    canvas: &mut Canvas,
+    render: RenderContext<'_>,
+    selected: Option<(&UiNode, &StoryExample)>,
+    scenario: ScenarioContext<'_>,
+) {
+    let palette = render.palette;
     let viewport = panel_layout::region_layout(PanelScrollRegion::Inspector).content_viewport;
     canvas.with_clip(
         viewport.x,

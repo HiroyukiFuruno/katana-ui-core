@@ -75,11 +75,20 @@ fn tooltip_story() -> StoryExample {
 }
 
 fn combo_box_story() -> StoryExample {
-    let combo = molecule::ComboBox::new("Combo box")
+    let combo = combo_box();
+    let logs = combo_box_logs(&combo);
+    StoryCatalog::interactive_story("combo-box", combo_box_harness(combo), logs)
+}
+
+fn combo_box() -> molecule::ComboBox {
+    molecule::ComboBox::new("Combo box")
         .item(molecule::ChoiceItem::new("one", "One"))
         .item(molecule::ChoiceItem::new("two", "Two"))
         .child(atom::Input::new("Search"))
-        .child(atom::Text::new("Option"));
+        .child(atom::Text::new("Option"))
+}
+
+fn combo_box_logs(combo: &molecule::ComboBox) -> Vec<UiCallbackLog> {
     let target = combo.state_id().clone();
     let mut logs = vec![UiCallbackLog::new(
         target.clone(),
@@ -111,9 +120,14 @@ fn combo_box_story() -> StoryExample {
         "query=tw selected=two",
         "query=empty selected=none",
     ));
+    logs
+}
+
+fn combo_box_harness(combo: molecule::ComboBox) -> layout::Column {
+    let target = combo.state_id().clone();
     let typed: katana_ui_core::render_model::UiNode = combo.clone().into();
     let typed_state = typed.props().interaction.summary();
-    let harness = layout::Column::new()
+    layout::Column::new()
         .child(combo)
         .child(
             layout::Row::new()
@@ -126,8 +140,7 @@ fn combo_box_story() -> StoryExample {
             "typed state: state_id={} {}",
             target.as_str(),
             typed_state
-        )));
-    StoryCatalog::interactive_story("combo-box", harness, logs)
+        )))
 }
 
 fn menu_button_story() -> StoryExample {
@@ -168,13 +181,22 @@ fn segmented_toggle_story() -> StoryExample {
 }
 
 fn select_box_story() -> StoryExample {
-    let select = molecule::SelectBox::new("Select box")
+    let select = select_box();
+    let logs = select_box_logs(&select);
+    StoryCatalog::interactive_story("select-box", select_box_harness(select), logs)
+}
+
+fn select_box() -> molecule::SelectBox {
+    molecule::SelectBox::new("Select box")
         .placement("bottom-start")
         .item(molecule::ChoiceItem::new("light", "Light"))
         .item(molecule::ChoiceItem::new("dark", "Dark"))
         .item(molecule::ChoiceItem::new("system", "System"))
         .child(atom::Button::new("Trigger"))
-        .child(molecule::List::new("Options"));
+        .child(molecule::List::new("Options"))
+}
+
+fn select_box_logs(select: &molecule::SelectBox) -> Vec<UiCallbackLog> {
     let target = select.state_id().clone();
     let mut logs = vec![UiCallbackLog::new(
         target.clone(),
@@ -212,9 +234,14 @@ fn select_box_story() -> StoryExample {
         "selected=dark",
         "selected=none",
     ));
+    logs
+}
+
+fn select_box_harness(select: molecule::SelectBox) -> layout::Column {
+    let target = select.state_id().clone();
     let typed: katana_ui_core::render_model::UiNode = select.clone().into();
     let typed_state = typed.props().interaction.summary();
-    let harness = layout::Column::new()
+    layout::Column::new()
         .child(select)
         .child(
             layout::Row::new()
@@ -228,6 +255,5 @@ fn select_box_story() -> StoryExample {
             "typed state: state_id={} {}",
             target.as_str(),
             typed_state
-        )));
-    StoryCatalog::interactive_story("select-box", harness, logs)
+        )))
 }

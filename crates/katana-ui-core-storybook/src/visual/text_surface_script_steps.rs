@@ -31,6 +31,21 @@ pub(super) fn scripted_steps() -> Vec<TextSurfaceScriptStep> {
     let text_origin = point(TEXT_ORIGIN_OFFSET_X);
     let drag_end = point(DRAG_END_OFFSET_X);
     let ime_caret = point(IME_CARET_OFFSET_X);
+    let mut steps = initial_and_selection_steps(text_origin, drag_end);
+    steps.extend(editing_and_context_steps(drag_end, ime_caret));
+    steps
+}
+
+fn initial_and_selection_steps(
+    text_origin: egui::Pos2,
+    drag_end: egui::Pos2,
+) -> Vec<TextSurfaceScriptStep> {
+    let mut steps = focus_steps(text_origin);
+    steps.extend(selection_steps(text_origin, drag_end));
+    steps
+}
+
+fn focus_steps(text_origin: egui::Pos2) -> Vec<TextSurfaceScriptStep> {
     vec![
         TextSurfaceScriptStep {
             name: "idle",
@@ -60,6 +75,11 @@ pub(super) fn scripted_steps() -> Vec<TextSurfaceScriptStep> {
             name: "focus-sync",
             events: Vec::new(),
         },
+    ]
+}
+
+fn selection_steps(text_origin: egui::Pos2, drag_end: egui::Pos2) -> Vec<TextSurfaceScriptStep> {
+    vec![
         TextSurfaceScriptStep {
             name: "selection-press",
             events: vec![pointer_button(
@@ -84,6 +104,20 @@ pub(super) fn scripted_steps() -> Vec<TextSurfaceScriptStep> {
             name: "select-all",
             events: vec![key_event(egui::Key::A, command_modifiers())],
         },
+    ]
+}
+
+fn editing_and_context_steps(
+    drag_end: egui::Pos2,
+    ime_caret: egui::Pos2,
+) -> Vec<TextSurfaceScriptStep> {
+    let mut steps = editing_steps(drag_end);
+    steps.extend(ime_and_context_steps(drag_end, ime_caret));
+    steps
+}
+
+fn editing_steps(drag_end: egui::Pos2) -> Vec<TextSurfaceScriptStep> {
+    vec![
         TextSurfaceScriptStep {
             name: "copy",
             events: vec![egui::Event::Copy],
@@ -100,10 +134,19 @@ pub(super) fn scripted_steps() -> Vec<TextSurfaceScriptStep> {
                     unit: egui::MouseWheelUnit::Point,
                     delta: egui::vec2(0.0, script_line_height() * WHEEL_LINE_MULTIPLIER),
                     phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
                     modifiers: egui::Modifiers::default(),
                 },
             ],
         },
+    ]
+}
+
+fn ime_and_context_steps(
+    drag_end: egui::Pos2,
+    ime_caret: egui::Pos2,
+) -> Vec<TextSurfaceScriptStep> {
+    vec![
         TextSurfaceScriptStep {
             name: "ime-caret-press",
             events: vec![pointer_button(

@@ -12,6 +12,12 @@ use super::{
 };
 
 impl EguiTextCommandSurfaceHostRoot {
+    /// Reopens an existing KUC-owned search strip after an artifact trace verified its close.
+    #[cfg(any(test, feature = "storybook-artifacts"))]
+    pub(crate) fn reopen_search_for_artifact(&mut self) -> bool {
+        self.process.root.reopen_search_for_artifact()
+    }
+
     #[cfg(test)]
     pub(crate) fn show_output_for_test(
         &mut self,
@@ -208,5 +214,16 @@ impl std::fmt::Debug for EguiTextCommandSurfaceHostRootFrame {
             .debug_struct("EguiTextCommandSurfaceHostRootFrame")
             .field("record", &self.record)
             .finish_non_exhaustive()
+    }
+}
+
+impl EguiTextCommandSurfaceHostRootFrame {
+    #[must_use]
+    pub fn preview_scroll_offset(&self) -> Option<f32> {
+        self.output.preview_scroll_offset()
+    }
+    #[must_use]
+    pub fn preview_back_to_top_visible(&self) -> bool {
+        self.output.preview_back_to_top_visible()
     }
 }

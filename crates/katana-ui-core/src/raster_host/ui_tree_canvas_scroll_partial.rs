@@ -6,6 +6,9 @@ use super::ui_tree_canvas_scroll_measure::can_render_partial_media_frame_stack;
 use super::ui_tree_canvas_types::{PhysicalCanvasBlitRequest, UiTreeRenderArea};
 use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiVisualRole};
 
+#[path = "ui_tree_canvas_scroll_partial_generic.rs"]
+mod generic;
+
 const HOVER_SURFACE_PARTIAL_CLIP_GUARD: usize = 20;
 const HOVER_SURFACE_ALPHA: u8 = 96;
 
@@ -53,56 +56,15 @@ pub(super) fn draw_partially_visible_node(
         );
         return;
     }
-    let temp_height = partial_node_temp_height(node, node_height, area.height);
-    let mut temp = Canvas::new_scaled_with_logical_phase(
-        area.width,
-        temp_height,
-        canvas.scale_factor(),
-        canvas.logical_phase_x().saturating_add(area.x),
-        partial_canvas_phase(canvas, area, source_y),
-        palette.background,
-    );
-    let mut temp_y = 0;
-    let local_x = x.saturating_sub(area.x);
-    renderer.render_node(
-        &mut temp,
+    generic::draw_partially_visible_node(
+        renderer,
+        canvas,
         node,
-        local_x,
-        &mut temp_y,
-        UiTreeRenderArea {
-            x: 0,
-            y: 0,
-            width: area.width,
-            height: temp_height,
-            scroll_y: partial_node_inner_scroll_y(node, source_y),
-        },
+        x,
+        node_height,
+        source_y,
+        area,
         palette,
-    );
-    let blit_source_y = if can_render_partial_node_in_viewport(node) {
-        0
-    } else {
-        temp.fractional_to_physical_y(source_y)
-    };
-    canvas.blit_canvas_physical(
-        &temp,
-        PhysicalCanvasBlitRequest {
-            dest_x: canvas.to_physical_x(area.x),
-            dest_y: canvas.to_physical_y(area.y),
-            dest_logical_x: area.x,
-            dest_logical_y: area.y,
-            width: canvas
-                .unclipped_physical_x(area.x.saturating_add(area.width))
-                .saturating_sub(canvas.unclipped_physical_x(area.x)),
-            height: canvas
-                .unclipped_physical_y(area.y.saturating_add(area.height))
-                .saturating_sub(canvas.unclipped_physical_y(area.y)),
-            source_y: blit_source_y,
-            source_logical_y: if can_render_partial_node_in_viewport(node) {
-                0.0
-            } else {
-                source_y
-            },
-        },
     );
 }
 
@@ -323,12 +285,7 @@ mod tests {
         let text: UiNode = Text::new("partial text").into();
 
         draw_partially_visible_node(&renderer, &mut canvas, &text, 8, 20, 20.0, area, palette);
-        assert!(
-            canvas
-                .pixels()
-                .iter()
-                .all(|pixel| *pixel == palette.background)
-        );
+        assert_canvas_is_background(&canvas, palette);
 
         let image = UiNode::new(UiNodeKind::ImageSurface, "");
         draw_partially_visible_node(&renderer, &mut canvas, &image, 8, 20, 1.0, area, palette);
@@ -338,33 +295,48 @@ mod tests {
             .width(UiDimension::Px(30))
             .child(Text::new("hover"));
         draw_partially_visible_node(&renderer, &mut canvas, &hover, 8, 24, 4.0, area, palette);
+        assert_canvas_contains_rendered_content(&canvas, palette);
+
+        draw_remaining_partial_nodes(&renderer, &mut canvas, &text, &hover, area, palette);
+    }
+
+    fn assert_canvas_is_background(canvas: &Canvas, palette: UiTreeCanvasPalette) {
+        assert!(
+            canvas
+                .pixels()
+                .iter()
+                .all(|pixel| *pixel == palette.background)
+        );
+    }
+
+    fn assert_canvas_contains_rendered_content(canvas: &Canvas, palette: UiTreeCanvasPalette) {
         assert!(
             canvas
                 .pixels()
                 .iter()
                 .any(|pixel| *pixel != palette.background)
         );
+    }
 
+    fn draw_remaining_partial_nodes(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        text: &UiNode,
+        hover: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let generic_hover = UiNode::new(UiNodeKind::Stack, "")
             .visual_role(UiVisualRole::HoverSurface)
             .child(UiNode::new(UiNodeKind::Divider, ""));
-        draw_partially_visible_node(
-            &renderer,
-            &mut canvas,
-            &generic_hover,
-            8,
-            24,
-            4.0,
-            area,
-            palette,
-        );
-        draw_partially_visible_node(&renderer, &mut canvas, &text, 8, 24, 4.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, &generic_hover, 8, 24, 4.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, text, 8, 24, 4.0, area, palette);
 
         let empty_hover =
             UiNode::new(UiNodeKind::Stack, "").visual_role(UiVisualRole::HoverSurface);
         draw_partially_visible_hover_text_surface(
-            &renderer,
-            &mut canvas,
+            renderer,
+            canvas,
             &empty_hover,
             8,
             0.0,
@@ -373,14 +345,7 @@ mod tests {
             0,
         );
         draw_partially_visible_hover_text_surface(
-            &renderer,
-            &mut canvas,
-            &hover,
-            8,
-            0.0,
-            area,
-            palette,
-            0,
+            renderer, canvas, hover, 8, 0.0, area, palette, 0,
         );
     }
 
@@ -479,29 +444,8 @@ mod tests {
             .child(Text::new("body"))
             .child(overlay);
         let source_y = 0.75;
-        let mut full = Canvas::new_scaled_with_logical_phase(
-            area.width,
-            30,
-            2.0,
-            area.x,
-            area.y as f64 - f64::from(source_y),
-            palette.background,
-        );
-        let mut full_y = 0;
-        renderer.render_node(
-            &mut full,
-            &media_frame,
-            4,
-            &mut full_y,
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: area.width,
-                height: 30,
-                scroll_y: 0.0,
-            },
-            palette,
-        );
+        let full =
+            render_full_partial_media_frame(&renderer, &media_frame, area, palette, source_y);
         let mut partial = Canvas::new_scaled(96, 48, 2.0, palette.background);
         draw_partially_visible_node(
             &renderer,
@@ -519,6 +463,48 @@ mod tests {
             1, physical_source_y,
             "the node-origin phase determines the physical source offset"
         );
+        assert_partial_media_frame_crop(&full, &partial, area, physical_source_y);
+    }
+
+    fn render_full_partial_media_frame(
+        renderer: &UiTreeCanvasRenderer,
+        media_frame: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        source_y: f32,
+    ) -> Canvas {
+        let mut full = Canvas::new_scaled_with_logical_phase(
+            area.width,
+            30,
+            2.0,
+            area.x,
+            area.y as f64 - f64::from(source_y),
+            palette.background,
+        );
+        let mut full_y = 0;
+        renderer.render_node(
+            &mut full,
+            media_frame,
+            4,
+            &mut full_y,
+            UiTreeRenderArea {
+                x: 0,
+                y: 0,
+                width: area.width,
+                height: 30,
+                scroll_y: 0.0,
+            },
+            palette,
+        );
+        full
+    }
+
+    fn assert_partial_media_frame_crop(
+        full: &Canvas,
+        partial: &Canvas,
+        area: UiTreeRenderArea,
+        physical_source_y: usize,
+    ) {
         let physical_dest_x = physical_scroll_offset(area.x as f32, 2.0);
         let physical_dest_y = physical_scroll_offset(area.y as f32, 2.0);
         for y in 0..full.height().saturating_sub(physical_source_y) {
@@ -565,29 +551,8 @@ mod tests {
         let source_y = 0.75;
         let mut parent =
             Canvas::new_scaled_with_logical_phase(96, 48, 1.25, 2, 1.0, palette.background);
-        let mut full = Canvas::new_scaled_with_logical_phase(
-            area.width,
-            24,
-            1.25,
-            parent.logical_phase_x().saturating_add(area.x),
-            parent.effective_logical_phase_y() + area.y as f64 - f64::from(source_y),
-            palette.background,
-        );
-        let mut full_y = 0;
-        renderer.render_node(
-            &mut full,
-            &node,
-            4,
-            &mut full_y,
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: area.width,
-                height: 24,
-                scroll_y: 0.0,
-            },
-            palette,
-        );
+        let full =
+            render_full_nested_partial_node(&renderer, &node, &parent, area, palette, source_y);
 
         draw_partially_visible_node(
             &renderer,
@@ -600,6 +565,50 @@ mod tests {
             palette,
         );
 
+        assert_nested_partial_crop(&full, &parent, area, source_y);
+        assert_rebased_selectable_run(&full, &parent, area, source_y);
+    }
+
+    fn render_full_nested_partial_node(
+        renderer: &UiTreeCanvasRenderer,
+        node: &UiNode,
+        parent: &Canvas,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        source_y: f32,
+    ) -> Canvas {
+        let mut full = Canvas::new_scaled_with_logical_phase(
+            area.width,
+            24,
+            1.25,
+            parent.logical_phase_x().saturating_add(area.x),
+            parent.effective_logical_phase_y() + area.y as f64 - f64::from(source_y),
+            palette.background,
+        );
+        let mut full_y = 0;
+        renderer.render_node(
+            &mut full,
+            node,
+            4,
+            &mut full_y,
+            UiTreeRenderArea {
+                x: 0,
+                y: 0,
+                width: area.width,
+                height: 24,
+                scroll_y: 0.0,
+            },
+            palette,
+        );
+        full
+    }
+
+    fn assert_nested_partial_crop(
+        full: &Canvas,
+        parent: &Canvas,
+        area: UiTreeRenderArea,
+        source_y: f32,
+    ) {
         let source_physical_y = full.fractional_to_physical_y(source_y);
         let dest_x = parent.to_physical_x(area.x);
         let dest_y = parent.to_physical_y(area.y);
@@ -617,7 +626,14 @@ mod tests {
                 );
             }
         }
+    }
 
+    fn assert_rebased_selectable_run(
+        full: &Canvas,
+        parent: &Canvas,
+        area: UiTreeRenderArea,
+        source_y: f32,
+    ) {
         let source_run = full
             .text_runs()
             .iter()

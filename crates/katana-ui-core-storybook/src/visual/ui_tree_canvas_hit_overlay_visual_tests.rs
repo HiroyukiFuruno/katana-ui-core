@@ -1,71 +1,91 @@
 use super::*;
 use crate::test_assert::KucTestExpect;
 
-#[test]
-fn absolute_controls_follow_explicit_button_dimensions_for_overlay_position() {
-    let frame = ImageSurface::from_rgba("surface", "surface", 1, 1, vec![0x20, 0x24, 0x28, 0xff])
-        .kuc_expect("image surface should be valid");
-    let root = UiNode::from(
+const OVERLAY_FRAME_HEIGHT: u16 = 180;
+const OVERLAY_CONTROL_DIMENSION: u16 = 44;
+
+fn overlay_action_button(label: &str, action_id: &str, command_label: &str) -> UiNode {
+    UiNode::from(Button::new(label))
+        .width(UiDimension::Px(OVERLAY_CONTROL_DIMENSION))
+        .height(UiDimension::Px(OVERLAY_CONTROL_DIMENSION))
+        .host_action(UiHostActionSpec::command(action_id, command_label))
+}
+
+fn overlay_action_row(first: (&str, &str, &str), second: (&str, &str, &str)) -> UiNode {
+    UiNode::from(
+        Row::new()
+            .child(overlay_action_button(first.0, first.1, first.2))
+            .child(overlay_action_button(second.0, second.1, second.2)),
+    )
+}
+
+fn overlay_positioned_row(
+    first: (&str, &str, &str),
+    second: (&str, &str, &str),
+    margin: UiEdgeInsets,
+) -> UiNode {
+    overlay_action_row(first, second)
+        .position(UiPosition::Absolute)
+        .margin(margin)
+        .z_index(UiZIndex::value(2))
+}
+
+fn overlay_position_root(frame: ImageSurface) -> UiNode {
+    UiNode::from(
         Stack::new()
             .child(
                 UiNode::from(frame)
                     .visual_role(UiVisualRole::MediaFrame)
-                    .height(UiDimension::Px(180)),
+                    .height(UiDimension::Px(OVERLAY_FRAME_HEIGHT)),
+            )
+            .child(overlay_positioned_row(
+                ("primary", "surface.overlay.primary", "primary"),
+                ("secondary", "surface.overlay.secondary", "secondary"),
+                bottom_right_overlay_margin(),
+            ))
+            .child(overlay_positioned_row(
+                ("tertiary", "surface.overlay.tertiary", "tertiary"),
+                ("quaternary", "surface.overlay.quaternary", "quaternary"),
+                top_right_overlay_margin(),
+            )),
+    )
+    .height(UiDimension::Px(OVERLAY_FRAME_HEIGHT))
+}
+
+fn overlay_icon_root(frame: ImageSurface) -> UiNode {
+    UiNode::from(
+        Stack::new()
+            .child(
+                UiNode::from(frame)
+                    .visual_role(UiVisualRole::MediaFrame)
+                    .height(UiDimension::Px(OVERLAY_FRAME_HEIGHT)),
             )
             .child(
                 UiNode::from(
-                    Row::new()
-                        .child(
-                            UiNode::from(Button::new("primary"))
-                                .width(UiDimension::Px(44))
-                                .height(UiDimension::Px(44))
-                                .host_action(UiHostActionSpec::command(
-                                    "surface.overlay.primary",
-                                    "primary",
-                                )),
-                        )
-                        .child(
-                            UiNode::from(Button::new("secondary"))
-                                .width(UiDimension::Px(44))
-                                .height(UiDimension::Px(44))
-                                .host_action(UiHostActionSpec::command(
-                                    "surface.overlay.secondary",
-                                    "secondary",
-                                )),
-                        ),
-                )
-                .position(UiPosition::Absolute)
-                .margin(bottom_right_overlay_margin())
-                .z_index(UiZIndex::value(2)),
-            )
-            .child(
-                UiNode::from(
-                    Row::new()
-                        .child(
-                            UiNode::from(Button::new("tertiary"))
-                                .width(UiDimension::Px(44))
-                                .height(UiDimension::Px(44))
-                                .host_action(UiHostActionSpec::command(
-                                    "surface.overlay.tertiary",
-                                    "tertiary",
-                                )),
-                        )
-                        .child(
-                            UiNode::from(Button::new("quaternary"))
-                                .width(UiDimension::Px(44))
-                                .height(UiDimension::Px(44))
-                                .host_action(UiHostActionSpec::command(
-                                    "surface.overlay.quaternary",
-                                    "quaternary",
-                                )),
-                        ),
+                    Row::new().child(
+                        UiNode::from(Button::new("F"))
+                            .variant(UiVariant::Icon)
+                            .width(UiDimension::Px(OVERLAY_CONTROL_DIMENSION))
+                            .height(UiDimension::Px(OVERLAY_CONTROL_DIMENSION))
+                            .host_action(UiHostActionSpec::command(
+                                "surface.overlay.primary",
+                                "primary",
+                            )),
+                    ),
                 )
                 .position(UiPosition::Absolute)
                 .margin(top_right_overlay_margin())
                 .z_index(UiZIndex::value(2)),
             ),
     )
-    .height(UiDimension::Px(180));
+    .height(UiDimension::Px(OVERLAY_FRAME_HEIGHT))
+}
+
+#[test]
+fn absolute_controls_follow_explicit_button_dimensions_for_overlay_position() {
+    let frame = ImageSurface::from_rgba("surface", "surface", 1, 1, vec![0x20, 0x24, 0x28, 0xff])
+        .kuc_expect("image surface should be valid");
+    let root = overlay_position_root(frame);
 
     let hits = UiTreeHostActionHitCollector::collect(
         &root,
@@ -100,32 +120,7 @@ fn absolute_overlay_icon_button_keeps_transparent_base_without_chrome() {
     let palette = UiTreeCanvasPalette::from_theme(&theme);
     let frame = ImageSurface::from_rgba("surface", "surface", 1, 1, vec![0x20, 0x24, 0x28, 0xff])
         .kuc_expect("image surface should be valid");
-    let root = UiNode::from(
-        Stack::new()
-            .child(
-                UiNode::from(frame)
-                    .visual_role(UiVisualRole::MediaFrame)
-                    .height(UiDimension::Px(180)),
-            )
-            .child(
-                UiNode::from(
-                    Row::new().child(
-                        UiNode::from(Button::new("F"))
-                            .variant(UiVariant::Icon)
-                            .width(UiDimension::Px(44))
-                            .height(UiDimension::Px(44))
-                            .host_action(UiHostActionSpec::command(
-                                "surface.overlay.primary",
-                                "primary",
-                            )),
-                    ),
-                )
-                .position(UiPosition::Absolute)
-                .margin(top_right_overlay_margin())
-                .z_index(UiZIndex::value(2)),
-            ),
-    )
-    .height(UiDimension::Px(180));
+    let root = overlay_icon_root(frame);
     let area = UiTreeRenderArea {
         x: 0,
         y: 0,

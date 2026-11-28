@@ -80,6 +80,7 @@ fn wheel_event() -> egui::Event {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0.0, TEST_WHEEL_DELTA_Y),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
         modifiers: egui::Modifiers::NONE,
     }
 }
@@ -117,7 +118,7 @@ fn scroll_wheel_only_changes_scroll_while_viewport_is_hovered() {
     );
     let viewport_pointer = egui::pos2(
         surface.center().x,
-        surface.top() + style.header_height + style.row_height / 2.0,
+        surface.top() + style.header_height + style.scope_row_height + style.row_height / 2.0,
     );
 
     let _ = run_show_frame(
@@ -161,7 +162,7 @@ fn partially_clipped_quickfix_only_accepts_clicks_inside_visible_row() {
 
     let initial = run_show_frame(&context, &mut adapter, &mut diagnostics, Vec::new());
     let surface = DiagnosticsPaint::egui_rect(initial.paint_plan.surface_bounds);
-    let viewport_top = surface.top() + style.header_height;
+    let viewport_top = surface.top() + style.header_height + style.scope_row_height;
     let quickfix_left = surface.right() - DIAGNOSTICS_QUICKFIX_RIGHT_INSET;
     let quickfix_center_x = quickfix_left + DIAGNOSTICS_QUICKFIX_WIDTH / 2.0;
     let visible_first_row_height = style.row_height - clipped_amount;

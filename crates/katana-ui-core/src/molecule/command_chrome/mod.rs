@@ -39,6 +39,6 @@ pub use search_events::{CommandChromeSearchAction, CommandChromeSearchEvent};
 pub use search_model::{
     CommandChromeCapability, CommandChromeSearchPresentation, CommandChromeSearchStrip,
     CommandChromeText, CommandChromeUnavailableCapability, SearchControlCapabilities,
-    SearchControlIconSlot, SearchControlIcons, SearchControlStrings, SearchResultSummaryParameters,
-    SearchResultSummaryTemplate,
+    SearchControlIconSlot, SearchControlIcons, SearchControlStrings, SearchNavigationFocusScope,
+    SearchResultSummaryParameters, SearchResultSummaryTemplate,
 };

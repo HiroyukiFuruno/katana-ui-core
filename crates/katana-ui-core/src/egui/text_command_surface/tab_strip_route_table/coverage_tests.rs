@@ -19,7 +19,7 @@ fn interaction_ids_follow_opaque_owner_and_route_identity() {
     let projection =
         TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr")).group(group);
     let routes = TabStripRouteTable::from_projection(&projection);
-    let parent = egui::Id::new("tab-strip");
+    let parent = egui::Id::unique("tab-strip");
 
     let group_id = routes.interaction_id(parent, "root-group-0");
     let child_id = routes.interaction_id(parent, "root-group-0-tab-0-label");

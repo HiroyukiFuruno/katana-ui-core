@@ -111,6 +111,7 @@ STORYBOOK_FILES = (
     Path("crates/katana-ui-core-storybook/src/visual/legacy_01_24_contract/legacy_01_12.rs"),
     Path("crates/katana-ui-core-storybook/src/visual/legacy_01_24_contract/legacy_13_24.rs"),
     Path("crates/katana-ui-core-storybook/src/visual/legacy_01_24_contract_tests.rs"),
+    Path("crates/katana-ui-core-storybook/src/visual/legacy_01_24_state_isolation_tests.rs"),
     Path("crates/katana-ui-core-storybook/src/visual/window_interaction/tests.rs"),
     Path("crates/katana-ui-core-storybook/src/visual/window_interaction/tests/button_operation_tests.rs"),
     Path("crates/katana-ui-core-storybook/src/visual/window_interaction/tests/navigation_tests.rs"),
@@ -128,6 +129,54 @@ DOC_FILES = (
 )
 
 TEXT_SURFACE_STORYBOOK_MANIFEST = Path("crates/katana-ui-core-storybook/Cargo.toml")
+LEGACY_STATE_ISOLATION_ENTRY = Path(
+    "crates/katana-ui-core-storybook/src/visual/legacy_01_24_contract_tests.rs"
+)
+LEGACY_STATE_ISOLATION_MODULE = Path(
+    "crates/katana-ui-core-storybook/src/visual/legacy_01_24_state_isolation_tests.rs"
+)
+
+
+def legacy_state_isolation_failures(root: Path) -> list[str]:
+    """Verify the wired regression, rather than a historical test-function name."""
+    entry_path = root / LEGACY_STATE_ISOLATION_ENTRY
+    module_path = root / LEGACY_STATE_ISOLATION_MODULE
+    if not entry_path.exists():
+        return [f"missing state-isolation entrypoint: {LEGACY_STATE_ISOLATION_ENTRY}"]
+    if not module_path.exists():
+        return [f"missing state-isolation module: {LEGACY_STATE_ISOLATION_MODULE}"]
+    entry = entry_path.read_text(encoding="utf-8")
+    module = module_path.read_text(encoding="utf-8")
+    failures: list[str] = []
+    if (
+        '#[path = "legacy_01_24_state_isolation_tests.rs"]' not in entry
+        or "mod legacy_01_24_state_isolation_tests;" not in entry
+    ):
+        failures.append("legacy page/preset isolation regression is not wired from its test entrypoint")
+    required_assertion_tokens = (
+        "#[test]",
+        "legacy_01_24_contracts()",
+        "state.select_page(case.page)",
+        "click_preview(&mut state, case.page)",
+        "click_settings(&mut state, case.page)",
+        "state.select_page(other_page(case.page))",
+        '"idle"',
+        '"none"',
+        "0, state.screen_state.settings_revision",
+        "state.select_page(case.page)",
+        "state.select_preset(other_preset_index)",
+        "expected_preset_default_state_label",
+        "state.select_preset(stored_preset_index)",
+        "assert_eq!(\n        *stored,",
+        '"{} page restore"',
+        '"{} preset restore"',
+    )
+    failures.extend(
+        f"legacy page/preset isolation regression missing assertion evidence: {token}"
+        for token in required_assertion_tokens
+        if token not in module
+    )
+    return failures
 
 
 def main() -> int:
@@ -202,7 +251,6 @@ def main() -> int:
         "settings_state_uses_actual_option_after_value",
         "legacy_01_24_clicks_emit_expected_action_event_state_and_repaint_body",
         "legacy_01_24_settings_mutate_option_and_repaint_body",
-        "legacy_01_24_state_is_isolated_by_page_and_preset",
         "legacy_01_24_catalog_model_contains_expected_core_node_kind",
         "PanelRegionLayout",
         "panel_scrollbar_tracks_stay_inside_own_panel_frames",
@@ -220,6 +268,7 @@ def main() -> int:
     missing = [token for token in required if token not in source]
     missing.extend(token for token in current_panel_tokens if token not in source)
     missing.extend(token for token in source_evidence_tokens if token not in source)
+    missing.extend(legacy_state_isolation_failures(Path(".")))
     missing.extend(token for token in evidence_tokens if token not in docs)
     if not (
         isinstance(core_dependency, dict)

@@ -21,6 +21,11 @@ mod drag;
 mod raster_failures;
 #[path = "paint_tests/rename.rs"]
 mod rename;
+#[path = "paint_tests/render_support.rs"]
+mod render_support;
+use render_support::{
+    expanded_group, render_icon_control_pair, render_tab_frame, trailing_control_tab,
+};
 
 fn build_state_from_lease(lease: TabStripProjectionLease) -> TabStripRetainedState {
     let config = crate::text_raster::PlatformTextRasterConfig::default();
@@ -41,34 +46,7 @@ fn build_state() -> TabStripRetainedState {
 #[test]
 fn render_group_renders_nested_children_when_not_collapsed() {
     let mut state = build_state();
-    let group = TabStripGroupDescriptor::new(
-        TabStripGroupTarget::from_opaque_bytes(b"group-parent"),
-        TabStripText::new("parent"),
-    )
-    .capabilities(
-        TabStripGroupCapabilities::new()
-            .accepts_tab_drop(true)
-            .collapsible(false),
-    )
-    .tab(TabStripTabDescriptor::new(
-        TabStripTabTarget::from_opaque_bytes(b"tab-child"),
-        TabStripText::new("child"),
-    ))
-    .group(
-        TabStripGroupDescriptor::new(
-            TabStripGroupTarget::from_opaque_bytes(b"group-child"),
-            TabStripText::new("nested"),
-        )
-        .capabilities(
-            TabStripGroupCapabilities::new()
-                .accepts_tab_drop(true)
-                .collapsible(false),
-        )
-        .tab(TabStripTabDescriptor::new(
-            TabStripTabTarget::from_opaque_bytes(b"tab-grand"),
-            TabStripText::new("grand"),
-        )),
-    );
+    let group = expanded_group();
 
     let context = egui::Context::default();
     let mut operations = Vec::new();
@@ -158,37 +136,7 @@ fn render_icon_control_records_disabled_and_enabled_background_branches() {
         egui::vec2(ICON_TEST_BOUNDS_WIDTH_PX, PAINT_TEST_VIEWPORT_HEIGHT_PX),
     );
 
-    let mut platform_output = context.run_ui(egui::RawInput::default(), |ui| {
-        let enabled_presentation =
-            crate::egui::text_command_surface::TabStripControlPresentation::new(
-                TabStripText::new("next"),
-                TabStripText::new("next"),
-            );
-        let disabled_presentation =
-            crate::egui::text_command_surface::TabStripControlPresentation::new(
-                TabStripText::new("next"),
-                TabStripText::new("next"),
-            );
-        let enabled = TabStripIconControl {
-            icon: TabStripIcon::Next,
-            presentation: &enabled_presentation,
-            enabled: true,
-            path: "icon-enabled",
-        };
-        let disabled = TabStripIconControl {
-            icon: TabStripIcon::Next,
-            presentation: &disabled_presentation,
-            enabled: false,
-            path: "icon-disabled",
-        };
-        state
-            .render_icon_control(ui, enabled, &mut x, bounds, &mut operations)
-            .expect("enabled icon control should render");
-        state
-            .render_icon_control(ui, disabled, &mut x, bounds, &mut operations)
-            .expect("disabled icon control should render");
-    });
-    platform_output.textures_delta.clear();
+    render_icon_control_pair(&context, &mut state, bounds, &mut x, &mut operations);
 
     assert!(
         operations
@@ -209,33 +157,18 @@ fn render_tab_renders_trailing_control_when_present() {
     let mut operations = Vec::new();
     let mut active_reveal_pending = false;
     let mut x = 0.0;
-    let tab = TabStripTabDescriptor::new(
-        TabStripTabTarget::from_opaque_bytes(b"tab-control"),
-        TabStripText::new("tab"),
-    )
-    .capabilities(TabStripTabCapabilities::new().closeable(true))
-    .trailing_control(
-        crate::egui::text_command_surface::TabStripControlPresentation::new(
-            TabStripText::new("close"),
-            TabStripText::new("close"),
-        ),
-    );
+    let tab = trailing_control_tab(true);
 
     let context = egui::Context::default();
-    let mut platform_output = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .render_tab(
-                ui,
-                &tab,
-                "root-tab-0".to_string(),
-                &mut x,
-                ui.available_rect_before_wrap(),
-                &mut operations,
-                &mut active_reveal_pending,
-            )
-            .expect("tab with trailing control should render");
-    });
-    platform_output.textures_delta.clear();
+    render_tab_frame(
+        &context,
+        &mut state,
+        &tab,
+        "root-tab-0",
+        &mut x,
+        &mut operations,
+        &mut active_reveal_pending,
+    );
 
     assert!(tab.capabilities.closeable);
     assert!(x > 0.0);
@@ -245,34 +178,19 @@ fn render_tab_renders_trailing_control_when_present() {
             .any(|operation| matches!(operation.kind, TabStripPaintOperationKind::Texture { .. }))
     );
 
-    let tab_without_trailing = TabStripTabDescriptor::new(
-        TabStripTabTarget::from_opaque_bytes(b"tab-control"),
-        TabStripText::new("tab"),
-    )
-    .capabilities(TabStripTabCapabilities::new().closeable(false))
-    .trailing_control(
-        crate::egui::text_command_surface::TabStripControlPresentation::new(
-            TabStripText::new("close"),
-            TabStripText::new("close"),
-        ),
-    );
+    let tab_without_trailing = trailing_control_tab(false);
     let mut x_without_trailing = 0.0;
     let mut operations_without_trailing = Vec::new();
     let mut active_reveal_pending = false;
-    let mut platform_output = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .render_tab(
-                ui,
-                &tab_without_trailing,
-                "root-tab-1".to_string(),
-                &mut x_without_trailing,
-                ui.available_rect_before_wrap(),
-                &mut operations_without_trailing,
-                &mut active_reveal_pending,
-            )
-            .expect("tab without trailing control should render");
-    });
-    platform_output.textures_delta.clear();
+    render_tab_frame(
+        &context,
+        &mut state,
+        &tab_without_trailing,
+        "root-tab-1",
+        &mut x_without_trailing,
+        &mut operations_without_trailing,
+        &mut active_reveal_pending,
+    );
 
     assert!(x > x_without_trailing);
 }

@@ -1,15 +1,16 @@
 use super::EguiCommandChromeAdapter;
 use super::command_chrome_artifact::EguiCommandChromeFloatingArtifactFrame;
+use super::command_chrome_floating_interaction::{
+    escape_dismiss_events, floating_pointer_exclusions, floating_toolbar_events, hovered_tooltip,
+    outside_dismiss_events,
+};
 use super::command_chrome_floating_paint::{TooltipPaintSource, build_floating_paint_plan};
 use super::command_chrome_paint::paint_command_chrome;
 use super::command_chrome_types::{
     CommandChromePaintStyle, CommandChromeRasterStyle, EguiCommandChromeError,
-    EguiCommandChromeFloatingFrameRecord, EguiCommandChromeFloatingOutput,
+    EguiCommandChromeFloatingFrameRecord, EguiCommandChromeFloatingOutput, EguiCommandChromeOutput,
 };
-use crate::molecule::command_chrome::{
-    FloatingCommandToolbar, FloatingCommandToolbarAction, FloatingCommandToolbarCloseReason,
-    FloatingCommandToolbarEvent,
-};
+use crate::molecule::command_chrome::{FloatingCommandToolbar, FloatingCommandToolbarEvent};
 use crate::render_model::UiRect;
 
 const TOOLTIP_PADDING_PX: u32 = 6;
@@ -28,56 +29,98 @@ impl EguiCommandChromeAdapter {
     ) -> Result<EguiCommandChromeFloatingOutput, EguiCommandChromeError> {
         let mut events = escape_dismiss_events(ui, floating);
         if !floating.is_open() {
-            self.floating_pointer_exclusions.clear();
-            return Ok(EguiCommandChromeFloatingOutput {
-                record: None,
-                events,
-                artifact: None,
-            });
+            return Ok(self.empty_floating_output(events));
         }
-        let measured_panel = self.measure_toolbar(ui, floating.toolbar_model(), raster_style)?;
-        let measured_panel = crate::interaction::placement::Size::new(
-            measured_panel.width.saturating_add(
-                FLOATING_PANEL_PADDING_PX
-                    .saturating_add(FLOATING_PANEL_BORDER_PX)
-                    .saturating_mul(2),
-            ),
-            measured_panel.height.saturating_add(
-                FLOATING_PANEL_PADDING_PX
-                    .saturating_add(FLOATING_PANEL_BORDER_PX)
-                    .saturating_mul(2),
-            ),
-        );
-        let _ = floating.synchronize_measured_panel(measured_panel);
-        let Some(bounds) = floating.bounds_model() else {
-            return Ok(EguiCommandChromeFloatingOutput {
-                record: None,
-                events,
-                artifact: None,
-            });
+        let Some(panel_bounds) = self.floating_panel_bounds(ui, floating, raster_style)? else {
+            return Ok(self.empty_floating_output(events));
         };
-        let panel_bounds = UiRect::new(bounds.x, bounds.y, bounds.width, bounds.height);
-        let area_id = ui.id().with(FLOATING_SURFACE_ID);
-        let panel_size = egui::vec2(bounds.width as f32, bounds.height as f32);
-        let panel_rect = egui_rect(panel_bounds);
-        let toolbar_rect = inset_panel(panel_bounds);
-        let mut panel_ui = ui.new_child(egui::UiBuilder::new().id(area_id).max_rect(panel_rect));
-        panel_ui.set_min_size(panel_size);
-        panel_ui = panel_ui.new_child(egui::UiBuilder::new().max_rect(egui_rect(toolbar_rect)));
-        let toolbar_output = self.show_toolbar_unpainted(
-            &mut panel_ui,
+        let toolbar_output =
+            self.show_floating_panel(ui, floating, panel_bounds, raster_style, paint_style)?;
+        if let Some(close_events) = outside_dismiss_events(ui, floating, &toolbar_output.record) {
+            return Ok(self.empty_floating_output(close_events));
+        }
+        self.complete_floating_output(
+            ui,
+            floating,
+            panel_bounds,
+            toolbar_output,
+            raster_style,
+            paint_style,
+            &mut events,
+        )
+    }
+
+    fn empty_floating_output(
+        &mut self,
+        events: Vec<FloatingCommandToolbarEvent>,
+    ) -> EguiCommandChromeFloatingOutput {
+        self.floating_pointer_exclusions.clear();
+        EguiCommandChromeFloatingOutput {
+            record: None,
+            events,
+            artifact: None,
+        }
+    }
+
+    fn floating_panel_bounds(
+        &mut self,
+        ui: &egui::Ui,
+        floating: &mut FloatingCommandToolbar,
+        raster_style: &CommandChromeRasterStyle,
+    ) -> Result<Option<UiRect>, EguiCommandChromeError> {
+        let measured = self.measure_toolbar(ui, floating.toolbar_model(), raster_style)?;
+        let inset = FLOATING_PANEL_PADDING_PX
+            .saturating_add(FLOATING_PANEL_BORDER_PX)
+            .saturating_mul(2);
+        let panel = crate::interaction::placement::Size::new(
+            measured.width.saturating_add(inset),
+            measured.height.saturating_add(inset),
+        );
+        let _ = floating.synchronize_measured_panel(panel);
+        Ok(floating
+            .bounds_model()
+            .map(|bounds| UiRect::new(bounds.x, bounds.y, bounds.width, bounds.height)))
+    }
+
+    fn show_floating_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        floating: &mut FloatingCommandToolbar,
+        panel_bounds: UiRect,
+        raster_style: &CommandChromeRasterStyle,
+        paint_style: &CommandChromePaintStyle,
+    ) -> Result<EguiCommandChromeOutput, EguiCommandChromeError> {
+        let area_id = ui.scope_id().with(FLOATING_SURFACE_ID);
+        let mut panel_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .scope_id(area_id)
+                .max_rect(egui_rect(panel_bounds)),
+        );
+        panel_ui.set_min_size(egui::vec2(
+            panel_bounds.width as f32,
+            panel_bounds.height as f32,
+        ));
+        let mut toolbar_ui = panel_ui
+            .new_child(egui::UiBuilder::new().max_rect(egui_rect(inset_panel(panel_bounds))));
+        self.show_toolbar_unpainted(
+            &mut toolbar_ui,
             floating.toolbar_model_mut(),
             raster_style,
             paint_style,
             crate::egui::text_command_surface::accesskit_evidence::AccessKitTargetClass::FloatingToolbar,
-        )?;
-        if let Some(close_events) = outside_dismiss_events(ui, floating, &toolbar_output.record) {
-            return Ok(EguiCommandChromeFloatingOutput {
-                record: None,
-                events: close_events,
-                artifact: None,
-            });
-        }
+        )
+    }
+
+    fn complete_floating_output(
+        &mut self,
+        ui: &mut egui::Ui,
+        floating: &FloatingCommandToolbar,
+        panel_bounds: UiRect,
+        toolbar_output: EguiCommandChromeOutput,
+        raster_style: &CommandChromeRasterStyle,
+        paint_style: &CommandChromePaintStyle,
+        events: &mut Vec<FloatingCommandToolbarEvent>,
+    ) -> Result<EguiCommandChromeFloatingOutput, EguiCommandChromeError> {
         events.extend(floating_toolbar_events(toolbar_output.events));
         let tooltip = hovered_tooltip(ui, floating, &toolbar_output.record.actions)
             .map(|(text, action_bounds)| {
@@ -106,7 +149,7 @@ impl EguiCommandChromeAdapter {
         paint_command_chrome(ui, &mut self.textures, &artifact.paint_plan);
         Ok(EguiCommandChromeFloatingOutput {
             record: Some(record),
-            events,
+            events: events.clone(),
             artifact: Some(artifact),
         })
     }
@@ -140,128 +183,6 @@ impl EguiCommandChromeAdapter {
         );
         Ok(TooltipPaintSource::new(bounds, text_bounds, raster))
     }
-}
-
-fn floating_pointer_exclusions(record: &EguiCommandChromeFloatingFrameRecord) -> Vec<UiRect> {
-    let mut bounds = vec![record.panel_bounds, record.toolbar.bounds];
-    if let Some(dropdown) = record.toolbar.dropdown.as_ref() {
-        bounds.push(dropdown.trigger_bounds);
-        bounds.push(dropdown.bounds);
-        bounds.extend(dropdown.items.iter().map(|item| item.bounds));
-    }
-    bounds
-}
-
-fn escape_dismiss_events(
-    ui: &egui::Ui,
-    floating: &mut FloatingCommandToolbar,
-) -> Vec<FloatingCommandToolbarEvent> {
-    let escape = ui.input(|input| {
-        input.events.iter().any(|event| {
-            matches!(
-                event,
-                egui::Event::Key {
-                    key: egui::Key::Escape,
-                    pressed: true,
-                    ..
-                }
-            )
-        })
-    });
-    if escape {
-        return floating.apply_action(FloatingCommandToolbarAction::Dismiss {
-            reason: FloatingCommandToolbarCloseReason::Escape,
-        });
-    }
-    Vec::new()
-}
-
-fn outside_dismiss_events(
-    ui: &egui::Ui,
-    floating: &mut FloatingCommandToolbar,
-    record: &super::EguiCommandChromeFrameRecord,
-) -> Option<Vec<FloatingCommandToolbarEvent>> {
-    let panel_bounds = floating.bounds_model().map(core_rect)?;
-    let outside_click = ui.input(|input| {
-        input.events.iter().any(|event| {
-            let egui::Event::PointerButton {
-                pos, pressed: true, ..
-            } = event
-            else {
-                return false;
-            };
-            !floating_interaction_contains(panel_bounds, record, *pos)
-        })
-    });
-    if outside_click {
-        Some(
-            floating.apply_action(FloatingCommandToolbarAction::Dismiss {
-                reason: FloatingCommandToolbarCloseReason::OutsideClick,
-            }),
-        )
-    } else {
-        None
-    }
-}
-
-fn floating_interaction_contains(
-    panel_bounds: UiRect,
-    record: &super::EguiCommandChromeFrameRecord,
-    point: egui::Pos2,
-) -> bool {
-    contains_ui_rect(panel_bounds, point)
-        || contains_ui_rect(record.bounds, point)
-        || record.dropdown.as_ref().is_some_and(|dropdown| {
-            contains_ui_rect(dropdown.trigger_bounds, point)
-                || contains_ui_rect(dropdown.bounds, point)
-                || dropdown
-                    .items
-                    .iter()
-                    .any(|item| !item.disabled && contains_ui_rect(item.bounds, point))
-        })
-}
-
-fn floating_toolbar_events(
-    toolbar_events: Vec<crate::molecule::command_chrome::CommandChromeToolbarEvent>,
-) -> Vec<FloatingCommandToolbarEvent> {
-    if toolbar_events.is_empty() {
-        return Vec::new();
-    }
-    std::iter::once(FloatingCommandToolbarEvent::FocusRetained)
-        .chain(
-            toolbar_events
-                .into_iter()
-                .map(|event| FloatingCommandToolbarEvent::Toolbar { event }),
-        )
-        .collect()
-}
-
-fn hovered_tooltip(
-    ui: &egui::Ui,
-    floating: &FloatingCommandToolbar,
-    actions: &[super::EguiCommandChromeActionFrame],
-) -> Option<(String, UiRect)> {
-    let pointer = ui.ctx().input(|input| input.pointer.hover_pos())?;
-    let action = actions
-        .iter()
-        .find(|action| contains_ui_rect(action.bounds, pointer))?;
-    floating
-        .toolbar_model()
-        .actions()
-        .iter()
-        .find(|candidate| candidate.id().as_str() == action.action_id)
-        .and_then(|candidate| candidate.tooltip_model())
-        .filter(|value| !value.is_empty())
-        .map(|value| (value.clone(), action.bounds))
-}
-
-fn contains_ui_rect(bounds: UiRect, point: egui::Pos2) -> bool {
-    let x = point.x.round() as i32;
-    let y = point.y.round() as i32;
-    x >= bounds.x
-        && x < bounds.x.saturating_add_unsigned(bounds.width)
-        && y >= bounds.y
-        && y < bounds.y.saturating_add_unsigned(bounds.height)
 }
 
 fn egui_rect(bounds: UiRect) -> egui::Rect {

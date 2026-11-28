@@ -244,9 +244,8 @@ impl Canvas {
         for current_y in rect.y..rect.bottom() {
             let left = current_y * self.width + rect.x;
             let right = current_y * self.width + rect.right();
-            for index in left..right {
-                let destination = self.pixels[index];
-                self.pixels[index] = blend_color(destination, color, alpha);
+            for pixel in &mut self.pixels[left..right] {
+                *pixel = blend_color(*pixel, color, alpha);
             }
         }
     }

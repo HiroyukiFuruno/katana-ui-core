@@ -55,13 +55,17 @@ pub(super) fn run_headless_scenario() -> Result<(), String> {
         Box::new(|| save_modal_png("target/storybook-panel-modal-window.png")),
     ];
     run_steps(&mut steps)?;
+    print_headless_summary(&panel_report.summary(), &visual_report.summary());
+    Ok(())
+}
+
+fn print_headless_summary(panel_report: &str, visual_report: &str) {
     println!(
         "katana-ui-core-storybook-headless: {} {} {}",
         StorybookSummary.render(),
-        panel_report.summary(),
-        visual_report.summary()
+        panel_report,
+        visual_report
     );
-    Ok(())
 }
 
 pub(super) fn run_headless_interaction_audit() -> Result<(), String> {

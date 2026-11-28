@@ -1,5 +1,5 @@
 use crate::egui::OpaqueRootArtifactReceipt;
-use image::{GenericImageView, ImageDecoder, Rgba, RgbaImage};
+use image::{Rgba, RgbaImage};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
@@ -10,6 +10,7 @@ use super::super::types::VariableViewportSourceViewport;
 use super::super::validation::{
     expected_stage_name, hash_sha256, io_error, validate_provenance_bytes,
 };
+use super::frames_decode::decode_receipt_png;
 
 const RGBA_CHANNEL_COUNT: u64 = 4;
 const NORMALIZED_FRAME_COPY_COUNT: u64 = 2;
@@ -44,76 +45,9 @@ pub(super) fn load_receipts(
 
     for (index, opaque) in receipts.iter().enumerate() {
         let receipt = opaque.artifact();
-        if !stages.insert(receipt.stage_id()) {
-            return Err(MotionArtifactError::DuplicateStage(
-                receipt.stage_id().to_owned(),
-            ));
-        }
-        let expected_stage = expected_stage_name(index);
-        if receipt.stage_id() != expected_stage {
-            return Err(MotionArtifactError::StaleStage {
-                expected: expected_stage,
-                actual: receipt.stage_id().to_owned(),
-            });
-        }
-        if !receipt.png_path().is_file() {
-            return Err(MotionArtifactError::MissingPng(
-                receipt.png_path().to_path_buf(),
-            ));
-        }
-        if !receipt.manifest_path().is_file() {
-            return Err(MotionArtifactError::MissingProvenance(
-                receipt.manifest_path().to_path_buf(),
-            ));
-        }
-        let bytes = read_bounded_file(receipt.png_path(), MAX_VARIABLE_VIEWPORT_ENCODED_PNG_BYTES)?;
-        if hash_sha256(&bytes) != receipt.png_sha256() {
-            return Err(MotionArtifactError::BadPngSha {
-                path: receipt.png_path().to_path_buf(),
-            });
-        }
-        let provenance = read_bounded_file(
-            receipt.manifest_path(),
-            MAX_VARIABLE_VIEWPORT_PROVENANCE_BYTES,
-        )?;
-        validate_provenance_bytes(receipt, &provenance)?;
-        let decoder = match image::codecs::png::PngDecoder::new(std::io::Cursor::new(&bytes)) {
-            Ok(decoder) => decoder,
-            Err(error) => {
-                return Err(MotionArtifactError::InvalidPng {
-                    path: receipt.png_path().to_path_buf(),
-                    reason: error.to_string(),
-                });
-            }
-        };
-        if decoder.color_type() != image::ColorType::Rgba8 {
-            return Err(MotionArtifactError::InvalidPng {
-                path: receipt.png_path().to_path_buf(),
-                reason: "PNG color type is not RGBA8".into(),
-            });
-        }
-        let image = match image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) {
-            Ok(image) => image,
-            Err(error) => {
-                return Err(MotionArtifactError::InvalidPng {
-                    path: receipt.png_path().to_path_buf(),
-                    reason: error.to_string(),
-                });
-            }
-        };
-        if image.dimensions() != (receipt.width(), receipt.height()) {
-            return Err(MotionArtifactError::WrongDimensions {
-                path: receipt.png_path().to_path_buf(),
-                expected: (receipt.width(), receipt.height()),
-                actual: image.dimensions(),
-            });
-        }
-        let rgba = image.to_rgba8();
-        if rgba.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]) {
-            return Err(MotionArtifactError::EmptyPixels(
-                receipt.png_path().to_path_buf(),
-            ));
-        }
+        validate_receipt_stage(index, receipt, &mut stages)?;
+        let bytes = verified_png_bytes(receipt)?;
+        let rgba = decode_receipt_png(receipt, &bytes)?;
 
         frame_sequence.update((bytes.len() as u64).to_le_bytes());
         frame_sequence.update(&bytes);
@@ -133,6 +67,53 @@ pub(super) fn load_receipts(
         root_record_hashes,
         frame_sequence_sha256: hex::encode(frame_sequence.finalize()),
     })
+}
+
+fn validate_receipt_stage<'a>(
+    index: usize,
+    receipt: &'a crate::egui::FullRootArtifact,
+    stages: &mut BTreeSet<&'a str>,
+) -> Result<(), MotionArtifactError> {
+    if !stages.insert(receipt.stage_id()) {
+        return Err(MotionArtifactError::DuplicateStage(
+            receipt.stage_id().to_owned(),
+        ));
+    }
+    let expected = expected_stage_name(index);
+    if receipt.stage_id() != expected {
+        return Err(MotionArtifactError::StaleStage {
+            expected,
+            actual: receipt.stage_id().to_owned(),
+        });
+    }
+    Ok(())
+}
+
+fn verified_png_bytes(
+    receipt: &crate::egui::FullRootArtifact,
+) -> Result<Vec<u8>, MotionArtifactError> {
+    if !receipt.png_path().is_file() {
+        return Err(MotionArtifactError::MissingPng(
+            receipt.png_path().to_path_buf(),
+        ));
+    }
+    if !receipt.manifest_path().is_file() {
+        return Err(MotionArtifactError::MissingProvenance(
+            receipt.manifest_path().to_path_buf(),
+        ));
+    }
+    let bytes = read_bounded_file(receipt.png_path(), MAX_VARIABLE_VIEWPORT_ENCODED_PNG_BYTES)?;
+    if hash_sha256(&bytes) != receipt.png_sha256() {
+        return Err(MotionArtifactError::BadPngSha {
+            path: receipt.png_path().to_path_buf(),
+        });
+    }
+    let provenance = read_bounded_file(
+        receipt.manifest_path(),
+        MAX_VARIABLE_VIEWPORT_PROVENANCE_BYTES,
+    )?;
+    validate_provenance_bytes(receipt, &provenance)?;
+    Ok(bytes)
 }
 
 pub(super) fn read_bounded_file(

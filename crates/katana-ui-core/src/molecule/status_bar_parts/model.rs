@@ -169,6 +169,12 @@ impl StatusBarSegment {
     }
 
     #[must_use]
+    pub fn tone(mut self, value: UiTone) -> Self {
+        self.tone = value;
+        self
+    }
+
+    #[must_use]
     pub fn tooltip(mut self, value: impl Into<String>) -> Self {
         self.tooltip = Some(value.into());
         self

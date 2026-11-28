@@ -495,6 +495,16 @@ fn frame(
     diagnostics: &mut DiagnosticsList,
     events: Vec<egui::Event>,
 ) -> Result<(egui::FullOutput, Vec<DiagnosticsListEvent>), String> {
+    frame_with_enabled(context, adapter, diagnostics, events, true)
+}
+
+fn frame_with_enabled(
+    context: &egui::Context,
+    adapter: &mut EguiDiagnosticsListAdapter,
+    diagnostics: &mut DiagnosticsList,
+    events: Vec<egui::Event>,
+    enabled: bool,
+) -> Result<(egui::FullOutput, Vec<DiagnosticsListEvent>), String> {
     let mut output_events = Vec::new();
     let mut show_error = None;
     let mut output = context.run_ui(
@@ -507,14 +517,259 @@ fn frame(
             ..egui::RawInput::default()
         },
         |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| match adapter.show(ui, diagnostics) {
-                Ok(output) => output_events.extend(output.events().iter().cloned()),
-                Err(error) => show_error = Some(error.to_string()),
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.add_enabled_ui(enabled, |ui| match adapter.show(ui, diagnostics) {
+                    Ok(output) => output_events.extend(output.events().iter().cloned()),
+                    Err(error) => show_error = Some(error.to_string()),
+                });
             });
         },
     );
     output.textures_delta.clear();
     show_error.map_or_else(|| Ok((output, output_events)), Err)
+}
+
+fn accesskit_click(target_node: egui::accesskit::NodeId) -> Vec<egui::Event> {
+    vec![egui::Event::AccessKitActionRequest(
+        egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Click,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node,
+            data: None,
+        },
+    )]
+}
+
+fn accesskit_scroll(
+    target_node: egui::accesskit::NodeId,
+    action: egui::accesskit::Action,
+) -> Vec<egui::Event> {
+    vec![egui::Event::AccessKitActionRequest(
+        egui::accesskit::ActionRequest {
+            action,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node,
+            data: None,
+        },
+    )]
+}
+
+fn accesskit_node(
+    output: &egui::FullOutput,
+    label: &str,
+) -> Result<egui::accesskit::NodeId, String> {
+    output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update
+                .nodes
+                .iter()
+                .find_map(|(id, node)| (node.label() == Some(label)).then_some(*id))
+        })
+        .ok_or_else(|| format!("missing AccessKit node `{label}`"))
+}
+
+fn assert_accesskit_disabled(
+    output: &egui::FullOutput,
+    target: egui::accesskit::NodeId,
+) -> Result<(), String> {
+    let node = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update
+                .nodes
+                .iter()
+                .find_map(|(id, node)| (*id == target).then_some(node))
+        })
+        .ok_or_else(|| "disabled AccessKit node missing".to_string())?;
+    assert!(node.is_disabled());
+    Ok(())
+}
+
+fn assert_disabled_accesskit_request(
+    context: &egui::Context,
+    adapter: &mut EguiDiagnosticsListAdapter,
+    diagnostics: &mut DiagnosticsList,
+    target: egui::accesskit::NodeId,
+) -> Result<(), String> {
+    let before = diagnostics.render_snapshot();
+    let (disabled, events) = frame_with_enabled(
+        context,
+        adapter,
+        diagnostics,
+        accesskit_click(target),
+        false,
+    )?;
+    assert!(events.is_empty());
+    assert_eq!(before, diagnostics.render_snapshot());
+    assert_accesskit_disabled(&disabled, target)
+}
+
+#[test]
+fn disabled_parent_rejects_accesskit_row_activation_then_reenables_once() -> Result<(), String> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter =
+        EguiDiagnosticsListAdapter::new("disabled-row").map_err(|error| error.to_string())?;
+    let mut diagnostics = diagnostics();
+    let (initial, _) = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let target = accesskit_node(&initial, "Error: 日本語の構文エラー ⭐️")?;
+    assert_disabled_accesskit_request(&context, &mut adapter, &mut diagnostics, target)?;
+    let (_, events) = frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_click(target),
+    )?;
+    assert!(
+        matches!(events.as_slice(), [DiagnosticsListEvent::DiagnosticSelected { id }] if id.as_str() == "error")
+    );
+    Ok(())
+}
+
+#[test]
+fn disabled_parent_rejects_accesskit_quickfix_then_reenables_once() -> Result<(), String> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter =
+        EguiDiagnosticsListAdapter::new("disabled-quickfix").map_err(|error| error.to_string())?;
+    let mut diagnostics = diagnostics();
+    let (initial, _) = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let target = accesskit_node(&initial, "修正を適用")?;
+    assert_disabled_accesskit_request(&context, &mut adapter, &mut diagnostics, target)?;
+    let (_, events) = frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_click(target),
+    )?;
+    assert!(
+        matches!(events.as_slice(), [DiagnosticsListEvent::DiagnosticFixApplied { id }] if id.as_str() == "error")
+    );
+    Ok(())
+}
+
+#[test]
+fn disabled_parent_rejects_accesskit_filter_then_reenables_once() -> Result<(), String> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter =
+        EguiDiagnosticsListAdapter::new("disabled-filter").map_err(|error| error.to_string())?;
+    let mut diagnostics = diagnostics();
+    let (initial, _) = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let target = accesskit_node(&initial, "Error")?;
+    assert_disabled_accesskit_request(&context, &mut adapter, &mut diagnostics, target)?;
+    let (_, events) = frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_click(target),
+    )?;
+    assert!(matches!(
+        events.as_slice(),
+        [DiagnosticsListEvent::FilterChanged]
+    ));
+    Ok(())
+}
+
+#[test]
+fn disabled_parent_rejects_accesskit_scope_then_reenables_once() -> Result<(), String> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter =
+        EguiDiagnosticsListAdapter::new("disabled-scope").map_err(|error| error.to_string())?;
+    let mut diagnostics = scoped_diagnostics(2);
+    let (initial, _) = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let target = accesskit_node(&initial, "現在の範囲")?;
+    assert_disabled_accesskit_request(&context, &mut adapter, &mut diagnostics, target)?;
+    let (_, events) = frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_click(target),
+    )?;
+    assert!(
+        matches!(events.as_slice(), [DiagnosticsListEvent::ScopeSelected { scope_key }] if scope_key.as_str() == "active")
+    );
+    Ok(())
+}
+
+#[test]
+fn disabled_parent_rejects_scroll_accesskit_and_wheel_then_reenables_once() -> Result<(), String> {
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut adapter =
+        EguiDiagnosticsListAdapter::new("disabled-scroll").map_err(|error| error.to_string())?;
+    let mut diagnostics = many_diagnostics();
+    let (initial, _) = frame_at_pointer(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let target = initial
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update.nodes.iter().find_map(|(id, node)| {
+                (node.role() == egui::accesskit::Role::List
+                    && node.supports_action(egui::accesskit::Action::ScrollDown))
+                .then_some(*id)
+            })
+        })
+        .ok_or_else(|| "scroll AccessKit node".to_string())?;
+
+    let (disabled, events) = frame_with_enabled(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_scroll(target, egui::accesskit::Action::ScrollDown),
+        false,
+    )?;
+    assert!(events.is_empty());
+    assert_eq!(adapter.scroll_y(), 0.0);
+    let node = disabled
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update
+                .nodes
+                .iter()
+                .find_map(|(id, node)| (*id == target).then_some(node))
+        })
+        .ok_or_else(|| "disabled scroll AccessKit node".to_string())?;
+    assert!(node.is_disabled());
+    assert!(!node.supports_action(egui::accesskit::Action::ScrollDown));
+
+    let (_, wheel_events) = frame_with_enabled(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        vec![
+            egui::Event::PointerMoved(egui::pos2(400.0, 100.0)),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+        false,
+    )?;
+    assert!(wheel_events.is_empty());
+    assert_eq!(adapter.scroll_y(), 0.0);
+
+    let (_, events) = frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        accesskit_scroll(target, egui::accesskit::Action::ScrollDown),
+    )?;
+    assert!(events.is_empty());
+    assert!(adapter.scroll_y() > 0.0);
+    Ok(())
 }
 
 fn frame_at_pointer(
@@ -1073,6 +1328,7 @@ fn accesskit_scroll_up_updates_scroll_position() -> Result<(), String> {
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, -1.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::NONE,
         }],
     )?;
@@ -1113,15 +1369,27 @@ fn accesskit_scroll_up_updates_scroll_position() -> Result<(), String> {
 #[test]
 fn pointer_disclosure_opens_and_closes_with_one_generic_event() -> Result<(), String> {
     let context = egui::Context::default();
+    context.enable_accesskit();
     let mut adapter = EguiDiagnosticsListAdapter::new("diagnostics-pointer-disclosure")
         .map_err(|error| error.to_string())?;
     let mut diagnostics = diagnostics();
-    let _ = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
-    let surface = adapter
-        .artifact_paint_plan()
-        .ok_or_else(|| "initial disclosure plan".to_string())?
-        .surface_bounds;
-    let point = egui::pos2(surface.x as f32 + 16.0, surface.y as f32 + 47.0);
+    let (initial, _) = frame(&context, &mut adapter, &mut diagnostics, Vec::new())?;
+    let bounds = initial
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update.nodes.iter().find_map(|(_, node)| {
+                (node.role() == egui::accesskit::Role::Button && node.label() == Some("展開"))
+                    .then(|| node.bounds())
+                    .flatten()
+            })
+        })
+        .ok_or_else(|| "visible item disclosure bounds".to_string())?;
+    let point = egui::pos2(
+        ((bounds.x0 + bounds.x1) / 2.0) as f32,
+        ((bounds.y0 + bounds.y1) / 2.0) as f32,
+    );
     let (_, pressed) = frame(
         &context,
         &mut adapter,
@@ -1287,7 +1555,7 @@ fn disclosure_supports_pointer_keyboard_accesskit_and_closes_outside() -> Result
         }]
     );
 
-    context.memory_mut(|memory| memory.request_focus(egui::Id::new("outside-control")));
+    context.memory_mut(|memory| memory.request_focus(egui::Id::unique("outside-control")));
     let (_, ignored_escape) = frame(
         &context,
         &mut adapter,
@@ -1401,6 +1669,7 @@ fn retained_viewport_scrolls_many_items_and_republishes_only_visible_targets() -
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, -120.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::NONE,
         }],
     )?;
@@ -1512,6 +1781,7 @@ fn retained_viewport_scrolls_many_items_and_republishes_only_visible_targets() -
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, 10_000.0),
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
             modifiers: egui::Modifiers::NONE,
         }],
     )?;

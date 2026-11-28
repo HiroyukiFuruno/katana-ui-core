@@ -258,19 +258,10 @@ fn first_candidate_selection_preserves_the_candidate_source_through_shaping()
             TEXT_COLOR,
         ))?;
         assert!(raster.width > 0 && raster.height > 0);
-        let selected_family = rasterizer
-            .text_faces
-            .proportional()
-            .expect("first candidate alias")
-            .to_owned();
-        assert_ne!(selected_family, family);
-        assert_eq!(
-            first_shaped_font_source(
-                &rasterizer,
-                PlatformTextFaceSelection::FirstCandidate,
-                &selected_family,
-            )?,
-            proportional_candidate
+        candidate_chain::assert_proportional_candidate_source(
+            &rasterizer,
+            &family,
+            &proportional_candidate,
         );
 
         let monospace_raster = rasterizer.rasterize(&PlatformTextRasterRequest::from_text(
@@ -279,19 +270,7 @@ fn first_candidate_selection_preserves_the_candidate_source_through_shaping()
             TEXT_COLOR,
         ))?;
         assert!(monospace_raster.width > 0 && monospace_raster.height > 0);
-        let monospace_family = rasterizer
-            .text_faces
-            .monospace()
-            .expect("first candidate monospace alias")
-            .to_owned();
-        assert_eq!(
-            first_shaped_font_source(
-                &rasterizer,
-                PlatformTextFaceSelection::FirstCandidate,
-                &monospace_family,
-            )?,
-            monospace_candidate
-        );
+        candidate_chain::assert_monospace_candidate_source(&rasterizer, &monospace_candidate);
         Ok(())
     })();
     let _ = fs::remove_file(proportional_candidate);

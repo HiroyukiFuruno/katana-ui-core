@@ -62,7 +62,7 @@ fn accesskit_activation_targets_the_current_resolved_response_node_once() {
             false,
         )],
     );
-    let expected_node = egui::Id::new(("test", "activate")).accesskit_id();
+    let expected_node = egui::Id::unique(("test", "activate")).accesskit_id();
     let mut request = current
         .request_accesskit_activation("activate", KucInteractionActionClass::Toolbar)
         .expect("current actionable target");
@@ -328,7 +328,7 @@ fn same_bounds_match_their_own_identity_and_class_evidence() {
     );
     let evidence = vec![
         AccessKitEvidence {
-            response_id: egui::Id::new(("test", "first")),
+            response_id: egui::Id::unique(("test", "first")),
             bounds: shared_bounds,
             label: "first".to_owned(),
             disabled: false,
@@ -336,7 +336,7 @@ fn same_bounds_match_their_own_identity_and_class_evidence() {
             target_class: AccessKitTargetClass::Toolbar,
         },
         AccessKitEvidence {
-            response_id: egui::Id::new(("test", "second")),
+            response_id: egui::Id::unique(("test", "second")),
             bounds: shared_bounds,
             label: "second".to_owned(),
             disabled: false,
@@ -405,6 +405,14 @@ fn root_and_revision_mismatch_do_not_mutate_raw_input() {
         Err(KucInteractionRequestError::Stale)
     );
     assert!(input.events.is_empty());
+    let current = owner
+        .request(KucInteractionSelector::new(
+            "action",
+            KucInteractionActionClass::Toolbar,
+        ))
+        .expect("owner action");
+    assert!(owner.queue_request(current, &mut input).is_ok());
+    assert!(!input.events.is_empty());
 }
 
 #[test]
@@ -422,6 +430,10 @@ fn disabled_context_target_is_retained_and_fails_closed() {
 
     assert_eq!(targets.len(), 1);
     assert!(targets[0].disabled);
+    assert_eq!(
+        targets[0].action_class,
+        KucInteractionActionClass::TextSurfaceContextTarget
+    );
     assert_eq!(
         locator("root", KUC_FRAME_STEP_ONE, targets)
             .request_context_open()
@@ -492,8 +504,16 @@ fn mismatched_bound_evidence_is_ignored_after_an_actual_surface_frame() {
             ..egui::RawInput::default()
         },
         |ui| {
-            output =
-                Some(adapter.show_with_tab_strip(ui, &mut surface, &style, None, None, None, None));
+            output = Some(adapter.show_with_tab_strip(
+                ui,
+                &mut surface,
+                &style,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ));
         },
     );
     let mut output = output
@@ -528,4 +548,135 @@ fn mismatched_bound_evidence_is_ignored_after_an_actual_surface_frame() {
         )),
         Err(KucInteractionLocatorError::Missing)
     ));
+}
+
+#[test]
+fn locator_rejects_hidden_and_geometry_ambiguous_targets() {
+    let mut hidden = locator(
+        "root",
+        1,
+        vec![target("hidden", KucInteractionActionClass::Toolbar, false)],
+    );
+    hidden
+        .hidden
+        .insert(("hidden".to_owned(), KucInteractionActionClass::Toolbar));
+    assert!(matches!(
+        hidden.request(KucInteractionSelector::new(
+            "hidden",
+            KucInteractionActionClass::Toolbar
+        )),
+        Err(KucInteractionLocatorError::Hidden)
+    ));
+
+    let mut ambiguous = locator(
+        "root",
+        1,
+        vec![target(
+            "ambiguous",
+            KucInteractionActionClass::Toolbar,
+            false,
+        )],
+    );
+    ambiguous
+        .ambiguous_bounds
+        .push(crate::render_model::UiRect::new(
+            0,
+            0,
+            TEST_BOUNDS_SIZE_PX,
+            TEST_BOUNDS_SIZE_PX,
+        ));
+    assert!(matches!(
+        ambiguous.request(KucInteractionSelector::new(
+            "ambiguous",
+            KucInteractionActionClass::Toolbar
+        )),
+        Err(KucInteractionLocatorError::Ambiguous)
+    ));
+}
+
+#[test]
+fn context_target_resolves_to_secondary_pointer_events() {
+    let locator = locator(
+        "root",
+        3,
+        vec![target(
+            TEXT_SURFACE_CONTEXT_TARGET_ID,
+            KucInteractionActionClass::TextSurfaceContextTarget,
+            false,
+        )],
+    );
+    let request = locator
+        .request_context_open()
+        .expect("current text-surface context target");
+
+    let buttons: Vec<_> = request
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            egui::Event::PointerButton {
+                button, pressed, ..
+            } => Some((*button, *pressed)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        buttons,
+        vec![
+            (egui::PointerButton::Secondary, true),
+            (egui::PointerButton::Secondary, false),
+        ]
+    );
+}
+
+#[test]
+fn duplicate_context_targets_are_rejected_as_ambiguous() {
+    let locator = locator(
+        "root",
+        3,
+        vec![
+            target(
+                TEXT_SURFACE_CONTEXT_TARGET_ID,
+                KucInteractionActionClass::TextSurfaceContextTarget,
+                false,
+            ),
+            target(
+                TEXT_SURFACE_CONTEXT_TARGET_ID,
+                KucInteractionActionClass::TextSurfaceContextTarget,
+                false,
+            ),
+        ],
+    );
+
+    assert!(matches!(
+        locator.request_context_open(),
+        Err(KucInteractionLocatorError::Ambiguous)
+    ));
+}
+
+#[test]
+fn request_generated_by_previous_frame_is_rejected_after_correlation_changes() {
+    let mut previous = locator(
+        "root",
+        KUC_LOCATOR_OWNER_FRAME,
+        vec![target("action", KucInteractionActionClass::Toolbar, false)],
+    );
+    previous.correlation_fingerprint = "correlation-previous".into();
+    let mut current = locator(
+        "root",
+        KUC_LOCATOR_OWNER_FRAME,
+        vec![target("action", KucInteractionActionClass::Toolbar, false)],
+    );
+    current.correlation_fingerprint = "correlation-current".into();
+    let request = previous
+        .request(KucInteractionSelector::new(
+            "action",
+            KucInteractionActionClass::Toolbar,
+        ))
+        .expect("previous-frame action");
+    let mut input = egui::RawInput::default();
+    assert_eq!(
+        current.queue_request(request, &mut input),
+        Err(KucInteractionRequestError::Stale)
+    );
+    assert!(input.events.is_empty());
 }

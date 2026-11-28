@@ -233,6 +233,8 @@ fn search_presentation() -> EguiTextCommandSurfaceSearchPresentation {
     EguiTextCommandSurfaceSearchPresentation {
         state_id: UiStateId::new("consumer-artifact-search"),
         label: String::from("検索と置換"),
+        query_focus_request: None,
+        navigation_focus_scope: Default::default(),
         value: CommandChromeSearchPresentation {
             query: String::from("needle"),
             options: SearchOptions::default(),

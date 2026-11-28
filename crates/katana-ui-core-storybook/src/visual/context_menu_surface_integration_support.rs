@@ -1,18 +1,15 @@
 use super::super::command_chrome_fixture::{FRAME_HEIGHT, FRAME_WIDTH};
-use super::super::text_surface_fixture::{
-    paint_style as text_paint_style, raster_style as text_raster_style,
+pub(super) use super::context_menu_surface_integration_events::{
+    accesskit_context_event, escape_event, pointer_anchor, pointer_event, pointer_from_bounds,
+    run_combined_frame, run_text_frame, shift_f10_event,
 };
-use super::{context_menu_paint_style, context_menu_raster_style};
 use katana_ui_core::egui::artifact_compositor::{
     ArtifactCanvasBounds, ArtifactCompositeRequest, ArtifactCompositor, ArtifactPaintPlanRef,
 };
 use katana_ui_core::egui::context_menu::{
-    ContextMenuPaintOperationKind, EguiContextMenuAdapter, EguiContextMenuFrameRecord,
-    EguiContextMenuOutput,
+    ContextMenuPaintOperationKind, EguiContextMenuFrameRecord, EguiContextMenuOutput,
 };
-use katana_ui_core::egui::text_surface::{
-    EguiTextSurfaceAdapter, EguiTextSurfaceOutput, TextSurfaceContextTargetAnchor,
-};
+use katana_ui_core::egui::text_surface::EguiTextSurfaceOutput;
 use katana_ui_core::render_model::{RGBA_CHANNEL_COUNT, UiRect};
 use std::io;
 
@@ -28,117 +25,6 @@ pub(super) struct ContextMenuEvidence {
     pub(super) frame_hash: String,
     pub(super) colored_star_texture: bool,
     pub(super) accesskit_labels: Vec<String>,
-}
-
-pub(super) fn pointer_anchor(
-    context: &egui::Context,
-    adapter: &mut EguiTextSurfaceAdapter,
-    surface: &mut katana_ui_core::text_surface::TextSurface,
-) -> Result<TextSurfaceContextTargetAnchor, Box<dyn std::error::Error>> {
-    let _ = run_text_frame(context, adapter, surface, Vec::new())?;
-    let primary_press = run_text_frame(
-        context,
-        adapter,
-        surface,
-        vec![pointer_event(
-            TEXT_TARGET_X,
-            TEXT_TARGET_Y,
-            egui::PointerButton::Primary,
-            true,
-        )],
-    );
-    let _ = primary_press?;
-    let primary_release = run_text_frame(
-        context,
-        adapter,
-        surface,
-        vec![pointer_event(
-            TEXT_TARGET_X,
-            TEXT_TARGET_Y,
-            egui::PointerButton::Primary,
-            false,
-        )],
-    );
-    let _ = primary_release?;
-    let secondary_press = run_text_frame(
-        context,
-        adapter,
-        surface,
-        vec![pointer_event(
-            TEXT_TARGET_X,
-            TEXT_TARGET_Y,
-            egui::PointerButton::Secondary,
-            true,
-        )],
-    );
-    let _ = secondary_press?;
-    let secondary_release = run_text_frame(
-        context,
-        adapter,
-        surface,
-        vec![pointer_event(
-            TEXT_TARGET_X,
-            TEXT_TARGET_Y,
-            egui::PointerButton::Secondary,
-            false,
-        )],
-    );
-    let output = secondary_release?;
-    let anchor = output.0.context_target.ok_or(io::Error::other(
-        "actual secondary-click did not produce an anchor",
-    ));
-    Ok(anchor?)
-}
-
-pub(super) fn run_text_frame(
-    context: &egui::Context,
-    adapter: &mut EguiTextSurfaceAdapter,
-    surface: &mut katana_ui_core::text_surface::TextSurface,
-    events: Vec<egui::Event>,
-) -> Result<(EguiTextSurfaceOutput, egui::FullOutput), Box<dyn std::error::Error>> {
-    let mut output = None;
-    let mut full = context.run_ui(raw_input(events), |ui| {
-        output = Some(adapter.show(ui, surface, &text_raster_style(), &text_paint_style()));
-    });
-    full.textures_delta.clear();
-    let output = output.ok_or(io::Error::other(
-        "egui did not execute the TextSurface UI closure",
-    ));
-    let output = output?;
-    Ok((output?, full))
-}
-
-pub(super) fn run_combined_frame(
-    context: &egui::Context,
-    text_adapter: &mut EguiTextSurfaceAdapter,
-    text_surface: &mut katana_ui_core::text_surface::TextSurface,
-    menu_adapter: &mut EguiContextMenuAdapter,
-    events: Vec<egui::Event>,
-) -> Result<
-    (
-        EguiTextSurfaceOutput,
-        EguiContextMenuOutput,
-        egui::FullOutput,
-    ),
-    Box<dyn std::error::Error>,
-> {
-    let mut output = None;
-    let mut full = context.run_ui(raw_input(events), |ui| {
-        output = Some((
-            text_adapter.show(ui, text_surface, &text_raster_style(), &text_paint_style()),
-            menu_adapter.show(
-                ui,
-                &context_menu_raster_style(),
-                &context_menu_paint_style(),
-            ),
-        ));
-    });
-    full.textures_delta.clear();
-    let output = output.ok_or(io::Error::other(
-        "egui did not execute the combined UI closure",
-    ));
-    let (text, menu) = output?;
-    Ok((text?, menu?, full))
 }
 
 pub(super) fn compose_evidence(
@@ -218,61 +104,6 @@ pub(super) fn text_root_id(
         .ok_or(io::Error::other("TextSurface AccessKit root was absent"))
 }
 
-pub(super) fn pointer_from_bounds(bounds: UiRect, pressed: bool) -> egui::Event {
-    pointer_event(
-        bounds.x as f32 + bounds.width as f32 / 2.0,
-        bounds.y as f32 + bounds.height as f32 / 2.0,
-        egui::PointerButton::Primary,
-        pressed,
-    )
-}
-
-pub(super) fn pointer_event(
-    x: f32,
-    y: f32,
-    button: egui::PointerButton,
-    pressed: bool,
-) -> egui::Event {
-    egui::Event::PointerButton {
-        pos: egui::pos2(x, y),
-        button,
-        pressed,
-        modifiers: egui::Modifiers::default(),
-    }
-}
-
-pub(super) fn shift_f10_event() -> egui::Event {
-    egui::Event::Key {
-        key: egui::Key::F10,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers {
-            shift: true,
-            ..egui::Modifiers::default()
-        },
-    }
-}
-
-pub(super) fn accesskit_context_event(root_id: egui::accesskit::NodeId) -> egui::Event {
-    egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
-        action: egui::accesskit::Action::ShowContextMenu,
-        target_tree: egui::accesskit::TreeId::ROOT,
-        target_node: root_id,
-        data: None,
-    })
-}
-
-pub(super) fn escape_event() -> egui::Event {
-    egui::Event::Key {
-        key: egui::Key::Escape,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::default(),
-    }
-}
-
 pub(super) fn accesskit_labels(output: &egui::FullOutput) -> Vec<String> {
     let mut labels = output
         .platform_output
@@ -285,17 +116,6 @@ pub(super) fn accesskit_labels(output: &egui::FullOutput) -> Vec<String> {
     labels.sort();
     labels.dedup();
     labels
-}
-
-fn raw_input(events: Vec<egui::Event>) -> egui::RawInput {
-    egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(FRAME_WIDTH, FRAME_HEIGHT),
-        )),
-        events,
-        ..egui::RawInput::default()
-    }
 }
 
 #[cfg(test)]

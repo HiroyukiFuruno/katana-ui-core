@@ -480,6 +480,11 @@ mod tests {
 
     #[test]
     fn katana_sample_intro_wraps_like_preview_font_14() {
+        let (text, lines) = preview_sample_wrapped_lines();
+        assert_preview_sample_lines(&text, &lines);
+    }
+
+    fn preview_sample_wrapped_lines() -> (String, Vec<Vec<UiTextSpan>>) {
         let text = "This document is a comprehensive sample that exercises every rendering feature of KatanA. Open it in KatanA's preview pane to visually verify that all elements render correctly.";
         let mut theme = ThemeSnapshot::light();
         theme.fonts.push(FontToken {
@@ -518,7 +523,10 @@ mod tests {
             },
             metrics,
         );
+        (text.to_string(), lines)
+    }
 
+    fn assert_preview_sample_lines(text: &str, lines: &[Vec<UiTextSpan>]) {
         assert!(
             (1..=2).contains(&lines.len()),
             "preview font metrics must keep this sample within two lines: lines={lines:?}"
@@ -580,6 +588,14 @@ mod tests {
     }
 
     fn assert_compact_inline_code_wraps_like_viewer_surface(font_role: &str, text_role: &str) {
+        let (lines, widths) = compact_code_wrapped_lines(font_role, text_role);
+        assert_compact_code_lines(&lines, &widths);
+    }
+
+    fn compact_code_wrapped_lines(
+        font_role: &str,
+        text_role: &str,
+    ) -> (Vec<Vec<UiTextSpan>>, Vec<usize>) {
         let text = concat!(
             "This is a very long line to verify horizontal scrolling or word wrapping. ",
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 repeated. ",
@@ -601,23 +617,7 @@ mod tests {
         let facade = UiCoreFacade::new(theme.clone());
         let body_renderer = TextRenderer::load(&facade, "body");
         let code_renderer = TextRenderer::load(&facade, "code");
-        let node = UiNode::new(UiNodeKind::Text, text)
-            .font_role(font_role)
-            .common(UiCommonProps::default().width(UiDimension::Px(1168)))
-            .text(UiTextProps {
-                role: text_role.to_string(),
-                wrap: UiTextWrapMode::Wrap,
-                spans: vec![UiTextSpan {
-                    text: text.to_string(),
-                    style: UiTextSpanStyle {
-                        monospace: true,
-                        inline_code: true,
-                        ..UiTextSpanStyle::default()
-                    },
-                    link_target: String::new(),
-                }],
-                ..UiTextProps::default()
-            });
+        let node = compact_code_node(text, font_role, text_role);
         let metrics = UiTreeTextMetrics::for_node_with_typography(
             &node,
             UiTreeDocumentTypography::from_theme(&theme),
@@ -636,25 +636,59 @@ mod tests {
             },
             metrics,
         );
+        let widths = lines
+            .iter()
+            .map(|line| compact_code_line_width(&body_renderer, &code_renderer, line, metrics))
+            .collect();
+        (lines, widths)
+    }
 
+    fn compact_code_node(text: &str, font_role: &str, text_role: &str) -> UiNode {
+        UiNode::new(UiNodeKind::Text, text)
+            .font_role(font_role)
+            .common(UiCommonProps::default().width(UiDimension::Px(1168)))
+            .text(UiTextProps {
+                role: text_role.to_string(),
+                wrap: UiTextWrapMode::Wrap,
+                spans: vec![UiTextSpan {
+                    text: text.to_string(),
+                    style: UiTextSpanStyle {
+                        monospace: true,
+                        inline_code: true,
+                        ..UiTextSpanStyle::default()
+                    },
+                    link_target: String::new(),
+                }],
+                ..UiTextProps::default()
+            })
+    }
+
+    fn compact_code_line_width(
+        body_renderer: &TextRenderer,
+        code_renderer: &TextRenderer,
+        line: &[UiTextSpan],
+        metrics: UiTreeTextMetrics,
+    ) -> usize {
+        line.iter()
+            .map(|span| {
+                span_width(
+                    SpanTextRenderers::new(body_renderer, code_renderer),
+                    span,
+                    metrics,
+                    false,
+                )
+            })
+            .sum()
+    }
+
+    fn assert_compact_code_lines(lines: &[Vec<UiTextSpan>], widths: &[usize]) {
         assert!(
             (2..=3).contains(&lines.len()),
             "compact code wrap line count must stay within platform font bounds: lines={lines:?}"
         );
-        for line in &lines {
-            let width = line
-                .iter()
-                .map(|span| {
-                    span_width(
-                        SpanTextRenderers::new(&body_renderer, &code_renderer),
-                        span,
-                        metrics,
-                        false,
-                    )
-                })
-                .sum::<usize>();
+        for (line, width) in lines.iter().zip(widths) {
             assert!(
-                width <= 1168,
+                *width <= 1168,
                 "wrapped inline code line must fit export surface width: width={width} line={line:?}"
             );
         }

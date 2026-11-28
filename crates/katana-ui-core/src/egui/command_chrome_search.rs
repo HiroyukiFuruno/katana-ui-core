@@ -2,17 +2,20 @@ use super::command_chrome_artifact::EguiCommandChromeSearchArtifactFrame;
 use super::command_chrome_paint::paint_command_chrome;
 use super::command_chrome_search_controls::show_controls;
 use super::command_chrome_search_interaction::{
-    apply_text_events, bounds, query_input_policy, query_key_events,
+    query_input_policy, raw_input_has_ime_event, raw_input_has_plain_enter,
 };
 use super::command_chrome_search_paint::build_search_paint_plan;
 use super::command_chrome_types::{
-    EguiCommandChromeAdapter, EguiCommandChromeError, EguiCommandChromeSearchFrameRecord,
-    EguiCommandChromeSearchOutput, EguiCommandChromeSearchStyle, SearchSurfaceState,
+    EguiCommandChromeAdapter, EguiCommandChromeError, EguiCommandChromeSearchOutput,
+    EguiCommandChromeSearchStyle, SearchSurfaceState,
 };
-use crate::egui::text_surface::{EguiTextSurfaceInputPolicy, EguiTextSurfaceOutput};
+use crate::egui::text_surface::{EguiTextSurfaceInputPolicy, EguiTextSurfaceKey};
 use crate::molecule::command_chrome::CommandChromeSearchStrip;
 use crate::molecule::structured::ReplaceMode;
-use crate::text_surface::TextSurface;
+
+#[path = "command_chrome_search_support.rs"]
+mod support;
+use support::{SearchStripRender, search_events, search_record, show_input};
 
 impl EguiCommandChromeAdapter {
     pub fn show_search_strip(
@@ -22,6 +25,7 @@ impl EguiCommandChromeAdapter {
         raster_style: &super::command_chrome_types::CommandChromeRasterStyle,
         paint_style: &super::command_chrome_types::CommandChromePaintStyle,
         search_style: &EguiCommandChromeSearchStyle,
+        document_text_input_focused: bool,
     ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
         let mut surfaces = self
             .search_surfaces
@@ -34,6 +38,7 @@ impl EguiCommandChromeAdapter {
             raster_style,
             paint_style,
             search_style,
+            document_text_input_focused,
             &mut surfaces,
         );
         self.search_surfaces = Some(surfaces);
@@ -47,105 +52,104 @@ impl EguiCommandChromeAdapter {
         raster_style: &super::command_chrome_types::CommandChromeRasterStyle,
         paint_style: &super::command_chrome_types::CommandChromePaintStyle,
         search_style: &EguiCommandChromeSearchStyle,
+        document_text_input_focused: bool,
         surfaces: &mut SearchSurfaceState,
     ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
         let start = ui.cursor().min;
-        let replace_visible = strip.replace_mode_model() != ReplaceMode::Hidden;
-        let query_was_focused = surfaces.query.state().text_area.focused;
-        let (query, replace, controls, control_events, control_paint_sources) = ui
-            .scope(|ui| {
-                ui.spacing_mut().item_spacing.x = search_style.gap_px as f32;
-                ui.with_layout(
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| -> Result<_, EguiCommandChromeError> {
-                        let query = show_input(
-                            ui,
-                            &mut self.text_surface_adapter,
-                            &mut surfaces.query,
-                            search_style,
-                            &query_input_policy(),
-                        )?;
-                        let replace = replace_visible
-                            .then(|| {
-                                show_input(
-                                    ui,
-                                    &mut self.text_surface_adapter,
-                                    &mut surfaces.replace,
-                                    search_style,
-                                    &EguiTextSurfaceInputPolicy::default().without_context_target(),
-                                )
-                            })
-                            .transpose()?;
-                        let (controls, events, control_paint_sources) =
-                            show_controls(self, ui, strip, raster_style, search_style)?;
-                        Ok((query, replace, controls, events, control_paint_sources))
-                    },
-                )
-                .inner
-            })
-            .inner?;
-        let mut text_events = query.events.clone();
-        let mut events = apply_text_events(strip, &query.events, true);
-        if let Some(replace) = &replace {
-            text_events.extend(replace.events.clone());
-            events.extend(apply_text_events(strip, &replace.events, false));
-        }
-        events.extend(control_events);
-        events.extend(query_key_events(
+        let input_state = SearchInputState::from_ui(ui, strip, surfaces);
+        let rendered = self.render_search_strip_inputs(
             ui,
             strip,
-            query_was_focused || surfaces.query.state().text_area.focused,
-        ));
-        let bounds = bounds(
+            raster_style,
+            search_style,
+            surfaces,
+            input_state,
+        )?;
+        self.finish_search_strip(
+            ui,
+            strip,
+            paint_style,
+            document_text_input_focused,
+            surfaces,
             start,
-            &query.record.frame.content_bounds,
-            replace.as_ref(),
-            &controls,
+            input_state,
+            rendered,
+        )
+    }
+
+    fn render_search_strip_inputs(
+        &mut self,
+        ui: &mut egui::Ui,
+        strip: &mut CommandChromeSearchStrip,
+        raster_style: &super::command_chrome_types::CommandChromeRasterStyle,
+        search_style: &EguiCommandChromeSearchStyle,
+        surfaces: &mut SearchSurfaceState,
+        input_state: SearchInputState,
+    ) -> Result<SearchStripRender, EguiCommandChromeError> {
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.x = search_style.gap_px as f32;
+            ui.with_layout(
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| -> Result<_, EguiCommandChromeError> {
+                    let query = show_input(
+                        ui,
+                        &mut self.text_surface_adapter,
+                        &mut surfaces.query,
+                        search_style,
+                        &query_input_policy(),
+                    )?;
+                    let replace = input_state
+                        .replace_visible
+                        .then(|| {
+                            let replace_policy = input_state.replace_policy();
+                            show_input(
+                                ui,
+                                &mut self.text_surface_adapter,
+                                &mut surfaces.replace,
+                                search_style,
+                                &replace_policy,
+                            )
+                        })
+                        .transpose()?;
+                    let (controls, events, control_paint_sources) =
+                        show_controls(self, ui, strip, raster_style, search_style)?;
+                    Ok((query, replace, controls, events, control_paint_sources))
+                },
+            )
+            .inner
+        })
+        .inner
+        .map(SearchStripRender::from_tuple)
+    }
+
+    fn finish_search_strip(
+        &mut self,
+        ui: &mut egui::Ui,
+        strip: &mut CommandChromeSearchStrip,
+        paint_style: &super::command_chrome_types::CommandChromePaintStyle,
+        document_text_input_focused: bool,
+        surfaces: &SearchSurfaceState,
+        start: egui::Pos2,
+        input_state: SearchInputState,
+        rendered: SearchStripRender,
+    ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
+        let (events, text_events) = search_events(
+            ui,
+            strip,
+            surfaces,
+            document_text_input_focused,
+            input_state,
+            &rendered,
         );
-        let focused_target = surfaces
-            .query
-            .state()
-            .text_area
-            .focused
-            .then(|| {
-                surfaces
-                    .query
-                    .state()
-                    .text_area
-                    .state_id
-                    .as_str()
-                    .to_string()
-            })
-            .or_else(|| {
-                surfaces.replace.state().text_area.focused.then(|| {
-                    surfaces
-                        .replace
-                        .state()
-                        .text_area
-                        .state_id
-                        .as_str()
-                        .to_string()
-                })
-            });
-        let record = EguiCommandChromeSearchFrameRecord {
-            bounds,
-            query: query.record.clone(),
-            replace: replace.as_ref().map(|output| output.record.clone()),
-            controls,
-            focused_target,
-            layers: vec![
-                super::command_chrome_types::EguiCommandChromeDrawLayer::PanelFill,
-                super::command_chrome_types::EguiCommandChromeDrawLayer::ActionFill,
-                super::command_chrome_types::EguiCommandChromeDrawLayer::IconTexture,
-                super::command_chrome_types::EguiCommandChromeDrawLayer::TextTexture,
-                super::command_chrome_types::EguiCommandChromeDrawLayer::FocusRing,
-            ],
-        };
+        let record = search_record(start, surfaces, &rendered);
         let paint_plan = build_search_paint_plan(
             &record,
-            &query.artifact.paint_plan,
-            replace.as_ref().map(|output| &output.artifact.paint_plan),
-            &control_paint_sources,
+            &rendered.query.artifact.paint_plan,
+            rendered
+                .replace
+                .as_ref()
+                .map(|output| &output.artifact.paint_plan),
+            &rendered.control_paint_sources,
             paint_style,
         );
         let artifact = EguiCommandChromeSearchArtifactFrame::new(
@@ -164,26 +168,39 @@ impl EguiCommandChromeAdapter {
     }
 }
 
-fn show_input(
-    ui: &mut egui::Ui,
-    adapter: &mut crate::egui::text_surface::EguiTextSurfaceAdapter,
-    surface: &mut TextSurface,
-    style: &EguiCommandChromeSearchStyle,
-    policy: &EguiTextSurfaceInputPolicy,
-) -> Result<EguiTextSurfaceOutput, EguiCommandChromeError> {
-    ui.allocate_ui_with_layout(
-        egui::vec2(style.input_width_px as f32, style.input_height_px as f32),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            adapter.show_with_input_policy_unpainted(
-                ui,
-                surface,
-                &style.input_raster,
-                &style.input_paint,
-                policy,
-            )
-        },
-    )
-    .inner
-    .map_err(Into::into)
+#[derive(Clone, Copy)]
+struct SearchInputState {
+    replace_visible: bool,
+    query_was_focused: bool,
+    replace_was_focused: bool,
+    raw_ime_event: bool,
+    non_query_enter_navigation: bool,
+}
+
+impl SearchInputState {
+    fn from_ui(
+        ui: &egui::Ui,
+        strip: &CommandChromeSearchStrip,
+        surfaces: &SearchSurfaceState,
+    ) -> Self {
+        let raw_ime_event = raw_input_has_ime_event(ui);
+        Self {
+            replace_visible: strip.replace_mode_model() != ReplaceMode::Hidden,
+            query_was_focused: surfaces.query.state().text_area.focused,
+            replace_was_focused: surfaces.replace.state().text_area.focused,
+            raw_ime_event,
+            non_query_enter_navigation: strip.accepts_non_query_enter_navigation()
+                && !raw_ime_event
+                && raw_input_has_plain_enter(ui),
+        }
+    }
+
+    fn replace_policy(self) -> EguiTextSurfaceInputPolicy {
+        let policy = EguiTextSurfaceInputPolicy::default().without_context_target();
+        if self.non_query_enter_navigation && self.replace_was_focused {
+            policy.suppress(EguiTextSurfaceKey::Enter)
+        } else {
+            policy
+        }
+    }
 }

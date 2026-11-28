@@ -151,11 +151,23 @@ fn diagnostic_tool_result() -> DiagnosticItem {
 }
 
 fn tree_view_story() -> StoryExample {
-    let virtualization = molecule_virtualization::estimated_config(
+    let virtualization = tree_view_virtualization();
+    let mut tree = tree_view(&virtualization);
+    let logs = tree_view_logs(&mut tree, &virtualization);
+    StoryCatalog::interactive_story("tree-view", tree, logs)
+}
+
+fn tree_view_virtualization() -> katana_ui_core::interaction::VirtualizationConfig {
+    molecule_virtualization::estimated_config(
         molecule_virtualization::TREE_TOTAL_COUNT,
         Some(TREE_FOCUSED_INDEX),
-    );
-    let mut tree = molecule::TreeView::new("Tree view")
+    )
+}
+
+fn tree_view(
+    virtualization: &katana_ui_core::interaction::VirtualizationConfig,
+) -> molecule::TreeView {
+    molecule::TreeView::new("Tree view")
         .default_open(true)
         .line_display(true)
         .line_style(TreeLineStyle::Solid)
@@ -189,16 +201,22 @@ fn tree_view_story() -> StoryExample {
             virtualization.clone(),
         ))
         .child(atom::Badge::new(molecule_virtualization::compact_label(
-            &virtualization,
+            virtualization,
         )))
         .child(atom::Text::new("Parent"))
-        .child(atom::Text::new("Child"));
+        .child(atom::Text::new("Child"))
+}
+
+fn tree_view_logs(
+    tree: &mut molecule::TreeView,
+    virtualization: &katana_ui_core::interaction::VirtualizationConfig,
+) -> Vec<katana_ui_core::interaction::UiCallbackLog> {
     let result = tree.apply_action(&UiAction::click(tree.state_id().clone()));
     let mut logs = result.callback_log;
     logs.push(molecule_virtualization::log(
         tree.state_id().clone(),
         "tree_view_virtualization_range",
-        &virtualization,
+        virtualization,
     ));
     logs.push(katana_ui_core::interaction::UiCallbackLog::new(
         tree.state_id().clone(),
@@ -212,5 +230,5 @@ fn tree_view_story() -> StoryExample {
         "directory_icon=none file_icon=none",
         "directory_icon=branch file_icon=leaf",
     ));
-    StoryCatalog::interactive_story("tree-view", tree, logs)
+    logs
 }

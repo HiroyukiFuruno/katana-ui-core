@@ -57,7 +57,10 @@ fn empty_search_controls_and_labels_propagate_real_paint_errors() {
             searched: true,
         },
     ));
+}
 
+#[test]
+fn empty_search_history_and_result_labels_propagate_real_paint_errors() {
     show_rejects(search_lease(
         controls(),
         SearchResultMode {
@@ -97,7 +100,7 @@ fn initial_show_preserves_an_existing_restore_focus_owner() {
     let lease = file_lease(controls(), Vec::new());
     let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
     let mut state = SelectionDialogRetainedState::new(lease, &resources);
-    let owner = egui::Id::new("coverage.focus.owner");
+    let owner = egui::Id::unique("coverage.focus.owner");
     state.restore_focus = Some(owner);
     state.mounted = false;
     let style = TextCommandSurfaceStyle::standard().expect("standard style");

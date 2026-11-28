@@ -15,113 +15,43 @@ pub(in crate::visual::window_interaction::clickable_operation) fn focus_at(
     x: usize,
     y: usize,
 ) -> bool {
-    if state.selected_page == "command-palette" {
-        return focus_command_palette(state, x, y);
+    match state.selected_page {
+        "command-palette" => focus_command_palette(state, x, y),
+        "collapsible-panel" => focus_collapsible_panel(state, x, y),
+        "virtualization" => focus_virtualization(state, x, y),
+        "diagnostics-list" => focus_diagnostics_list(state, x, y),
+        "empty-state" => focus_empty_state(state, x, y),
+        "tree-view" => focus_tree_view(state, x, y),
+        "drag-and-drop" => focus_drag_and_drop(state, x, y),
+        "panel" => focus_panel(state, x, y),
+        "row" => focus_row(state, x, y),
+        "column" => focus_column(state, x, y),
+        "stack" => focus_stack(state, x, y),
+        "grid" => focus_grid(state, x, y),
+        "align-center" => focus_align_center(state, x, y),
+        "scroll-area" => focus_scroll_area(state, x, y),
+        "split-pane" => focus_split_pane(state, x, y),
+        "theme-tokens" => focus_theme_tokens(state, x, y),
+        "dynamic-array-editor" => focus_dynamic_array_editor(state, x, y),
+        "notification-toast" => focus_notification_toast(state, x, y),
+        "popover" => focus_popover(state, x, y),
+        "hover-card" => focus_hover_card(state, x, y),
+        "search-box" => focus_search_box(state, x, y),
+        "search-control-strip" => focus_search_control(state, x, y),
+        "segmented-toggle" => focus_segmented_toggle(state, x, y),
+        "shortcut-combo" => focus_shortcut_combo(state, x, y),
+        "shortcut-cheatsheet" => focus_shortcut_cheatsheet(state, x, y),
+        "skeleton-cluster" => focus_skeleton_cluster(state, x, y),
+        "motion" => focus_motion(state, x, y),
+        "window-control-button-group" => focus_window_control(state, x, y),
+        "startup-state-panel" => focus_startup_state(state, x, y),
+        "attachment-chip" => focus_attachment_chip(state, x, y),
+        "chip-group" => focus_chip_group(state, x, y),
+        "status-bar" => focus_status_bar(state, x, y),
+        "side-menu" => focus_side_menu(state, x, y),
+        "select-box" => focus_select_box(state, x, y),
+        "selection-list" => focus_selection_list(state, x, y),
+        "settings-list" => focus_settings_list(state, x, y),
+        _ => false,
     }
-    if state.selected_page == "collapsible-panel" {
-        return focus_collapsible_panel(state, x, y);
-    }
-    if state.selected_page == "virtualization" {
-        return focus_virtualization(state, x, y);
-    }
-    if state.selected_page == "diagnostics-list" {
-        return focus_diagnostics_list(state, x, y);
-    }
-    if state.selected_page == "empty-state" {
-        return focus_empty_state(state, x, y);
-    }
-    if state.selected_page == "tree-view" {
-        return focus_tree_view(state, x, y);
-    }
-    if state.selected_page == "drag-and-drop" {
-        return focus_drag_and_drop(state, x, y);
-    }
-    if state.selected_page == "panel" {
-        return focus_panel(state, x, y);
-    }
-    if state.selected_page == "row" {
-        return focus_row(state, x, y);
-    }
-    if state.selected_page == "column" {
-        return focus_column(state, x, y);
-    }
-    if state.selected_page == "stack" {
-        return focus_stack(state, x, y);
-    }
-    if state.selected_page == "grid" {
-        return focus_grid(state, x, y);
-    }
-    if state.selected_page == "align-center" {
-        return focus_align_center(state, x, y);
-    }
-    if state.selected_page == "scroll-area" {
-        return focus_scroll_area(state, x, y);
-    }
-    if state.selected_page == "split-pane" {
-        return focus_split_pane(state, x, y);
-    }
-    if state.selected_page == "theme-tokens" {
-        return focus_theme_tokens(state, x, y);
-    }
-    if state.selected_page == "dynamic-array-editor" {
-        return focus_dynamic_array_editor(state, x, y);
-    }
-    if state.selected_page == "notification-toast" {
-        return focus_notification_toast(state, x, y);
-    }
-    if state.selected_page == "popover" {
-        return focus_popover(state, x, y);
-    }
-    if state.selected_page == "hover-card" {
-        return focus_hover_card(state, x, y);
-    }
-    if state.selected_page == "search-box" {
-        return focus_search_box(state, x, y);
-    }
-    if state.selected_page == "search-control-strip" {
-        return focus_search_control(state, x, y);
-    }
-    if state.selected_page == "segmented-toggle" {
-        return focus_segmented_toggle(state, x, y);
-    }
-    if state.selected_page == "shortcut-combo" {
-        return focus_shortcut_combo(state, x, y);
-    }
-    if state.selected_page == "shortcut-cheatsheet" {
-        return focus_shortcut_cheatsheet(state, x, y);
-    }
-    if state.selected_page == "skeleton-cluster" {
-        return focus_skeleton_cluster(state, x, y);
-    }
-    if state.selected_page == "motion" {
-        return focus_motion(state, x, y);
-    }
-    if state.selected_page == "window-control-button-group" {
-        return focus_window_control(state, x, y);
-    }
-    if state.selected_page == "startup-state-panel" {
-        return focus_startup_state(state, x, y);
-    }
-    if state.selected_page == "attachment-chip" {
-        return focus_attachment_chip(state, x, y);
-    }
-    if state.selected_page == "chip-group" {
-        return focus_chip_group(state, x, y);
-    }
-    if state.selected_page == "status-bar" {
-        return focus_status_bar(state, x, y);
-    }
-    if state.selected_page == "side-menu" {
-        return focus_side_menu(state, x, y);
-    }
-    if state.selected_page == "select-box" {
-        return focus_select_box(state, x, y);
-    }
-    if state.selected_page == "selection-list" {
-        return focus_selection_list(state, x, y);
-    }
-    if state.selected_page == "settings-list" {
-        return focus_settings_list(state, x, y);
-    }
-    false
 }

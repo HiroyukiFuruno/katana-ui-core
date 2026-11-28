@@ -18,6 +18,12 @@ use super::validation::{
     expected_stage_name, hash_sha256, io_error, validate_provenance, validate_settings,
 };
 
+struct LoadedFullRootFrames {
+    images: Vec<RgbaImage>,
+    root_hashes: Vec<String>,
+    frame_sequence_sha256: String,
+}
+
 impl MotionArtifactWriter {
     #[must_use]
     pub const fn new() -> Self {
@@ -56,143 +62,213 @@ impl MotionArtifactWriter {
         output_dir: &Path,
         settings: MotionArtifactSettings,
     ) -> Result<MotionArtifact, MotionArtifactError> {
-        if receipts.is_empty() {
-            return Err(MotionArtifactError::EmptySequence);
-        }
-        validate_settings(settings)?;
-        if receipts.len() != settings.expected_frame_count {
-            return Err(MotionArtifactError::FrameCount {
-                expected: settings.expected_frame_count,
-                actual: receipts.len(),
-            });
-        }
-
+        validate_full_root_input(receipts, settings)?;
         std::fs::create_dir_all(output_dir).map_err(io_error)?;
-        let mut stages = BTreeSet::new();
-        let mut images = Vec::with_capacity(receipts.len());
-        let mut frame_sequence = Sha256::new();
-        frame_sequence.update((receipts.len() as u64).to_le_bytes());
-        let mut root_hashes = Vec::with_capacity(receipts.len());
-
-        for (index, receipt) in receipts.iter().enumerate() {
-            if !stages.insert(receipt.stage_id()) {
-                return Err(MotionArtifactError::DuplicateStage(
-                    receipt.stage_id().to_owned(),
-                ));
-            }
-            let expected_stage = expected_stage_name(index);
-            if receipt.stage_id() != expected_stage {
-                return Err(MotionArtifactError::StaleStage {
-                    expected: expected_stage,
-                    actual: receipt.stage_id().to_owned(),
-                });
-            }
-            let png = receipt.png_path();
-            if !png.is_file() {
-                return Err(MotionArtifactError::MissingPng(png.to_path_buf()));
-            }
-            if !receipt.manifest_path().is_file() {
-                return Err(MotionArtifactError::MissingProvenance(
-                    receipt.manifest_path().to_path_buf(),
-                ));
-            }
-
-            let bytes = std::fs::read(png).map_err(io_error)?;
-            if hash_sha256(&bytes) != receipt.png_sha256() {
-                return Err(MotionArtifactError::BadPngSha {
-                    path: png.to_path_buf(),
-                });
-            }
-
-            validate_provenance(receipt)?;
-            let decoder = image::codecs::png::PngDecoder::new(std::io::Cursor::new(&bytes))
-                .map_err(|error| MotionArtifactError::InvalidPng {
-                    path: png.to_path_buf(),
-                    reason: error.to_string(),
-                })?;
-            if decoder.color_type() != image::ColorType::Rgba8 {
-                return Err(MotionArtifactError::InvalidPng {
-                    path: png.to_path_buf(),
-                    reason: "PNG color type is not RGBA8".into(),
-                });
-            }
-            let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-                .map_err(|error| MotionArtifactError::InvalidPng {
-                    path: png.to_path_buf(),
-                    reason: error.to_string(),
-                })?;
-            if image.dimensions() != (settings.width, settings.height) {
-                return Err(MotionArtifactError::WrongDimensions {
-                    path: png.to_path_buf(),
-                    expected: (settings.width, settings.height),
-                    actual: image.dimensions(),
-                });
-            }
-            let rgba = image.to_rgba8();
-            if rgba.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]) {
-                return Err(MotionArtifactError::EmptyPixels(png.to_path_buf()));
-            }
-            frame_sequence.update((bytes.len() as u64).to_le_bytes());
-            frame_sequence.update(&bytes);
-            root_hashes.push(receipt.root_record_hash().to_owned());
-            images.push(rgba);
-        }
-
+        let frames = load_full_root_frames(receipts, settings)?;
         let gif_path = output_dir.join(DEFAULT_GIF_FILENAME);
-        write_gif(&images, &gif_path, settings.fps_denominator).map_err(io_error)?;
+        write_gif(&frames.images, &gif_path, settings.fps_denominator).map_err(io_error)?;
         let mp4_path = output_dir.join(DEFAULT_MP4_FILENAME);
         let ffmpeg = Ffmpeg::discover()?;
-        let source_evidence = ffmpeg.source_evidence(output_dir, receipts.len(), settings)?;
-        ffmpeg.encode(&mp4_path, output_dir, receipts.len(), settings)?;
+        let source_evidence = ffmpeg.source_evidence(output_dir, frames.images.len(), settings)?;
+        ffmpeg.encode(&mp4_path, output_dir, frames.images.len(), settings)?;
         let decoded_evidence = ffmpeg.decode(&mp4_path)?;
-        let decoded_frame_count = decoded_evidence.frame_hashes.len();
-        let decoded_width = decoded_evidence.width;
-        let decoded_height = decoded_evidence.height;
-        if decoded_frame_count != receipts.len()
-            || decoded_width != settings.width
-            || decoded_height != settings.height
-        {
-            return Err(MotionArtifactError::Encoder(format!(
-                "decoded evidence mismatch: frames={decoded_frame_count}, dimensions={decoded_width}x{decoded_height}"
-            )));
-        }
-        if decoded_evidence.frame_hashes != source_evidence.frame_hashes {
-            return Err(MotionArtifactError::Encoder(
-                "decoded frame hashes do not match the PNG frame sequence".into(),
-            ));
-        }
-
-        let manifest_path = output_dir.join(DEFAULT_MANIFEST_FILENAME);
-        let mut manifest = MotionArtifactManifest {
-            schema: MOTION_SCHEMA,
-            frame_count: receipts.len(),
-            width: settings.width,
-            height: settings.height,
-            frame_sequence_sha256: hex::encode(frame_sequence.finalize()),
-            gif_path: gif_path.display().to_string(),
-            gif_sha256: hash_sha256(&std::fs::read(&gif_path).map_err(io_error)?),
-            mp4_path: mp4_path.display().to_string(),
-            mp4_sha256: hash_sha256(&std::fs::read(&mp4_path).map_err(io_error)?),
-            root_record_hashes: root_hashes,
-            ffmpeg_path: ffmpeg.path.display().to_string(),
-            ffmpeg_version: ffmpeg.version,
-            encoder: DEFAULT_ENCODER,
-            muxer: DEFAULT_MUXER,
-            decoded_frame_count,
-            decoded_width,
-            decoded_height,
-            source_frame_hashes: source_evidence.frame_hashes,
-            decoded_frame_hashes: decoded_evidence.frame_hashes,
-            canonical_sha256: String::new(),
-        };
-
-        let canonical = serde_json::to_vec(&manifest).map_err(json_error)?;
-        manifest.canonical_sha256 = hash_sha256(&canonical);
-        let bytes = serde_json::to_vec_pretty(&manifest).map_err(json_error)?;
-        std::fs::write(&manifest_path, bytes).map_err(io_error)?;
-
-        Ok(MotionArtifact::from_parts(manifest, manifest_path))
+        verify_decoded_full_root_evidence(&decoded_evidence, &source_evidence, &frames, settings)?;
+        write_full_root_manifest(
+            output_dir,
+            settings,
+            frames,
+            gif_path,
+            mp4_path,
+            ffmpeg,
+            source_evidence,
+            decoded_evidence,
+        )
     }
+}
+
+fn validate_full_root_input(
+    receipts: &[FullRootArtifact],
+    settings: MotionArtifactSettings,
+) -> Result<(), MotionArtifactError> {
+    if receipts.is_empty() {
+        return Err(MotionArtifactError::EmptySequence);
+    }
+    validate_settings(settings)?;
+    if receipts.len() != settings.expected_frame_count {
+        return Err(MotionArtifactError::FrameCount {
+            expected: settings.expected_frame_count,
+            actual: receipts.len(),
+        });
+    }
+    Ok(())
+}
+
+fn load_full_root_frames(
+    receipts: &[FullRootArtifact],
+    settings: MotionArtifactSettings,
+) -> Result<LoadedFullRootFrames, MotionArtifactError> {
+    let mut stages = BTreeSet::<String>::new();
+    let mut frames = LoadedFullRootFrames {
+        images: Vec::with_capacity(receipts.len()),
+        root_hashes: Vec::with_capacity(receipts.len()),
+        frame_sequence_sha256: String::new(),
+    };
+    let mut frame_sequence = Sha256::new();
+    frame_sequence.update((receipts.len() as u64).to_le_bytes());
+    for (index, receipt) in receipts.iter().enumerate() {
+        let (image, bytes) = load_full_root_frame(receipt, index, settings, &mut stages)?;
+        frame_sequence.update((bytes.len() as u64).to_le_bytes());
+        frame_sequence.update(&bytes);
+        frames
+            .root_hashes
+            .push(receipt.root_record_hash().to_owned());
+        frames.images.push(image);
+    }
+    frames.frame_sequence_sha256 = hex::encode(frame_sequence.finalize());
+    Ok(frames)
+}
+
+fn load_full_root_frame(
+    receipt: &FullRootArtifact,
+    index: usize,
+    settings: MotionArtifactSettings,
+    stages: &mut BTreeSet<String>,
+) -> Result<(RgbaImage, Vec<u8>), MotionArtifactError> {
+    if !stages.insert(receipt.stage_id().to_owned()) {
+        return Err(MotionArtifactError::DuplicateStage(
+            receipt.stage_id().to_owned(),
+        ));
+    }
+    let expected_stage = expected_stage_name(index);
+    if receipt.stage_id() != expected_stage {
+        return Err(MotionArtifactError::StaleStage {
+            expected: expected_stage,
+            actual: receipt.stage_id().to_owned(),
+        });
+    }
+    let png = receipt.png_path();
+    if !png.is_file() {
+        return Err(MotionArtifactError::MissingPng(png.to_path_buf()));
+    }
+    if !receipt.manifest_path().is_file() {
+        return Err(MotionArtifactError::MissingProvenance(
+            receipt.manifest_path().to_path_buf(),
+        ));
+    }
+    let bytes = std::fs::read(png).map_err(io_error)?;
+    if hash_sha256(&bytes) != receipt.png_sha256() {
+        return Err(MotionArtifactError::BadPngSha {
+            path: png.to_path_buf(),
+        });
+    }
+    validate_provenance(receipt)?;
+    decode_full_root_frame(png, &bytes, settings).map(|image| (image, bytes))
+}
+
+fn decode_full_root_frame(
+    png: &Path,
+    bytes: &[u8],
+    settings: MotionArtifactSettings,
+) -> Result<RgbaImage, MotionArtifactError> {
+    let decoder =
+        image::codecs::png::PngDecoder::new(std::io::Cursor::new(bytes)).map_err(|error| {
+            MotionArtifactError::InvalidPng {
+                path: png.to_path_buf(),
+                reason: error.to_string(),
+            }
+        })?;
+    if decoder.color_type() != image::ColorType::Rgba8 {
+        return Err(MotionArtifactError::InvalidPng {
+            path: png.to_path_buf(),
+            reason: "PNG color type is not RGBA8".into(),
+        });
+    }
+    let image =
+        image::load_from_memory_with_format(bytes, image::ImageFormat::Png).map_err(|error| {
+            MotionArtifactError::InvalidPng {
+                path: png.to_path_buf(),
+                reason: error.to_string(),
+            }
+        })?;
+    if image.dimensions() != (settings.width, settings.height) {
+        return Err(MotionArtifactError::WrongDimensions {
+            path: png.to_path_buf(),
+            expected: (settings.width, settings.height),
+            actual: image.dimensions(),
+        });
+    }
+    let rgba = image.to_rgba8();
+    if rgba.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]) {
+        return Err(MotionArtifactError::EmptyPixels(png.to_path_buf()));
+    }
+    Ok(rgba)
+}
+
+fn verify_decoded_full_root_evidence(
+    decoded: &super::ffmpeg::FrameEvidence,
+    source: &super::ffmpeg::FrameEvidence,
+    frames: &LoadedFullRootFrames,
+    settings: MotionArtifactSettings,
+) -> Result<(), MotionArtifactError> {
+    if decoded.frame_hashes.len() != frames.images.len()
+        || decoded.width != settings.width
+        || decoded.height != settings.height
+    {
+        return Err(MotionArtifactError::Encoder(format!(
+            "decoded evidence mismatch: frames={}, dimensions={}x{}",
+            decoded.frame_hashes.len(),
+            decoded.width,
+            decoded.height
+        )));
+    }
+    if decoded.frame_hashes != source.frame_hashes {
+        return Err(MotionArtifactError::Encoder(
+            "decoded frame hashes do not match the PNG frame sequence".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn write_full_root_manifest(
+    output_dir: &Path,
+    settings: MotionArtifactSettings,
+    frames: LoadedFullRootFrames,
+    gif_path: std::path::PathBuf,
+    mp4_path: std::path::PathBuf,
+    ffmpeg: Ffmpeg,
+    source: super::ffmpeg::FrameEvidence,
+    decoded: super::ffmpeg::FrameEvidence,
+) -> Result<MotionArtifact, MotionArtifactError> {
+    let manifest_path = output_dir.join(DEFAULT_MANIFEST_FILENAME);
+    let mut manifest = MotionArtifactManifest {
+        schema: MOTION_SCHEMA,
+        frame_count: frames.images.len(),
+        width: settings.width,
+        height: settings.height,
+        frame_sequence_sha256: frames.frame_sequence_sha256,
+        gif_path: gif_path.display().to_string(),
+        gif_sha256: hash_sha256(&std::fs::read(&gif_path).map_err(io_error)?),
+        mp4_path: mp4_path.display().to_string(),
+        mp4_sha256: hash_sha256(&std::fs::read(&mp4_path).map_err(io_error)?),
+        root_record_hashes: frames.root_hashes,
+        ffmpeg_path: ffmpeg.path.display().to_string(),
+        ffmpeg_version: ffmpeg.version,
+        encoder: DEFAULT_ENCODER,
+        muxer: DEFAULT_MUXER,
+        decoded_frame_count: decoded.frame_hashes.len(),
+        decoded_width: decoded.width,
+        decoded_height: decoded.height,
+        source_frame_hashes: source.frame_hashes,
+        decoded_frame_hashes: decoded.frame_hashes,
+        canonical_sha256: String::new(),
+    };
+    manifest.canonical_sha256 = hash_sha256(&serde_json::to_vec(&manifest).map_err(json_error)?);
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).map_err(json_error)?,
+    )
+    .map_err(io_error)?;
+    Ok(MotionArtifact::from_parts(manifest, manifest_path))
 }
 
 pub(super) fn json_error(error: serde_json::Error) -> MotionArtifactError {

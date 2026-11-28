@@ -56,6 +56,7 @@ impl HostRootProcess {
         changed |= self.root.clear_source_address();
         changed |= self.root.clear_status_diagnostics();
         changed |= self.root.clear_editor_viewport();
+        changed |= self.root.breadcrumb.take().is_some();
         changed |= self.root.global_actions.take().is_some();
         self.root.global_renderer = None;
         self.root
@@ -82,13 +83,15 @@ impl HostRootProcess {
         }
         let preserve_tabs = attachments.tab_strip.is_some();
         let HostProjectionAttachments {
+            router,
+            ordered_history,
             source_address: source,
             tab_strip: tabs,
             status_diagnostics: status,
             editor_viewport: viewport,
+            breadcrumb,
             context_menu_enabled_resolver,
             global_actions,
-            ..
         } = attachments;
         /* WHY: hostが取消を拒否した場合、外側の状態を再試行可能なまま保持する。 */
         let mut changed = if let Some(tab_strip) = tabs {
@@ -98,8 +101,10 @@ impl HostRootProcess {
         };
         changed |= self.apply_presentation(revision, decoded, preserve_tabs);
         changed |= self.synchronize_lease_projections(source, status, viewport);
-        self.effect_router = Some(attachments.router);
+        self.effect_router = Some(router);
+        self.root.ordered_history = ordered_history;
         self.root.global_actions = global_actions;
+        self.root.breadcrumb = breadcrumb;
         self.root
             .set_context_menu_enabled_resolver(context_menu_enabled_resolver);
         Ok(changed)
@@ -121,27 +126,37 @@ impl HostRootProcess {
             return Err(EguiTextCommandSurfaceRootFactoryError::DuplicateLease { revision });
         }
 
-        let mut changed = match attachments.tab_strip {
+        let HostProjectionAttachments {
+            router,
+            ordered_history,
+            source_address: source,
+            tab_strip: tabs,
+            status_diagnostics: status,
+            editor_viewport: viewport,
+            breadcrumb,
+            context_menu_enabled_resolver,
+            global_actions,
+        } = attachments;
+        let mut changed = match tabs {
             Some(tab_strip) => self.root.attach_tab_strip(tab_strip)?,
             None => self.root.clear_tab_strip(),
         };
         changed |= self.root.clear_source_address();
         changed |= self.root.clear_status_diagnostics();
         changed |= self.root.clear_editor_viewport();
-        changed |= self.synchronize_lease_projections(
-            attachments.source_address,
-            attachments.status_diagnostics,
-            attachments.editor_viewport,
-        );
-        self.effect_router = Some(attachments.router);
-        self.root.global_actions = attachments.global_actions;
+        changed |= self.root.breadcrumb.take().is_some();
+        changed |= self.synchronize_lease_projections(source, status, viewport);
+        self.effect_router = Some(router);
+        self.root.ordered_history = ordered_history;
+        self.root.global_actions = global_actions;
+        self.root.breadcrumb = breadcrumb;
         self.root.global_renderer = None;
         self.root
             .global_generation
             .set(self.root.global_generation.get().saturating_add(1));
         self.presentation_revision = revision;
         self.root
-            .set_context_menu_enabled_resolver(attachments.context_menu_enabled_resolver);
+            .set_context_menu_enabled_resolver(context_menu_enabled_resolver);
         Ok(changed)
     }
 

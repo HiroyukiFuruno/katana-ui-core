@@ -119,6 +119,12 @@ mod tests {
 
     #[test]
     fn hit_geometry_covers_whitespace_duplicate_scroll_clip_and_requested_width() {
+        assert_whitespace_and_duplicate_label_behavior();
+        assert_scroll_hit_clipping();
+        assert_requested_child_width();
+    }
+
+    fn assert_whitespace_and_duplicate_label_behavior() {
         assert!(whitespace_width(14.0, true) > whitespace_width(14.0, false));
 
         let parent = UiNode::new(UiNodeKind::Panel, "same");
@@ -128,7 +134,9 @@ mod tests {
             &parent,
             &UiNode::new(UiNodeKind::Button, "same")
         ));
+    }
 
+    fn assert_scroll_hit_clipping() {
         let node = UiNode::new(UiNodeKind::ScrollArea, "");
         let area = UiTreeRenderArea {
             x: 0,
@@ -163,7 +171,16 @@ mod tests {
             )
         );
         assert!(clip_scroll_hit(hit, 0, 0, 1, 1, 100).is_none());
+    }
 
+    fn assert_requested_child_width() {
+        let area = UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 40,
+            scroll_y: 3.5,
+        };
         let requested = UiNode::new(UiNodeKind::Column, "")
             .width(katana_ui_core::render_model::UiDimension::px(30));
         assert_eq!(

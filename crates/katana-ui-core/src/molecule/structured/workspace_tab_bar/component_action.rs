@@ -45,92 +45,114 @@ impl WorkspaceTabBar {
                 tab: WorkspaceTab::new(tab_id.as_str(), label.as_str()),
                 activate: *activate,
             }),
-            UiAction::TabClose { tab_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::CloseTab {
-                    tab_id: WorkspaceTabId::new(tab_id),
-                })
-            }
-            UiAction::TabCloseOthers { tab_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::CloseOthers {
-                    tab_id: WorkspaceTabId::new(tab_id),
-                })
-            }
-            UiAction::TabCloseToRight { tab_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::CloseToRight {
-                    tab_id: WorkspaceTabId::new(tab_id),
-                })
-            }
-            UiAction::TabCloseToLeft { tab_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::CloseToLeft {
-                    tab_id: WorkspaceTabId::new(tab_id),
-                })
-            }
-            UiAction::TabCloseAll { .. } => self.apply_action(WorkspaceTabBarAction::CloseAll),
-            UiAction::TabRestoreClosed { .. } => {
-                self.apply_action(WorkspaceTabBarAction::RestoreClosedTab)
-            }
+            UiAction::TabClose { .. }
+            | UiAction::TabCloseOthers { .. }
+            | UiAction::TabCloseToRight { .. }
+            | UiAction::TabCloseToLeft { .. }
+            | UiAction::TabCloseAll { .. }
+            | UiAction::TabRestoreClosed { .. } => self.apply_close_action(action),
             UiAction::TabPin { tab_id, pinned, .. } => self.apply_pin(tab_id, *pinned),
+            UiAction::TabMove { .. }
+            | UiAction::TabMoveToGroup { .. }
+            | UiAction::TabMoveToNewGroup { .. } => self.apply_tab_move(action),
+            UiAction::TabMoveGroup { .. }
+            | UiAction::TabRenameGroup { .. }
+            | UiAction::TabSetGroupColor { .. }
+            | UiAction::TabUngroup { .. }
+            | UiAction::TabCloseGroup { .. }
+            | UiAction::TabToggleGroupCollapse { .. } => self.apply_group_mutation(action),
+            _ => Vec::new(),
+        }
+    }
+
+    fn apply_close_action(&mut self, action: &UiAction) -> Vec<WorkspaceTabBarEvent> {
+        let close = match action {
+            UiAction::TabClose { tab_id, .. } => WorkspaceTabBarAction::CloseTab {
+                tab_id: WorkspaceTabId::new(tab_id),
+            },
+            UiAction::TabCloseOthers { tab_id, .. } => WorkspaceTabBarAction::CloseOthers {
+                tab_id: WorkspaceTabId::new(tab_id),
+            },
+            UiAction::TabCloseToRight { tab_id, .. } => WorkspaceTabBarAction::CloseToRight {
+                tab_id: WorkspaceTabId::new(tab_id),
+            },
+            UiAction::TabCloseToLeft { tab_id, .. } => WorkspaceTabBarAction::CloseToLeft {
+                tab_id: WorkspaceTabId::new(tab_id),
+            },
+            UiAction::TabCloseAll { .. } => WorkspaceTabBarAction::CloseAll,
+            UiAction::TabRestoreClosed { .. } => WorkspaceTabBarAction::RestoreClosedTab,
+            _ => return Vec::new(),
+        };
+        self.apply_action(close)
+    }
+
+    fn apply_tab_move(&mut self, action: &UiAction) -> Vec<WorkspaceTabBarEvent> {
+        let move_action = match action {
             UiAction::TabMove {
                 tab_id,
                 to_visual_index,
                 ..
-            } => self.apply_action(WorkspaceTabBarAction::MoveTab {
+            } => WorkspaceTabBarAction::MoveTab {
                 tab_id: WorkspaceTabId::new(tab_id),
                 to_visual_index: *to_visual_index,
-            }),
+            },
             UiAction::TabMoveToGroup {
                 tab_id, group_id, ..
-            } => self.apply_action(WorkspaceTabBarAction::MoveToGroup {
+            } => WorkspaceTabBarAction::MoveToGroup {
                 tab_id: WorkspaceTabId::new(tab_id),
                 target: group_target(group_id),
-            }),
+            },
             UiAction::TabMoveToNewGroup {
                 tab_id,
                 group_id,
                 group_label,
                 ..
-            } => self.apply_action(WorkspaceTabBarAction::MoveToGroup {
+            } => WorkspaceTabBarAction::MoveToGroup {
                 tab_id: WorkspaceTabId::new(tab_id),
                 target: WorkspaceTabGroupTarget::NewGroup(WorkspaceTabGroup::new(
                     group_id.as_str(),
                     group_label.as_str(),
                 )),
-            }),
+            },
+            _ => return Vec::new(),
+        };
+        self.apply_action(move_action)
+    }
+
+    fn apply_group_mutation(&mut self, action: &UiAction) -> Vec<WorkspaceTabBarEvent> {
+        let group_action = match action {
             UiAction::TabMoveGroup {
                 group_id, to_index, ..
-            } => self.apply_action(WorkspaceTabBarAction::MoveGroup {
+            } => WorkspaceTabBarAction::MoveGroup {
                 group_id: WorkspaceTabGroupId::new(group_id),
                 to_index: *to_index,
-            }),
+            },
             UiAction::TabRenameGroup {
                 group_id, label, ..
-            } => self.apply_action(WorkspaceTabBarAction::RenameGroup {
+            } => WorkspaceTabBarAction::RenameGroup {
                 group_id: WorkspaceTabGroupId::new(group_id),
                 label: label.clone(),
-            }),
+            },
             UiAction::TabSetGroupColor {
                 group_id, color, ..
-            } => self.apply_action(WorkspaceTabBarAction::SetGroupColor {
+            } => WorkspaceTabBarAction::SetGroupColor {
                 group_id: WorkspaceTabGroupId::new(group_id),
                 color: color.clone(),
-            }),
-            UiAction::TabUngroup { group_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::Ungroup {
-                    group_id: WorkspaceTabGroupId::new(group_id),
-                })
-            }
-            UiAction::TabCloseGroup { group_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::CloseGroup {
-                    group_id: WorkspaceTabGroupId::new(group_id),
-                })
-            }
+            },
+            UiAction::TabUngroup { group_id, .. } => WorkspaceTabBarAction::Ungroup {
+                group_id: WorkspaceTabGroupId::new(group_id),
+            },
+            UiAction::TabCloseGroup { group_id, .. } => WorkspaceTabBarAction::CloseGroup {
+                group_id: WorkspaceTabGroupId::new(group_id),
+            },
             UiAction::TabToggleGroupCollapse { group_id, .. } => {
-                self.apply_action(WorkspaceTabBarAction::ToggleGroupCollapse {
+                WorkspaceTabBarAction::ToggleGroupCollapse {
                     group_id: WorkspaceTabGroupId::new(group_id),
-                })
+                }
             }
-            _ => Vec::new(),
-        }
+            _ => return Vec::new(),
+        };
+        self.apply_action(group_action)
     }
 
     fn select_tab_by_visual_index(&mut self, index: usize) -> Vec<WorkspaceTabBarEvent> {
@@ -150,6 +172,10 @@ impl WorkspaceTabBar {
         self.apply_action(action)
     }
 }
+
+#[cfg(test)]
+#[path = "component_action_tests.rs"]
+mod tests;
 
 fn group_target(group_id: &Option<String>) -> WorkspaceTabGroupTarget {
     group_id

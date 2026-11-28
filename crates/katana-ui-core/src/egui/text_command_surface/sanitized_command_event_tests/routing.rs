@@ -9,29 +9,16 @@ fn floating_toolbar_activation_routes_only_to_floating_opaque_target_once() {
         hex::encode(Sha256::digest(floating_bytes))
     );
 
-    let target = |bytes: &[u8], calls: Rc<RefCell<u32>>| {
-        SanitizedCommandTarget::from_opaque_bytes(bytes.to_vec()).with_unit_capability(move || {
-            *calls.borrow_mut() += 1;
-            Ok::<(), ()>(())
-        })
-    };
-    let top_projection =
-        SanitizedCommandProjection::new([SanitizedCommandGroup::new(0, "トップ 日本語 ⭐️").item(
-            SanitizedCommandItem::new(
-                target(top_bytes, top_calls.clone()),
-                0,
-                "トップ操作 日本語 ⭐️",
-            ),
-        )]);
-    let floating_projection = SanitizedCommandProjection::new([SanitizedCommandGroup::new(
-        0,
+    let top_projection = single_action_projection(
+        "トップ 日本語 ⭐️",
+        "トップ操作 日本語 ⭐️",
+        counting_target(top_bytes, &top_calls),
+    );
+    let floating_projection = single_action_projection(
         "フローティング 日本語 ⭐️",
-    )
-    .item(SanitizedCommandItem::new(
-        target(floating_bytes, floating_calls.clone()),
-        0,
         "フローティング操作 日本語 ⭐️",
-    ))]);
+        counting_target(floating_bytes, &floating_calls),
+    );
 
     let mut transports = route_command_events(
         Some(&top_projection),
@@ -48,18 +35,7 @@ fn floating_toolbar_activation_routes_only_to_floating_opaque_target_once() {
     .expect("floating activation routes");
 
     assert_eq!(transports.len(), 1);
-    let transport_debug = format!("{transports:?}");
-    for forbidden in [
-        "top-target-secret",
-        "floating-target-secret",
-        "トップ操作 日本語 ⭐️",
-        "フローティング操作 日本語 ⭐️",
-    ] {
-        assert!(
-            !transport_debug.contains(forbidden),
-            "transport Debug leaked `{forbidden}`: {transport_debug}"
-        );
-    }
+    assert_opaque_floating_transport_debug(&transports);
 
     let transport = transports.first_mut().expect("one floating transport");
     assert_eq!(transport.invoke_once(), Ok(()));
@@ -77,25 +53,7 @@ fn floating_toolbar_activation_routes_only_to_floating_opaque_target_once() {
 fn top_toolbar_activation_routes_opaque_target_and_filters_disabled_items() {
     let disabled_calls = Rc::new(RefCell::new(0_u32));
     let ready_calls = Rc::new(RefCell::new(0_u32));
-    let target = |bytes: &[u8], calls: &Rc<RefCell<u32>>| {
-        SanitizedCommandTarget::from_opaque_bytes(bytes.to_vec()).with_unit_capability({
-            let calls = Rc::clone(calls);
-            move || {
-                *calls.borrow_mut() += 1;
-                Ok::<(), ()>(())
-            }
-        })
-    };
-    let top_projection = SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "top")
-        .item(
-            SanitizedCommandItem::new(target(b"disabled", &disabled_calls), 0, "disabled")
-                .enabled_state(false),
-        )
-        .item(SanitizedCommandItem::new(
-            target(b"ready", &ready_calls),
-            1,
-            "ready",
-        ))]);
+    let top_projection = ready_and_disabled_projection(&ready_calls, &disabled_calls);
 
     let id_missing = format!("kuc-command-{}", hex::encode(Sha256::digest(b"disabled")));
     let transports = route_command_events(
@@ -138,22 +96,7 @@ fn top_toolbar_activation_routes_opaque_target_and_filters_disabled_items() {
 #[test]
 fn dropdown_routes_missing_item_as_error_and_accepts_matching_submenu_item() {
     let dropdown_calls = Rc::new(RefCell::new(0_u32));
-    let dropdown_target = SanitizedCommandTarget::from_opaque_bytes(b"sub").with_unit_capability({
-        let called = Rc::clone(&dropdown_calls);
-        move || {
-            *called.borrow_mut() += 1;
-            Ok::<(), ()>(())
-        }
-    });
-    let dropdown_item = SanitizedCommandDropdownItem::new(dropdown_target, 0, "leaf");
-    let action = SanitizedCommandItem::new(
-        SanitizedCommandTarget::from_opaque_bytes(b"root"),
-        0,
-        "root",
-    )
-    .dropdown_item(dropdown_item);
-    let projection =
-        SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "top").item(action)]);
+    let projection = dropdown_projection(&dropdown_calls);
     let action_id = format!(
         concat!("kuc-command-", "{}"),
         hex::encode(Sha256::digest(b"root"))
@@ -192,4 +135,64 @@ fn dropdown_routes_missing_item_as_error_and_accepts_matching_submenu_item() {
     assert_eq!(*dropdown_calls.borrow(), 0);
     assert_eq!(transports[0].invoke_once(), Ok(()));
     assert_eq!(*dropdown_calls.borrow(), 1);
+}
+
+fn counting_target(bytes: &[u8], calls: &Rc<RefCell<u32>>) -> SanitizedCommandTarget {
+    let calls = Rc::clone(calls);
+    SanitizedCommandTarget::from_opaque_bytes(bytes.to_vec()).with_unit_capability(move || {
+        *calls.borrow_mut() += 1;
+        Ok::<(), ()>(())
+    })
+}
+fn single_action_projection(
+    group: &str,
+    label: &str,
+    target: SanitizedCommandTarget,
+) -> SanitizedCommandProjection {
+    SanitizedCommandProjection::new([
+        SanitizedCommandGroup::new(0, group).item(SanitizedCommandItem::new(target, 0, label))
+    ])
+}
+fn ready_and_disabled_projection(
+    ready_calls: &Rc<RefCell<u32>>,
+    disabled_calls: &Rc<RefCell<u32>>,
+) -> SanitizedCommandProjection {
+    SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "top")
+        .item(
+            SanitizedCommandItem::new(counting_target(b"disabled", disabled_calls), 0, "disabled")
+                .enabled_state(false),
+        )
+        .item(SanitizedCommandItem::new(
+            counting_target(b"ready", ready_calls),
+            1,
+            "ready",
+        ))])
+}
+fn dropdown_projection(dropdown_calls: &Rc<RefCell<u32>>) -> SanitizedCommandProjection {
+    let dropdown_item =
+        SanitizedCommandDropdownItem::new(counting_target(b"sub", dropdown_calls), 0, "leaf");
+    let action = SanitizedCommandItem::new(
+        SanitizedCommandTarget::from_opaque_bytes(b"root"),
+        0,
+        "root",
+    )
+    .dropdown_item(dropdown_item);
+    SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "top").item(action)])
+}
+
+fn assert_opaque_floating_transport_debug(
+    transports: &[super::SanitizedCommandActivationTransport],
+) {
+    let transport_debug = format!("{transports:?}");
+    for forbidden in [
+        "top-target-secret",
+        "floating-target-secret",
+        "トップ操作 日本語 ⭐️",
+        "フローティング操作 日本語 ⭐️",
+    ] {
+        assert!(
+            !transport_debug.contains(forbidden),
+            "transport Debug leaked `{forbidden}`: {transport_debug}"
+        );
+    }
 }

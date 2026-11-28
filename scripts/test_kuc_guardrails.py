@@ -1263,7 +1263,10 @@ class KucGuardrailsTest(unittest.TestCase):
                 "fn release() { register_tabs_drag_end(); }\n",
             )
             write_text(
-                base / "window_interaction.rs",
+                base / "window_interaction.rs", 'include!("window_interaction_1.rs");\n'
+            )
+            write_text(
+                base / "window_interaction_1.rs",
                 "tabs_drag::start_at(); tabs_drag::apply_drag_at(); tabs_drag::release();\n",
             )
             write_text(
@@ -4400,15 +4403,7 @@ class KucGuardrailsTest(unittest.TestCase):
             preflight.index("Install ffmpeg for release check"),
             preflight.index("Release check"),
         )
-        self.assertEqual(
-            workflow_step(release, "Install ffmpeg for release check"),
-            "      - name: Install ffmpeg for release check\n"
-            "        run: bash scripts/ci/install-ffmpeg.sh",
-        )
-        self.assertLess(
-            release.index("Install ffmpeg for release check"),
-            release.index("Find verified reusable release check"),
-        )
+        self.assertNotIn("Install ffmpeg for release check", release)
 
     def test_release_publish_retry_uses_the_immutable_tag_publish_script(self) -> None:
         root = Path(__file__).resolve().parents[1]

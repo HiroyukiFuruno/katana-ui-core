@@ -34,6 +34,18 @@ fn split_pane_live_operations_update_core_ratio_state_and_body() {
         "focus=handle",
     );
 
+    assert_split_pane_keyboard_operation();
+
+    assert_split_pane_live_operation(
+        "split_pane_resize",
+        apply_split_pane_resize_for_audit,
+        "split_pane_resize",
+        "split_pane_ratio_changed",
+        "resize=40",
+    );
+}
+
+fn assert_split_pane_keyboard_operation() {
     let mut keyboard_state = StorybookWindowState {
         selected_page: SPLIT_PANE_PAGE,
         ..StorybookWindowState::default()
@@ -57,17 +69,12 @@ fn split_pane_live_operations_update_core_ratio_state_and_body() {
         keyboard_state.screen_state.last_event
     );
     assert_eq!("keyboard=58", keyboard_state.screen_state.state_label);
-    assert_eq!(58, keyboard_state.screen_state.split_pane.ratio_percent());
+    assert_eq!(
+        58,
+        keyboard_state.screen_state.live.split_pane.ratio_percent()
+    );
     let after = render_layout_window_state(&keyboard_state);
     assert!(component_body_pixel_diff(SPLIT_PANE_PAGE, &before, &after) > 0);
-
-    assert_split_pane_live_operation(
-        "split_pane_resize",
-        apply_split_pane_resize_for_audit,
-        "split_pane_resize",
-        "split_pane_ratio_changed",
-        "resize=40",
-    );
 }
 
 #[test]

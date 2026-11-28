@@ -1,5 +1,9 @@
 use super::*;
 use crate::atom::TextArea;
+use crate::molecule::command_chrome::{
+    CommandChromeSearchStrip, CommandChromeText, SearchControlStrings, SearchResultSummaryTemplate,
+};
+use crate::molecule::structured::SearchControlStrip;
 use crate::text_surface::{TextSurface, TextSurfaceProps, TextSurfaceViewport};
 
 #[test]
@@ -67,4 +71,59 @@ fn root_composition_propagates_a_real_text_surface_raster_failure() {
         matches!(&error, EguiTextCommandSurfaceError::Text(_)),
         "unexpected root composition error: {error:?}"
     );
+}
+
+#[test]
+fn root_composition_propagates_a_real_search_surface_raster_failure() {
+    let mut adapter = EguiTextCommandSurfaceAdapter::with_text_raster_config(
+        crate::text_raster::PlatformTextRasterConfig::default(),
+    )
+    .expect("default text raster configuration");
+    let props = TextSurfaceProps::new(
+        TextArea::new("missing-font-search").value("本文"),
+        Vec::new(),
+        TextSurfaceViewport::new(0, 0, 320, 180),
+    );
+    let mut surface = EguiTextCommandSurface::new(TextSurface::new(props));
+    surface.search = Some(CommandChromeSearchStrip::new(
+        SearchControlStrip::new("Search"),
+        search_strings(),
+    ));
+    let mut style = TextCommandSurfaceStyle::standard().expect("standard root style");
+    style.chrome_raster.font.size = f32::NAN;
+    let context = egui::Context::default();
+    let mut result = None;
+
+    crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
+        result = Some(adapter.show(ui, &mut surface, &style));
+    });
+
+    assert!(matches!(
+        result.expect("root composition result"),
+        Err(EguiTextCommandSurfaceError::Chrome(_))
+    ));
+}
+
+fn search_strings() -> SearchControlStrings {
+    let text = |value| CommandChromeText::new(value, value, value);
+    SearchControlStrings {
+        strip: text("Search"),
+        query: text("Query"),
+        replace: text("Replace"),
+        match_case: text("Match case"),
+        whole_word: text("Whole word"),
+        use_regex: text("Regex"),
+        previous: text("Previous"),
+        next: text("Next"),
+        replace_one: text("Replace"),
+        replace_all: text("Replace all"),
+        close: text("Close"),
+        result_summary: SearchResultSummaryTemplate {
+            empty: "None".to_owned(),
+            zero_results: "0".to_owned(),
+            single_result: "1".to_owned(),
+            indexed_result: "{active}/{count}".to_owned(),
+            count_results: "{count}".to_owned(),
+        },
+    }
 }

@@ -40,99 +40,101 @@ fn color_picker_report(option: ColorPickerSettingOption, state_id: &str) -> Sett
     }
 }
 
+const COLOR_PICKER_OPTIONS: &[ColorPickerSettingOption] = &[
+    ColorPickerSettingOption {
+        name: "color_picker.rgba",
+        value_type: "RgbaColor",
+        before: "64,128,255,204",
+        after: "72,136,240,188",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.value",
+        value_type: "String",
+        before: "rgba(64,128,255,204)",
+        after: "rgba(72,136,240,188)",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.open",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.hue",
+        value_type: "u16",
+        before: "214",
+        after: "226",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.alpha",
+        value_type: "u8",
+        before: "204",
+        after: "188",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.blending",
+        value_type: "ColorBlendingMode",
+        before: "Normal",
+        after: "Additive",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.color_area",
+        value_type: "ColorAreaMode",
+        before: "SaturationValue",
+        after: "HueSaturation",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.trigger_size",
+        value_type: "UiSize",
+        before: "Large",
+        after: "Small",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.title",
+        value_type: "String",
+        before: "Brand color",
+        after: "Accent color",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.rgba_mode",
+        value_type: "bool",
+        before: "true",
+        after: "false",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.panel_scale_percent",
+        value_type: "u8",
+        before: "75",
+        after: "100",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.trigger_border",
+        value_type: "bool",
+        before: "true",
+        after: "false",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.eyedropper_callback",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.readonly",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    ColorPickerSettingOption {
+        name: "color_picker.disabled",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+];
+
 fn color_picker_options() -> Vec<ColorPickerSettingOption> {
-    vec![
-        ColorPickerSettingOption {
-            name: "color_picker.rgba",
-            value_type: "RgbaColor",
-            before: "64,128,255,204",
-            after: "72,136,240,188",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.value",
-            value_type: "String",
-            before: "rgba(64,128,255,204)",
-            after: "rgba(72,136,240,188)",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.open",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.hue",
-            value_type: "u16",
-            before: "214",
-            after: "226",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.alpha",
-            value_type: "u8",
-            before: "204",
-            after: "188",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.blending",
-            value_type: "ColorBlendingMode",
-            before: "Normal",
-            after: "Additive",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.color_area",
-            value_type: "ColorAreaMode",
-            before: "SaturationValue",
-            after: "HueSaturation",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.trigger_size",
-            value_type: "UiSize",
-            before: "Large",
-            after: "Small",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.title",
-            value_type: "String",
-            before: "Brand color",
-            after: "Accent color",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.rgba_mode",
-            value_type: "bool",
-            before: "true",
-            after: "false",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.panel_scale_percent",
-            value_type: "u8",
-            before: "75",
-            after: "100",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.trigger_border",
-            value_type: "bool",
-            before: "true",
-            after: "false",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.eyedropper_callback",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.readonly",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        ColorPickerSettingOption {
-            name: "color_picker.disabled",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-    ]
+    COLOR_PICKER_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

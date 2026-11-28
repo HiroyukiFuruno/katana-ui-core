@@ -286,7 +286,7 @@ def add_option_page(root: Path, page: str, array_name: str, row: str) -> None:
     path = root / "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
     source = path.read_text(encoding="utf-8")
     path.write_text(
-        source.replace(
+        f"use super::storybook_ui_runtime_options::{array_name};\n" + source.replace(
             '"button" => &BUTTON_OPTIONS,',
             f'"button" => &BUTTON_OPTIONS, "{page}" => &{array_name},',
         ),

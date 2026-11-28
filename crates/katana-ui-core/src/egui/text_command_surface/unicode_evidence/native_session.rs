@@ -93,21 +93,10 @@ impl KucNativeUnicodeEvidenceSession {
         self.context.clone()
     }
 
-    pub fn run_frame(
+    fn observe_ime_events<'a>(
         &mut self,
-        input: egui::RawInput,
-    ) -> Result<KucNativeUnicodeEvidenceFrame, KucUnicodeColorGlyphEvidenceError> {
-        self.frame_serial = self.frame_serial.checked_add(1).ok_or_else(|| {
-            KucUnicodeColorGlyphEvidenceError::RootTrace("native frame serial overflow".into())
-        })?;
-        let mut rendered = Err(root_trace("native root frame missing"));
-        let style = surface::trace_style();
-        let mut full_output = self.context.run_ui(input, |ui| {
-            rendered = self.root.show(ui, &style).map_err(root_trace);
-        });
-        /* WHY: 表示は root compositor の RGBA を使うため、egui の texture delta はエラー経路でも明示的に消費する。 */
-        full_output.textures_delta.clear();
-        let output = rendered?;
+        output: &'a crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput,
+    ) -> Option<&'a str> {
         let mut committed = None;
         for event in &output.evidence_text.events {
             match event {
@@ -124,6 +113,25 @@ impl KucNativeUnicodeEvidenceSession {
                 _ => {}
             }
         }
+        committed
+    }
+
+    pub fn run_frame(
+        &mut self,
+        input: egui::RawInput,
+    ) -> Result<KucNativeUnicodeEvidenceFrame, KucUnicodeColorGlyphEvidenceError> {
+        self.frame_serial = self.frame_serial.checked_add(1).ok_or_else(|| {
+            KucUnicodeColorGlyphEvidenceError::RootTrace("native frame serial overflow".into())
+        })?;
+        let mut rendered = Err(root_trace("native root frame missing"));
+        let style = surface::trace_style();
+        let mut full_output = self.context.run_ui(input, |ui| {
+            rendered = self.root.show(ui, &style).map_err(root_trace);
+        });
+        /* WHY: 表示は root compositor の RGBA を使うため、egui の texture delta はエラー経路でも明示的に消費する。 */
+        full_output.textures_delta.clear();
+        let output = rendered?;
+        let committed = self.observe_ime_events(&output);
         let measured = if let Some(commit) = committed {
             if self.preedit.is_none() {
                 return Err(KucUnicodeColorGlyphEvidenceError::RootTrace(

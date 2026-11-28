@@ -12,7 +12,7 @@ const SECONDARY_INSTANCE: &str = "settings-list.secondary";
 #[test]
 fn settings_list_inspector_options_mutate_field_control_and_reset_semantic_state()
 -> Result<(), String> {
-    for &(setting, expected_state) in expected_states() {
+    for &(setting, expected_state) in EXPECTED_STATES {
         let mut state = page_state();
         let before = render_state(&state);
         click_option(&mut state, setting)?;
@@ -30,11 +30,31 @@ fn settings_list_inspector_options_mutate_field_control_and_reset_semantic_state
 fn settings_list_window_interaction_keeps_query_field_collapse_and_reset_instance_isolated()
 -> Result<(), String> {
     let mut state = page_state();
+    configure_primary_instance(&mut state)?;
+    let primary = state.screen_state.clone();
+
+    state.select_instance(SECONDARY_INSTANCE);
+    assert_eq!(0, state.screen_state.action_count);
+    assert_eq!("idle", state.screen_state.state_label);
+    assert!(!state.screen_state.live.settings_list.has_query_filter());
+    assert!(
+        !state
+            .screen_state
+            .live
+            .settings_list
+            .has_collapsed_chat_section()
+    );
+    assert!(!state.screen_state.live.settings_list.has_dirty_font_size());
+
     state.select_instance(PRIMARY_INSTANCE);
-    let before = render_state(&state);
+    assert_eq!(primary, state.screen_state);
+    Ok(())
+}
 
-    click_component(&mut state);
-
+fn configure_primary_instance(state: &mut StorybookWindowState) -> Result<(), String> {
+    state.select_instance(PRIMARY_INSTANCE);
+    let before = render_state(state);
+    click_component(state);
     assert_eq!(1, state.screen_state.action_count);
     assert_eq!(
         "settings_filter_update_collapse",
@@ -42,44 +62,28 @@ fn settings_list_window_interaction_keeps_query_field_collapse_and_reset_instanc
     );
     assert_eq!("settings_field_changed", state.screen_state.last_event);
     assert_eq!("dirty=font-size", state.screen_state.state_label);
-    assert!(state.screen_state.settings_list.has_dirty_font_size());
+    assert!(state.screen_state.live.settings_list.has_dirty_font_size());
     assert_eq!(
         "settings_update_field",
-        state.screen_state.settings_list.callback_action()
+        state.screen_state.live.settings_list.callback_action()
     );
-
-    click_option(&mut state, "settings_list.query")?;
-    assert!(state.screen_state.settings_list.has_query_filter());
-    click_option(&mut state, "settings_list.default_collapsed")?;
+    click_option(state, "settings_list.query")?;
+    assert!(state.screen_state.live.settings_list.has_query_filter());
+    click_option(state, "settings_list.default_collapsed")?;
     assert!(
         state
             .screen_state
+            .live
             .settings_list
             .has_collapsed_chat_section()
     );
-    click_option(&mut state, "settings_list.reset")?;
-    assert!(!state.screen_state.settings_list.has_dirty_font_size());
+    click_option(state, "settings_list.reset")?;
+    assert!(!state.screen_state.live.settings_list.has_dirty_font_size());
     assert_eq!(
         "settings_reset_field",
-        state.screen_state.settings_list.callback_action()
+        state.screen_state.live.settings_list.callback_action()
     );
-    let primary = state.screen_state.clone();
-    assert!(component_body_pixel_diff(PAGE, &before, &render_state(&state)) > 0);
-
-    state.select_instance(SECONDARY_INSTANCE);
-    assert_eq!(0, state.screen_state.action_count);
-    assert_eq!("idle", state.screen_state.state_label);
-    assert!(!state.screen_state.settings_list.has_query_filter());
-    assert!(
-        !state
-            .screen_state
-            .settings_list
-            .has_collapsed_chat_section()
-    );
-    assert!(!state.screen_state.settings_list.has_dirty_font_size());
-
-    state.select_instance(PRIMARY_INSTANCE);
-    assert_eq!(primary, state.screen_state);
+    assert!(component_body_pixel_diff(PAGE, &before, &render_state(state)) > 0);
     Ok(())
 }
 
@@ -93,7 +97,7 @@ fn settings_list_live_hover_focus_keyboard_and_scroll_use_core_actions() {
     assert_eq!("settings_hover_field", hover.screen_state.last_action);
     assert_eq!("hover_start", hover.screen_state.last_event);
     assert_eq!("hover=app.font-size", hover.screen_state.state_label);
-    assert!(hover.screen_state.settings_list.hovered);
+    assert!(hover.screen_state.live.settings_list.hovered);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
 
     let mut keyboard = page_state();
@@ -127,71 +131,69 @@ fn settings_list_live_hover_focus_keyboard_and_scroll_use_core_actions() {
     assert!(component_body_pixel_diff(PAGE, &before_scroll, &after_scroll) > 0);
 }
 
-fn expected_states() -> &'static [(&'static str, &'static str)] {
-    &[
-        (
-            "settings_list.label",
-            "settings_list.label=Workspace settings",
-        ),
-        ("settings_list.density", "settings_list.density=Compact"),
-        (
-            "settings_list.dirty_visualization",
-            "settings_list.dirty=Highlight",
-        ),
-        ("settings_list.query", "settings_list.query=format"),
-        ("settings_list.sections", "settings_list.sections=app+lint"),
-        (
-            "settings_list.section_label",
-            "settings_list.section.label=Editor",
-        ),
-        (
-            "settings_list.section_description",
-            "settings_list.section.description=visible",
-        ),
-        (
-            "settings_list.section_icon",
-            "settings_list.section.icon=gear",
-        ),
-        ("settings_list.field_count", "settings_list.field.count=5"),
-        (
-            "settings_list.section_footer",
-            "settings_list.section.footer=policy",
-        ),
-        (
-            "settings_list.section_collapsible",
-            "settings_list.section.collapsible=true",
-        ),
-        (
-            "settings_list.default_collapsed",
-            "settings_list.section.collapsed=true",
-        ),
-        (
-            "settings_list.field_label",
-            "settings_list.field.label=Font size",
-        ),
-        (
-            "settings_list.field_description",
-            "settings_list.field.description=visible",
-        ),
-        (
-            "settings_list.control_kind",
-            "settings_list.control.kind=Number",
-        ),
-        (
-            "settings_list.control_options",
-            "settings_list.control.options=4",
-        ),
-        (
-            "settings_list.custom_control",
-            "settings_list.control.custom=button",
-        ),
-        ("settings_list.set_value", "settings_list.value=changed"),
-        ("settings_list.reset", "settings_list.reset=default"),
-    ]
-}
+const EXPECTED_STATES: &[(&str, &str)] = &[
+    (
+        "settings_list.label",
+        "settings_list.label=Workspace settings",
+    ),
+    ("settings_list.density", "settings_list.density=Compact"),
+    (
+        "settings_list.dirty_visualization",
+        "settings_list.dirty=Highlight",
+    ),
+    ("settings_list.query", "settings_list.query=format"),
+    ("settings_list.sections", "settings_list.sections=app+lint"),
+    (
+        "settings_list.section_label",
+        "settings_list.section.label=Editor",
+    ),
+    (
+        "settings_list.section_description",
+        "settings_list.section.description=visible",
+    ),
+    (
+        "settings_list.section_icon",
+        "settings_list.section.icon=gear",
+    ),
+    ("settings_list.field_count", "settings_list.field.count=5"),
+    (
+        "settings_list.section_footer",
+        "settings_list.section.footer=policy",
+    ),
+    (
+        "settings_list.section_collapsible",
+        "settings_list.section.collapsible=true",
+    ),
+    (
+        "settings_list.default_collapsed",
+        "settings_list.section.collapsed=true",
+    ),
+    (
+        "settings_list.field_label",
+        "settings_list.field.label=Font size",
+    ),
+    (
+        "settings_list.field_description",
+        "settings_list.field.description=visible",
+    ),
+    (
+        "settings_list.control_kind",
+        "settings_list.control.kind=Number",
+    ),
+    (
+        "settings_list.control_options",
+        "settings_list.control.options=4",
+    ),
+    (
+        "settings_list.custom_control",
+        "settings_list.control.custom=button",
+    ),
+    ("settings_list.set_value", "settings_list.value=changed"),
+    ("settings_list.reset", "settings_list.reset=default"),
+];
 
 fn assert_settings_list_runtime(setting: &str, state: &StorybookWindowState) {
-    let settings_list = &state.screen_state.settings_list;
+    let settings_list = &state.screen_state.live.settings_list;
     let options = settings_list.option_state();
     match setting {
         "settings_list.label" => assert!(options.label_workspace),

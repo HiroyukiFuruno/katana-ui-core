@@ -17,7 +17,7 @@ impl KucDialogTarget {
     }
 
     pub(super) fn interaction_key(&self) -> String {
-        format!("{:016x}", egui::Id::new(self).value())
+        format!("{:016x}", egui::Id::unique(self).value())
     }
 }
 

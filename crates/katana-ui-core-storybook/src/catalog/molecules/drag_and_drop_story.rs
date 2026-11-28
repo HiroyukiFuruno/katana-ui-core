@@ -65,57 +65,73 @@ impl DragAndDropHarness {
 
 fn drag_and_drop_presets() -> [DragAndDropPreset; DRAG_AND_DROP_PRESET_COUNT] {
     [
-        DragAndDropPreset {
-            name: "reorder list",
-            payload: "katana-ui-core/list-row:item-02",
-            target: "list:item-04",
-            policy: DropPolicy::MoveAfter,
-            autoscroll: "edge=24 speed=medium",
-            keyboard_draggable: true,
-            target_enabled: true,
-            outcome: DragAndDropOutcome::Drop("reorder_list_drop"),
-        },
-        DragAndDropPreset {
-            name: "file drop",
-            payload: "os/file-list:3 files",
-            target: "drop-zone:imports",
-            policy: DropPolicy::CopyOutline,
-            autoscroll: "off",
-            keyboard_draggable: false,
-            target_enabled: true,
-            outcome: DragAndDropOutcome::Drop("file_drop_accept"),
-        },
-        DragAndDropPreset {
-            name: "tab reorder",
-            payload: molecule::CLOSEABLE_TAB_DRAG_TAG,
-            target: "tab:settings",
-            policy: DropPolicy::MoveBefore,
-            autoscroll: "edge=16 speed=slow",
-            keyboard_draggable: true,
-            target_enabled: true,
-            outcome: DragAndDropOutcome::Drop("tab_reorder_drop"),
-        },
-        DragAndDropPreset {
-            name: "attachment drop",
-            payload: "consumer/chat-attachment:image.png",
-            target: "composer:attachments",
-            policy: DropPolicy::CopyInside,
-            autoscroll: "edge=32 speed=fast",
-            keyboard_draggable: false,
-            target_enabled: true,
-            outcome: DragAndDropOutcome::Drop("attachment_drop_accept"),
-        },
-        DragAndDropPreset {
-            name: "keyboard drag",
-            payload: "katana-ui-core/list-row:item-01",
-            target: "list:item-03",
-            policy: DropPolicy::MoveAfter,
-            autoscroll: "edge=24 speed=keyboard",
-            keyboard_draggable: true,
-            target_enabled: false,
-            outcome: DragAndDropOutcome::Cancel("keyboard_drag_cancel"),
-        },
+        reorder_list_preset(),
+        file_drop_preset(),
+        tab_reorder_preset(),
+        attachment_drop_preset(),
+        keyboard_drag_preset(),
     ]
+}
+
+fn reorder_list_preset() -> DragAndDropPreset {
+    DragAndDropPreset {
+        name: "reorder list",
+        payload: "katana-ui-core/list-row:item-02",
+        target: "list:item-04",
+        policy: DropPolicy::MoveAfter,
+        autoscroll: "edge=24 speed=medium",
+        keyboard_draggable: true,
+        target_enabled: true,
+        outcome: DragAndDropOutcome::Drop("reorder_list_drop"),
+    }
+}
+fn file_drop_preset() -> DragAndDropPreset {
+    DragAndDropPreset {
+        name: "file drop",
+        payload: "os/file-list:3 files",
+        target: "drop-zone:imports",
+        policy: DropPolicy::CopyOutline,
+        autoscroll: "off",
+        keyboard_draggable: false,
+        target_enabled: true,
+        outcome: DragAndDropOutcome::Drop("file_drop_accept"),
+    }
+}
+fn tab_reorder_preset() -> DragAndDropPreset {
+    DragAndDropPreset {
+        name: "tab reorder",
+        payload: molecule::CLOSEABLE_TAB_DRAG_TAG,
+        target: "tab:settings",
+        policy: DropPolicy::MoveBefore,
+        autoscroll: "edge=16 speed=slow",
+        keyboard_draggable: true,
+        target_enabled: true,
+        outcome: DragAndDropOutcome::Drop("tab_reorder_drop"),
+    }
+}
+fn attachment_drop_preset() -> DragAndDropPreset {
+    DragAndDropPreset {
+        name: "attachment drop",
+        payload: "consumer/chat-attachment:image.png",
+        target: "composer:attachments",
+        policy: DropPolicy::CopyInside,
+        autoscroll: "edge=32 speed=fast",
+        keyboard_draggable: false,
+        target_enabled: true,
+        outcome: DragAndDropOutcome::Drop("attachment_drop_accept"),
+    }
+}
+fn keyboard_drag_preset() -> DragAndDropPreset {
+    DragAndDropPreset {
+        name: "keyboard drag",
+        payload: "katana-ui-core/list-row:item-01",
+        target: "list:item-03",
+        policy: DropPolicy::MoveAfter,
+        autoscroll: "edge=24 speed=keyboard",
+        keyboard_draggable: true,
+        target_enabled: false,
+        outcome: DragAndDropOutcome::Cancel("keyboard_drag_cancel"),
+    }
 }
 
 struct DragAndDropPreset {

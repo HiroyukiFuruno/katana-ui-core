@@ -8,6 +8,13 @@ const GROUP_CLOSE_INDEX: usize = 5;
 
 #[test]
 fn tabs_group_header_context_menu_toggles_collapse_through_core_action() -> Result<(), String> {
+    assert_group_rename_uses_rendered_id()?;
+    assert_group_rename_command()?;
+    assert_group_collapse_toggle()?;
+    Ok(())
+}
+
+fn assert_group_rename_uses_rendered_id() -> Result<(), String> {
     let mut id_route_state = tabs_state();
     open_group_context_menu(&mut id_route_state, "docs")?;
     id_route_state
@@ -28,7 +35,10 @@ fn tabs_group_header_context_menu_toggles_collapse_through_core_action() -> Resu
         id_route_state.screen_state.last_event
     );
     assert_eq!("Reference", group_by_id(&id_route_state, "docs")?.title);
+    Ok(())
+}
 
+fn assert_group_rename_command() -> Result<(), String> {
     let mut rename_state = tabs_state();
     open_group_context_menu(&mut rename_state, "docs")?;
     click_open_context_command(&mut rename_state, 0)?;
@@ -41,7 +51,10 @@ fn tabs_group_header_context_menu_toggles_collapse_through_core_action() -> Resu
         rename_state.screen_state.last_event
     );
     assert_eq!("Reference", group_by_id(&rename_state, "docs")?.title);
+    Ok(())
+}
 
+fn assert_group_collapse_toggle() -> Result<(), String> {
     let mut collapse_state = tabs_state();
     open_group_context_menu(&mut collapse_state, "docs")?;
     assert_eq!(

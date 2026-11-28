@@ -87,7 +87,7 @@ fn dynamic_array_editor_component_buttons_mutate_state_action_event_and_renderin
     assert_eq!("array_add", state.screen_state.last_action);
     assert_eq!("array_changed", state.screen_state.last_event);
     assert_eq!("rows=4", state.screen_state.state_label);
-    assert_eq!(4, state.screen_state.dynamic_array_editor.item_count());
+    assert_eq!(4, state.screen_state.live.dynamic_array_editor.item_count());
     assert_eq!("callback=add", state.screen_state.last_setting_value);
 
     let after = render::render_storybook_canvas_with_screen_state(
@@ -106,7 +106,7 @@ fn dynamic_array_editor_remove_and_reorder_are_real_component_operations() {
     assert!(click_component_control(&mut state, REMOVE_Y));
     assert_eq!("array_remove", state.screen_state.last_action);
     assert_eq!("rows=2", state.screen_state.state_label);
-    assert_eq!(2, state.screen_state.dynamic_array_editor.item_count());
+    assert_eq!(2, state.screen_state.live.dynamic_array_editor.item_count());
 
     assert!(click_component_control(&mut state, REORDER_Y));
     assert_eq!("array_reorder", state.screen_state.last_action);
@@ -114,7 +114,7 @@ fn dynamic_array_editor_remove_and_reorder_are_real_component_operations() {
     assert_eq!("order=2,1,3", state.screen_state.state_label);
     assert_eq!(
         "order=2,1,3",
-        state.screen_state.dynamic_array_editor.order_label()
+        state.screen_state.live.dynamic_array_editor.order_label()
     );
 }
 
@@ -181,7 +181,7 @@ fn dynamic_array_editor_inspector_options_mutate_component_contract() {
     assert_eq!("array.order=2,1,3", state.screen_state.state_label);
     assert_eq!(
         "order=2,1,3",
-        state.screen_state.dynamic_array_editor.order_label()
+        state.screen_state.live.dynamic_array_editor.order_label()
     );
 }
 

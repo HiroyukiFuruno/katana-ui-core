@@ -34,10 +34,10 @@ pub(super) fn split_pane(
 ) {
     let accent = if scenario.screen_state.has_widget_action()
         || scenario.screen_state.has_settings_override()
-        || scenario.screen_state.split_pane.focused()
-        || scenario.screen_state.split_pane.hovered()
-        || scenario.screen_state.split_pane.dragging()
-        || scenario.screen_state.split_pane.resized()
+        || scenario.screen_state.live.split_pane.focused()
+        || scenario.screen_state.live.split_pane.hovered()
+        || scenario.screen_state.live.split_pane.dragging()
+        || scenario.screen_state.live.split_pane.resized()
     {
         common::SUCCESS
     } else {
@@ -150,11 +150,12 @@ fn vertical_blocks(palette: &VisualPalette, accent: u32) -> [Block; SPLIT_BLOCK_
 }
 
 fn left_width_for(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.screen_state.split_pane.dragging()
-        || scenario.screen_state.split_pane.resized()
-        || scenario.screen_state.split_pane.ratio_percent() != DEFAULT_RATIO_PERCENT
+    if scenario.screen_state.live.split_pane.dragging()
+        || scenario.screen_state.live.split_pane.resized()
+        || scenario.screen_state.live.split_pane.ratio_percent() != DEFAULT_RATIO_PERCENT
     {
-        return PANEL_WIDTH * usize::from(scenario.screen_state.split_pane.ratio_percent()) / 100;
+        return PANEL_WIDTH * usize::from(scenario.screen_state.live.split_pane.ratio_percent())
+            / 100;
     }
     if scenario.preset_index == GAP_PRESET_INDEX {
         return m::PX_84;
@@ -184,9 +185,9 @@ fn left_width_for(scenario: ScenarioContext<'_>) -> usize {
 }
 
 fn handle_width_for(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.screen_state.split_pane.focused()
-        || scenario.screen_state.split_pane.hovered()
-        || scenario.screen_state.split_pane.dragging()
+    if scenario.screen_state.live.split_pane.focused()
+        || scenario.screen_state.live.split_pane.hovered()
+        || scenario.screen_state.live.split_pane.dragging()
     {
         return m::PX_10;
     }
@@ -218,7 +219,7 @@ pub(super) fn resize_handle_rect(origin_x: usize, origin_y: usize) -> LayoutRect
 }
 
 fn clamp_marker_width(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.screen_state.split_pane.resized() {
+    if scenario.screen_state.live.split_pane.resized() {
         return m::PX_20;
     }
     if scenario.preset_index == MIN_PRESET_INDEX {
@@ -248,7 +249,7 @@ mod tests {
         dragged.register_split_pane_action(SplitPaneStoryAction::Drag);
         let drag_scenario = ScenarioContext::for_test("split-pane", 0, &dragged);
         assert_eq!(
-            PANEL_WIDTH * usize::from(dragged.split_pane.ratio_percent()) / 100,
+            PANEL_WIDTH * usize::from(dragged.live.split_pane.ratio_percent()) / 100,
             left_width_for(drag_scenario)
         );
         assert_eq!(m::PX_10, handle_width_for(drag_scenario));

@@ -26,7 +26,9 @@ fn assert_input_events(class: GenericInteractionClass, input: &egui::RawInput) {
         GenericInteractionClass::Search | GenericInteractionClass::AccessibilityActivation => {
             assert!(input.events.is_empty());
         }
-        GenericInteractionClass::ViewportResize => assert!(input.events.is_empty()),
+        GenericInteractionClass::ViewportResize | GenericInteractionClass::Clipboard => {
+            assert!(input.events.is_empty())
+        }
     }
 }
 
@@ -43,6 +45,7 @@ fn all_generic_interaction_classes_map_to_input_and_viewport() {
         GenericInteractionClass::ContextMenu,
         GenericInteractionClass::AccessibilityActivation,
         GenericInteractionClass::ViewportResize,
+        GenericInteractionClass::Clipboard,
     ] {
         let input = raw_input(class);
         let expected_size = if class == GenericInteractionClass::ViewportResize {
@@ -145,10 +148,71 @@ fn public_error_messages_are_stable() {
             ConsumerArtifactPlanError::ReceiptCrossBind,
             "consumer artifact receipt is bound to another stage",
         ),
+        (
+            ConsumerArtifactPlanError::SearchNavigationRequiresSearchStage,
+            "search navigation requires a Search interaction stage",
+        ),
+        (
+            ConsumerArtifactPlanError::UnsupportedClipboardBinding,
+            "clipboard operation requires a Clipboard artifact stage",
+        ),
+        (
+            ConsumerArtifactPlanError::ClipboardPortRequired,
+            "clipboard artifact stage requires a host clipboard port",
+        ),
+        (
+            ConsumerArtifactPlanError::ClipboardPort("host rejected request".to_owned()),
+            "consumer artifact clipboard port failed: host rejected request",
+        ),
+        (
+            ConsumerArtifactPlanError::StaleClipboardResponse,
+            "consumer artifact clipboard response is stale or reused",
+        ),
     ];
     for (error, expected) in cases {
         assert_eq!(format!("{error}"), expected);
     }
+}
+
+#[test]
+fn clipboard_contract_values_retain_only_typed_metadata() {
+    let leaf = ConsumerArtifactLeafId::new("clipboard-contract").expect("leaf");
+    let request = ConsumerArtifactClipboardRequest::new(
+        leaf.clone(),
+        ConsumerArtifactClipboardOperation::Paste,
+        3,
+        8,
+        41,
+        7,
+    );
+    let receipt = ConsumerArtifactClipboardReceipt::new(
+        ConsumerArtifactClipboardOperation::Paste,
+        request.selection_start(),
+        request.selection_end(),
+        true,
+    );
+
+    assert_eq!(request.leaf(), &leaf);
+    assert_eq!(
+        request.operation(),
+        ConsumerArtifactClipboardOperation::Paste
+    );
+    assert_eq!(request.selection_start(), 3);
+    assert_eq!(request.selection_end(), 8);
+    assert_eq!(request.root_revision(), 41);
+    assert_eq!(request.nonce(), 7);
+    assert_eq!(receipt.selection_start(), 3);
+    assert_eq!(receipt.selection_end(), 8);
+    assert!(receipt.document_changed());
+}
+
+#[test]
+fn rejected_clipboard_port_error_preserves_the_host_message() {
+    let error = ConsumerArtifactClipboardPortError::rejected("clipboard permission denied");
+
+    assert_eq!(error.to_string(), "clipboard permission denied");
+    let source: &dyn std::error::Error = &error;
+    assert_eq!(source.to_string(), "clipboard permission denied");
 }
 
 mod manifest;
@@ -225,3 +289,6 @@ fn stage_binding_can_define_distinct_action_target() {
 
     assert_eq!(binding.action_target(), "toolbar-action-a");
 }
+
+#[path = "format_error_tests.rs"]
+mod format_error_tests;

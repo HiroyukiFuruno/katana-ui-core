@@ -18,6 +18,7 @@ const PROGRESS_THUMBNAIL_WIDTH: usize = 28;
 pub(super) fn attachment_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .attachment_chip
         .focused
@@ -43,6 +44,7 @@ pub(super) fn kind_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) 
 pub(super) fn progress_fill(scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .attachment_chip
         .retried
@@ -77,6 +79,7 @@ pub(super) fn progress_width(scenario: ScenarioContext<'_>) -> usize {
 pub(super) fn retry_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .attachment_chip
         .hovered

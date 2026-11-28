@@ -35,76 +35,10 @@ pub(in crate::visual) fn scenarios(page: &'static str) -> Vec<StorybookLiveInter
 }
 
 fn text_keyboard_paste_scenario(page: &'static str) -> StorybookLiveInteractionScenario {
-    let mut state = page_state(page);
-    state.clipboard_text = "文".to_string();
     match page {
-        "text-input" => {
-            state
-                .screen_state
-                .register_text_input_focus_for("text-input.preview", "abcdef", false);
-            state.screen_state.set_text_input_selection_for(
-                "text-input.preview",
-                TEXT_INPUT_PASTE_SELECTION_START,
-                TEXT_INPUT_PASTE_SELECTION_END,
-            );
-            let pasted = apply_text_paste_shortcut_for_audit(&mut state);
-            let passed = pasted
-                && state.screen_state.text_input_value() == "a文ef"
-                && state.screen_state.last_action == "text_input_paste"
-                && state.screen_state.last_event == "clipboard_paste";
-            scenario(
-                page,
-                "text_keyboard_paste",
-                "keyboard",
-                pasted,
-                passed,
-                0,
-                &state,
-            )
-        }
-        "text-area" => {
-            state
-                .screen_state
-                .register_text_area_focus_for("text-area.preview", false, false);
-            state
-                .screen_state
-                .set_text_area_value_for("text-area.preview", "A日🔷b");
-            state.screen_state.set_text_area_selection_for(
-                "text-area.preview",
-                TEXT_AREA_PASTE_SELECTION_START,
-                TEXT_AREA_PASTE_SELECTION_END,
-            );
-            let pasted = apply_text_paste_shortcut_for_audit(&mut state);
-            let passed = pasted
-                && state.screen_state.text_area_value() == "A文b"
-                && state.screen_state.last_action == "text_area_paste"
-                && state.screen_state.last_event == "clipboard_paste";
-            scenario(
-                page,
-                "text_keyboard_paste",
-                "keyboard",
-                pasted,
-                passed,
-                0,
-                &state,
-            )
-        }
-        "text" => {
-            let pasted = apply_text_paste_shortcut_for_audit(&mut state);
-            let passed = !pasted
-                && state.screen_state.last_action == "none"
-                && state.screen_state.last_event == "none";
-            state.clipboard_text.clear();
-            scenario(
-                page,
-                "text_keyboard_paste",
-                "keyboard",
-                pasted,
-                passed,
-                0,
-                &state,
-            )
-        }
+        "text-input" => text_input_paste_scenario(page),
+        "text-area" => text_area_paste_scenario(page),
+        "text" => non_editable_text_paste_scenario(page),
         _ => scenario(
             page,
             "text_keyboard_paste",
@@ -112,9 +46,85 @@ fn text_keyboard_paste_scenario(page: &'static str) -> StorybookLiveInteractionS
             false,
             false,
             0,
-            &state,
+            &page_state(page),
         ),
     }
+}
+
+fn text_input_paste_scenario(page: &'static str) -> StorybookLiveInteractionScenario {
+    let mut state = page_state(page);
+    state.clipboard_text = "文".to_string();
+    state
+        .screen_state
+        .register_text_input_focus_for("text-input.preview", "abcdef", false);
+    state.screen_state.set_text_input_selection_for(
+        "text-input.preview",
+        TEXT_INPUT_PASTE_SELECTION_START,
+        TEXT_INPUT_PASTE_SELECTION_END,
+    );
+    let pasted = apply_text_paste_shortcut_for_audit(&mut state);
+    let passed = pasted
+        && state.screen_state.text_input_value() == "a文ef"
+        && state.screen_state.last_action == "text_input_paste"
+        && state.screen_state.last_event == "clipboard_paste";
+    scenario(
+        page,
+        "text_keyboard_paste",
+        "keyboard",
+        pasted,
+        passed,
+        0,
+        &state,
+    )
+}
+
+fn text_area_paste_scenario(page: &'static str) -> StorybookLiveInteractionScenario {
+    let mut state = page_state(page);
+    state.clipboard_text = "文".to_string();
+    state
+        .screen_state
+        .register_text_area_focus_for("text-area.preview", false, false);
+    state
+        .screen_state
+        .set_text_area_value_for("text-area.preview", "A日🔷b");
+    state.screen_state.set_text_area_selection_for(
+        "text-area.preview",
+        TEXT_AREA_PASTE_SELECTION_START,
+        TEXT_AREA_PASTE_SELECTION_END,
+    );
+    let pasted = apply_text_paste_shortcut_for_audit(&mut state);
+    let passed = pasted
+        && state.screen_state.text_area_value() == "A文b"
+        && state.screen_state.last_action == "text_area_paste"
+        && state.screen_state.last_event == "clipboard_paste";
+    scenario(
+        page,
+        "text_keyboard_paste",
+        "keyboard",
+        pasted,
+        passed,
+        0,
+        &state,
+    )
+}
+
+fn non_editable_text_paste_scenario(page: &'static str) -> StorybookLiveInteractionScenario {
+    let mut state = page_state(page);
+    state.clipboard_text = "文".to_string();
+    let pasted = apply_text_paste_shortcut_for_audit(&mut state);
+    let passed = !pasted
+        && state.screen_state.last_action == "none"
+        && state.screen_state.last_event == "none";
+    state.clipboard_text.clear();
+    scenario(
+        page,
+        "text_keyboard_paste",
+        "keyboard",
+        pasted,
+        passed,
+        0,
+        &state,
+    )
 }
 
 fn text_drag_selection_scenario(page: &'static str) -> StorybookLiveInteractionScenario {
@@ -285,15 +295,26 @@ mod tests {
 
     #[test]
     fn selectable_text_lookup_and_pixel_diff_cover_empty_and_fallback_paths() {
+        assert_empty_selection_paths();
+        assert_selection_pixel_diff();
+        assert_fallback_text_run_selection();
+        assert_rectangle_overlap_boundaries();
+    }
+
+    fn assert_empty_selection_paths() {
         let blank = Canvas::new(16, 16, 0);
         assert!(first_selectable_text_rect("button", &blank).is_none());
         assert_eq!(EMPTY_SELECTION_RECT, selectable_text_rect("button", &blank));
         assert_eq!(0, selection_pixel_diff("button", &blank, &blank));
+    }
 
+    fn assert_selection_pixel_diff() {
         let before = Canvas::new(16, 16, 0);
         let after = Canvas::new(16, 16, 1);
         assert_eq!(16 * 16, selection_pixel_diff("button", &before, &after));
+    }
 
+    fn assert_fallback_text_run_selection() {
         let mut fallback = Canvas::new(16, 16, 0);
         fallback.record_text_run("fallback", 0, 0, 8, 8);
         assert_eq!(
@@ -306,7 +327,9 @@ mod tests {
             first_selectable_text_rect("button", &fallback)
                 .kuc_expect("fallback text run must be selectable")
         );
+    }
 
+    fn assert_rectangle_overlap_boundaries() {
         assert!(rect_overlaps(
             LayoutRect {
                 x: 0,

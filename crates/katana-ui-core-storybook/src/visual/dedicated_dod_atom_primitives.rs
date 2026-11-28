@@ -5,6 +5,10 @@ use super::palette::VisualPalette;
 use super::render_context::ScenarioContext;
 use super::text::TextRenderer;
 
+#[path = "dedicated_dod_atom_text_grid_content.rs"]
+mod text_grid_content;
+use text_grid_content::TextGridContent;
+
 const THEME_LIGHT_PRESET_INDEX: usize = 1;
 const THEME_CONTRAST_PRESET_INDEX: usize = 2;
 const THEME_ACCENT_PRESET_INDEX: usize = 3;
@@ -16,15 +20,10 @@ const CONTRAST_BACKGROUND: u32 = 0x111827;
 const CONTRAST_SURFACE: u32 = 0x4338ca;
 const CONTRAST_PANEL: u32 = 0xf59e0b;
 const CONTRAST_BORDER: u32 = 0xef4444;
-const TEXT_MIXED_SCRIPT_PRESET_INDEX: usize = 1;
-const TEXT_EMPTY_PRESET_INDEX: usize = 2;
-const TEXT_THEME_COLOR_PRESET_INDEX: usize = 3;
-const TEXT_WRAP_PRESET_INDEX: usize = 4;
-const TEXT_COLOR_TOKEN_PRESET_INDEX: usize = 5;
-const TEXT_LINE_METRICS_PRESET_INDEX: usize = 6;
-const TEXT_VERTICAL_CENTER_PRESET_INDEX: usize = 7;
-const TEXT_RICH_SPANS_PRESET_INDEX: usize = 8;
-
+const TEXT_GRID_BLOCK_COUNT: usize = 4;
+const TEXT_GRID_LABEL_COUNT: usize = 9;
+const TEXT_GRID_PRIMARY_LABEL_COUNT: usize = 6;
+const TEXT_GRID_FOOTER_LABEL_COUNT: usize = 3;
 pub(super) fn theme(
     canvas: &mut Canvas,
     text: &TextRenderer,
@@ -34,10 +33,14 @@ pub(super) fn theme(
     y: usize,
 ) {
     let uses_success_accent = scenario.screen_state.has_settings_override()
-        || scenario.screen_state.theme_tokens.hovered()
-        || scenario.screen_state.theme_tokens.focused()
-        || scenario.screen_state.theme_tokens.keyboard_selected_light()
-        || scenario.screen_state.theme_tokens.resized();
+        || scenario.screen_state.live.theme_tokens.hovered()
+        || scenario.screen_state.live.theme_tokens.focused()
+        || scenario
+            .screen_state
+            .live
+            .theme_tokens
+            .keyboard_selected_light()
+        || scenario.screen_state.live.theme_tokens.resized();
     let accent = if uses_success_accent {
         common::SUCCESS
     } else if scenario.preset_index == THEME_ACCENT_PRESET_INDEX {
@@ -101,46 +104,60 @@ fn theme_preview_tokens(
             common::SUCCESS,
             "preset: accent override",
         ),
-        _ if scenario.screen_state.theme_tokens.keyboard_selected_light() => (
+        _ => interactive_theme_preview_tokens(palette, scenario),
+    }
+}
+
+fn interactive_theme_preview_tokens(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> (u32, u32, u32, u32, u32, &'static str) {
+    let theme = &scenario.screen_state.live.theme_tokens;
+    if theme.keyboard_selected_light() {
+        (
             LIGHT_BACKGROUND,
             LIGHT_SURFACE,
             LIGHT_PANEL,
             LIGHT_BORDER,
             common::SUCCESS,
             "keyboard: light token",
-        ),
-        _ if scenario.screen_state.theme_tokens.resized() => (
+        )
+    } else if theme.resized() {
+        (
             palette.background,
             palette.surface,
             palette.panel,
             palette.border,
             common::WARN,
             "resize: spacing token",
-        ),
-        _ if scenario.screen_state.theme_tokens.focused() => (
+        )
+    } else if theme.focused() {
+        (
             palette.background,
             palette.surface,
             palette.panel,
             common::SUCCESS,
             common::TOKEN,
             "focus: token swatch",
-        ),
-        _ if scenario.screen_state.theme_tokens.hovered() => (
+        )
+    } else if theme.hovered() {
+        (
             palette.background,
             palette.surface,
             palette.panel,
             palette.border,
             common::SUCCESS,
             "hover: accent token",
-        ),
-        _ => (
+        )
+    } else {
+        (
             palette.background,
             palette.surface,
             palette.panel,
             palette.border,
             common::TOKEN,
             "theme action: light -> dark",
-        ),
+        )
     }
 }
 pub(super) fn text_grid(
@@ -151,88 +168,89 @@ pub(super) fn text_grid(
     x: usize,
     y: usize,
 ) {
-    let heading_color = if scenario.screen_state.has_settings_override() {
-        palette.accent
-    } else {
-        palette.text
-    };
-    let body_value = match scenario.preset_index {
-        TEXT_MIXED_SCRIPT_PRESET_INDEX => "日本語 Body 🔷",
-        TEXT_EMPTY_PRESET_INDEX => "",
-        TEXT_THEME_COLOR_PRESET_INDEX => "Theme color",
-        TEXT_WRAP_PRESET_INDEX => "Wrapped body line",
-        TEXT_COLOR_TOKEN_PRESET_INDEX => "Accent token",
-        TEXT_LINE_METRICS_PRESET_INDEX => "Line height 18",
-        TEXT_VERTICAL_CENTER_PRESET_INDEX => "Centered text",
-        TEXT_RICH_SPANS_PRESET_INDEX => "Bold + code span",
-        _ => "本文 Body",
-    };
-    let body_color = if scenario.preset_index == TEXT_THEME_COLOR_PRESET_INDEX
-        || scenario.preset_index == TEXT_COLOR_TOKEN_PRESET_INDEX
-    {
-        palette.accent
-    } else {
-        palette.text
-    };
-    let code_value = match scenario.preset_index {
-        TEXT_EMPTY_PRESET_INDEX => "empty string is visible",
-        TEXT_WRAP_PRESET_INDEX => "wrap: soft -> hard",
-        TEXT_LINE_METRICS_PRESET_INDEX => "baseline: +2 px",
-        TEXT_VERTICAL_CENTER_PRESET_INDEX => "centered: true",
-        TEXT_RICH_SPANS_PRESET_INDEX => "span[0]=strong span[1]=code",
-        _ => "let value = \"日本語\";",
-    };
-    let code_fill = if scenario.preset_index == TEXT_WRAP_PRESET_INDEX
-        || scenario.preset_index == TEXT_RICH_SPANS_PRESET_INDEX
-    {
-        palette.accent
-    } else {
-        palette.code_background
-    };
-    let label_color = palette.muted;
-    let code_color = if scenario.preset_index == TEXT_COLOR_TOKEN_PRESET_INDEX {
-        palette.accent
-    } else {
-        palette.text
-    };
-    let body_y = if scenario.preset_index == TEXT_LINE_METRICS_PRESET_INDEX {
-        m::PX_48
-    } else {
-        m::PX_45
-    };
-    let body_size = if scenario.preset_index == TEXT_LINE_METRICS_PRESET_INDEX {
-        m::FONT_13
-    } else {
-        m::FONT_10
-    };
+    let content = TextGridContent::from(palette, scenario);
     common::preview(
         canvas,
         text,
         palette,
         Rect::new(x, y, m::PX_0, m::PX_0),
         "Text roles / mixed script",
-        &[
-            Block::new(m::PX_16, m::PX_30, m::PX_66, m::PX_12, code_fill),
-            Block::new(m::PX_16, m::PX_44, m::PX_66, m::PX_12, code_fill),
-            Block::new(m::PX_16, m::PX_58, m::PX_66, m::PX_12, code_fill),
-            Block::new(m::PX_16, m::PX_72, m::PX_66, m::PX_12, code_fill),
-        ],
-        &[
-            TextSpec::new(m::PX_22, m::PX_32, m::FONT_8, label_color, "heading"),
-            TextSpec::new(m::PX_92, m::PX_31, m::FONT_13, heading_color, "Heading"),
-            TextSpec::new(m::PX_22, m::PX_46, m::FONT_8, label_color, "body"),
-            TextSpec::new(m::PX_92, body_y, body_size, body_color, body_value),
-            TextSpec::new(m::PX_22, m::PX_60, m::FONT_8, label_color, "code"),
-            TextSpec::new(m::PX_92, m::PX_59, m::FONT_9, code_color, code_value),
-            TextSpec::new(m::PX_22, m::PX_74, m::FONT_8, label_color, "muted"),
-            TextSpec::new(m::PX_92, m::PX_73, m::FONT_9, palette.muted, "Muted UI 🔷"),
-            TextSpec::new(
-                m::PX_16,
-                m::PX_96,
-                m::FONT_8,
-                palette.muted,
-                "English / 日本語 / emoji aligned",
-            ),
-        ],
+        &text_grid_blocks(content.code_fill),
+        &text_grid_labels(palette, &content),
     );
+}
+
+fn text_grid_blocks(code_fill: u32) -> [Block; TEXT_GRID_BLOCK_COUNT] {
+    [
+        Block::new(m::PX_16, m::PX_30, m::PX_66, m::PX_12, code_fill),
+        Block::new(m::PX_16, m::PX_44, m::PX_66, m::PX_12, code_fill),
+        Block::new(m::PX_16, m::PX_58, m::PX_66, m::PX_12, code_fill),
+        Block::new(m::PX_16, m::PX_72, m::PX_66, m::PX_12, code_fill),
+    ]
+}
+
+fn text_grid_labels(
+    palette: &VisualPalette,
+    content: &TextGridContent,
+) -> [TextSpec; TEXT_GRID_LABEL_COUNT] {
+    let [heading_label, heading, body_label, body, code_label, code] =
+        text_grid_primary_labels(palette, content);
+    let [muted_label, muted, footer] = text_grid_footer_labels(palette);
+    [
+        heading_label,
+        heading,
+        body_label,
+        body,
+        code_label,
+        code,
+        muted_label,
+        muted,
+        footer,
+    ]
+}
+
+fn text_grid_primary_labels(
+    palette: &VisualPalette,
+    content: &TextGridContent,
+) -> [TextSpec; TEXT_GRID_PRIMARY_LABEL_COUNT] {
+    [
+        TextSpec::new(m::PX_22, m::PX_32, m::FONT_8, palette.muted, "heading"),
+        TextSpec::new(
+            m::PX_92,
+            m::PX_31,
+            m::FONT_13,
+            content.heading_color,
+            "Heading",
+        ),
+        TextSpec::new(m::PX_22, m::PX_46, m::FONT_8, palette.muted, "body"),
+        TextSpec::new(
+            m::PX_92,
+            content.body_y,
+            content.body_size,
+            content.body_color,
+            content.body_value,
+        ),
+        TextSpec::new(m::PX_22, m::PX_60, m::FONT_8, palette.muted, "code"),
+        TextSpec::new(
+            m::PX_92,
+            m::PX_59,
+            m::FONT_9,
+            content.code_color,
+            content.code_value,
+        ),
+    ]
+}
+
+fn text_grid_footer_labels(palette: &VisualPalette) -> [TextSpec; TEXT_GRID_FOOTER_LABEL_COUNT] {
+    [
+        TextSpec::new(m::PX_22, m::PX_74, m::FONT_8, palette.muted, "muted"),
+        TextSpec::new(m::PX_92, m::PX_73, m::FONT_9, palette.muted, "Muted UI 🔷"),
+        TextSpec::new(
+            m::PX_16,
+            m::PX_96,
+            m::FONT_8,
+            palette.muted,
+            "English / 日本語 / emoji aligned",
+        ),
+    ]
 }

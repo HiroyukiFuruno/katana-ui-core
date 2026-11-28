@@ -14,6 +14,7 @@ const TALL_BUTTON_SIZE: usize = 18;
 pub(super) fn chrome_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .window_control
         .focused
@@ -29,6 +30,7 @@ pub(super) fn chrome_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>
 pub(super) fn close_fill(scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .window_control
         .pressed_close
@@ -47,6 +49,7 @@ pub(super) fn close_fill(scenario: ScenarioContext<'_>) -> u32 {
 pub(super) fn minimize_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .window_control
         .hover_visible
@@ -62,6 +65,7 @@ pub(super) fn minimize_fill(palette: &VisualPalette, scenario: ScenarioContext<'
 pub(super) fn maximize_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .window_control
         .keyboard_restore

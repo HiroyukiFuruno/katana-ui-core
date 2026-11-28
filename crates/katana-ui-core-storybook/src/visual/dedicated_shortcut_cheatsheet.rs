@@ -41,6 +41,8 @@ const SHORTCUT_STATUS_X: usize = STATUS_X + STATUS_GAP * SHORTCUT_STATUS_INDEX;
 const TOKEN_TEXT_Y_OFFSET: usize = 5;
 const BLOCK_COUNT: usize = 7;
 const LABEL_COUNT: usize = 10;
+const CONTENT_LABEL_COUNT: usize = 6;
+const STATUS_LABEL_COUNT: usize = 4;
 
 pub(super) fn shortcut_cheatsheet(
     canvas: &mut Canvas,
@@ -63,59 +65,108 @@ pub(super) fn shortcut_cheatsheet(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            FILTER_X,
-            FILTER_Y,
-            FILTER_WIDTH,
-            FILTER_HEIGHT,
-            filter_fill(palette, scenario),
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            LEFT_GROUP_X,
-            GROUP_Y,
-            GROUP_WIDTH,
-            GROUP_HEIGHT,
-            palette.panel,
-        ),
-        Block::outlined(
-            RIGHT_GROUP_X,
-            GROUP_Y,
-            GROUP_WIDTH,
-            GROUP_HEIGHT,
-            secondary_panel_fill(palette, scenario),
-        ),
-        Block::new(
-            LEFT_GROUP_X + ROW_X_OFFSET,
-            GROUP_Y + ROW_Y_OFFSET,
-            ROW_WIDTH,
-            ROW_HEIGHT,
-            primary_row_fill(palette, scenario),
-        ),
-        Block::new(
-            RIGHT_GROUP_X + ROW_X_OFFSET,
-            GROUP_Y + ROW_Y_OFFSET,
-            ROW_WIDTH,
-            ROW_HEIGHT,
-            palette.surface,
-        ),
-        Block::new(
-            RAIL_X,
-            GROUP_Y,
-            RAIL_WIDTH,
-            GROUP_HEIGHT,
-            layout_rail_fill(palette, scenario),
-        ),
+        filter_field(palette, scenario),
+        surface_token(palette),
+        left_group(palette),
+        right_group(palette, scenario),
+        left_row(palette, scenario),
+        right_row(palette),
+        layout_rail(palette, scenario),
     ]
 }
 
+fn filter_field(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        FILTER_X,
+        FILTER_Y,
+        FILTER_WIDTH,
+        FILTER_HEIGHT,
+        filter_fill(palette, scenario),
+    )
+}
+
+fn surface_token(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn left_group(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        LEFT_GROUP_X,
+        GROUP_Y,
+        GROUP_WIDTH,
+        GROUP_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn right_group(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        RIGHT_GROUP_X,
+        GROUP_Y,
+        GROUP_WIDTH,
+        GROUP_HEIGHT,
+        secondary_panel_fill(palette, scenario),
+    )
+}
+
+fn left_row(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        LEFT_GROUP_X + ROW_X_OFFSET,
+        GROUP_Y + ROW_Y_OFFSET,
+        ROW_WIDTH,
+        ROW_HEIGHT,
+        primary_row_fill(palette, scenario),
+    )
+}
+
+fn right_row(palette: &VisualPalette) -> Block {
+    Block::new(
+        RIGHT_GROUP_X + ROW_X_OFFSET,
+        GROUP_Y + ROW_Y_OFFSET,
+        ROW_WIDTH,
+        ROW_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn layout_rail(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        RAIL_X,
+        GROUP_Y,
+        RAIL_WIDTH,
+        GROUP_HEIGHT,
+        layout_rail_fill(palette, scenario),
+    )
+}
+
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
+    let [filter, token, editing, format, navigation, palette_command] =
+        shortcut_content_labels(palette, scenario);
+    let [layout, result, state, shortcut] = shortcut_status_labels(palette, scenario);
+    [
+        filter,
+        token,
+        editing,
+        format,
+        navigation,
+        palette_command,
+        layout,
+        result,
+        state,
+        shortcut,
+    ]
+}
+
+fn shortcut_content_labels(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [TextSpec; CONTENT_LABEL_COUNT] {
     [
         TextSpec::new(
             FILTER_X + TEXT_X_OFFSET,
@@ -159,6 +210,14 @@ fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; 
             palette.text,
             "Command palette",
         ),
+    ]
+}
+
+fn shortcut_status_labels(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [TextSpec; STATUS_LABEL_COUNT] {
+    [
         TextSpec::new(
             STATUS_X,
             STATUS_Y,

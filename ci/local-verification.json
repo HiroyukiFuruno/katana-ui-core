@@ -1,0 +1,42 @@
+{
+  "actual_head_sha": "c0c1c99cf4ade661ea8463bf3ab06c647383f34b",
+  "created_at": "2026-11-28T20:25:05Z",
+  "input_digest": "bd5f4acdbecf259b7e6703e8051dd3f3319ee6ac6cc33ca5e307b6b4ce2eec80",
+  "input_digest_after": "bd5f4acdbecf259b7e6703e8051dd3f3319ee6ac6cc33ca5e307b6b4ce2eec80",
+  "input_digest_before": "bd5f4acdbecf259b7e6703e8051dd3f3319ee6ac6cc33ca5e307b6b4ce2eec80",
+  "local_context": {
+    "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+    "cargo_build_jobs": "2",
+    "cargo_build_target": null,
+    "cargo_encoded_rustflags": null,
+    "cargo_profile_dev_debug": null,
+    "cargo_profile_dev_debug_assertions": null,
+    "cargo_profile_dev_opt_level": null,
+    "cargo_profile_dev_overflow_checks": null,
+    "cargo_profile_test_debug": null,
+    "cargo_profile_test_debug_assertions": null,
+    "cargo_profile_test_opt_level": null,
+    "cargo_profile_test_overflow_checks": null,
+    "platform": "darwin",
+    "python": "3.14.3",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "rustflags": null,
+    "rustup_toolchain": "1.100.0"
+  },
+  "pipeline": [
+    {
+      "command": [
+        "rtk",
+        "proxy",
+        "just",
+        "local-verification-pipeline"
+      ],
+      "exit_code": 0,
+      "finished_at": "2026-11-28T20:25:02Z",
+      "name": "local-verification-pipeline",
+      "started_at": "2026-11-28T20:17:34Z"
+    }
+  ],
+  "schema_version": 1,
+  "worktree_clean": true
+}

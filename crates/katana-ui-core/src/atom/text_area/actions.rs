@@ -1,84 +1,11 @@
-use super::events::TextAreaCompositionState;
+use super::actions_types::{TextAreaAction, TextAreaKeyChord};
 use super::options::{newline_chord, submit_chord};
 use super::{
-    TextArea, TextAreaCompositionPhase, TextAreaEvent, TextAreaSelection, TextAreaState,
-    TextAreaTabBehavior, TextAreaValidationError,
+    TextArea, TextAreaEvent, TextAreaNewlineKey, TextAreaSelection, TextAreaState,
+    TextAreaSubmitKey, TextAreaTabBehavior, TextAreaValidationError,
 };
 use crate::render_model::UiStateId;
 use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextAreaKey {
-    Enter,
-    Tab,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TextAreaKeyChord {
-    pub key: TextAreaKey,
-    pub shift: bool,
-    pub primary_modifier: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextAreaCaretMove {
-    PreviousGrapheme,
-    NextGrapheme,
-    Start,
-    End,
-    To(usize),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TextAreaResizeDelta {
-    pub width_delta: u16,
-    pub height_delta: u16,
-}
-
-impl TextAreaResizeDelta {
-    #[must_use]
-    pub const fn new(width_delta: u16, height_delta: u16) -> Self {
-        Self {
-            width_delta,
-            height_delta,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextAreaAction {
-    Type(String),
-    Submit,
-    InsertNewline,
-    Clear,
-    MoveCaret(TextAreaCaretMove),
-    Select(TextAreaSelection),
-    ImeComposition(TextAreaCompositionState),
-    ImeCommit(String),
-    DeleteBackward,
-    Resize(TextAreaResizeDelta),
-}
-
-impl TextAreaAction {
-    #[must_use]
-    pub fn composition(
-        phase: TextAreaCompositionPhase,
-        preedit: impl Into<String>,
-        caret: usize,
-    ) -> Self {
-        Self::ImeComposition(TextAreaCompositionState::new(phase, preedit, caret))
-    }
-
-    #[must_use]
-    pub fn ime_commit(value: impl Into<String>) -> Self {
-        Self::ImeCommit(value.into())
-    }
-
-    #[must_use]
-    pub const fn resize(width_delta: u16, height_delta: u16) -> Self {
-        Self::Resize(TextAreaResizeDelta::new(width_delta, height_delta))
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextAreaActionOutcome {
@@ -95,7 +22,16 @@ impl TextArea {
             return false;
         }
         self.state.state_id = value;
+        self.invalidate_composition_binding();
         true
+    }
+
+    pub(crate) fn invalidate_composition_binding(&mut self) {
+        self.discard_stale_ime_commit |= self.state.composition.take().is_some();
+    }
+
+    pub(crate) fn consume_stale_ime_commit(&mut self) -> bool {
+        std::mem::take(&mut self.discard_stale_ime_commit)
     }
 
     /// Updates a controlled value without treating it as user input.
@@ -124,16 +60,25 @@ impl TextArea {
         readonly: bool,
         disabled: bool,
         ime_enabled: bool,
+        submit_key: TextAreaSubmitKey,
+        newline_key: TextAreaNewlineKey,
+        tab_behavior: TextAreaTabBehavior,
     ) -> bool {
         let changed = self.options.readonly != readonly
             || self.options.disabled != disabled
-            || self.options.ime_enabled != ime_enabled;
+            || self.options.ime_enabled != ime_enabled
+            || self.options.submit_key != submit_key
+            || self.options.newline_key != newline_key
+            || self.options.tab_behavior != tab_behavior;
         if !changed {
             return false;
         }
         self.options.readonly = readonly;
         self.options.disabled = disabled;
         self.options.ime_enabled = ime_enabled;
+        self.options.submit_key = submit_key;
+        self.options.newline_key = newline_key;
+        self.options.tab_behavior = tab_behavior;
         self.state.readonly = readonly;
         self.state.disabled = disabled;
         changed
@@ -177,6 +122,10 @@ impl TextArea {
 
     #[must_use]
     pub fn apply_text_area_action(&mut self, action: TextAreaAction) -> TextAreaActionOutcome {
+        if matches!(&action, TextAreaAction::ImeCommit(_)) && self.consume_stale_ime_commit() {
+            /* WHY: policyが本文変更を拒否しても、旧bindingのIME終端は隔離を解除する。 */
+            return TextAreaActionOutcome::ignored(self.state.clone());
+        }
         if self.suppresses(&action) {
             return TextAreaActionOutcome::ignored(self.state.clone());
         }
@@ -194,6 +143,7 @@ impl TextArea {
             TextAreaAction::ImeComposition(value) => self.compose(value, &mut events),
             TextAreaAction::ImeCommit(value) => self.commit_ime(value, &mut events),
             TextAreaAction::DeleteBackward => self.delete_backward(&mut events),
+            TextAreaAction::DeleteForward => self.delete_forward(&mut events),
             TextAreaAction::Resize(value) => self.resize(value, &mut events),
         };
 

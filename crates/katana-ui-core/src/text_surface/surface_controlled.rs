@@ -27,7 +27,14 @@ impl TextSurface {
             return false;
         }
         self.state.text_area.state_id = self.props.text_area.state_id().clone();
+        self.state.text_area.composition = None;
         true
+    }
+
+    #[cfg(feature = "egui")]
+    pub(crate) fn invalidate_composition_binding(&mut self) {
+        self.props.text_area.invalidate_composition_binding();
+        self.state.text_area.composition = None;
     }
 
     #[must_use]
@@ -40,10 +47,13 @@ impl TextSurface {
 
     /// Applies host-controlled presentation without fabricating an interaction action/event.
     /// KUC-owned focus, drag, scroll, IME/preedit, layout and texture state stay intact.
-    pub fn synchronize_presentation(&mut self, value: TextSurfacePresentation) -> bool {
+    pub fn synchronize_presentation(&mut self, mut value: TextSurfacePresentation) -> bool {
         let selection_changed = self.state.text_area.selection.start != value.selection_start
             || self.state.text_area.selection.end != value.selection_end;
-        let value_changed = self.props.text_area.synchronize_value(value.value);
+        let value_changed = self
+            .props
+            .text_area
+            .synchronize_value(std::mem::take(&mut value.value));
         if value_changed || selection_changed {
             self.preferred_column = None;
             self.caret_affinity = None;
@@ -60,9 +70,24 @@ impl TextSurface {
             value.readonly,
             value.disabled,
             value.ime_enabled,
+            value.input_policy.submit_key,
+            value.input_policy.newline_key,
+            value.input_policy.tab_behavior,
         );
-        let presentation_changed = self.props.spans != value.spans
-            || self.props.annotations != value.annotations
+        let presentation_changed =
+            self.props.spans != value.spans || self.presentation_properties_changed(&value);
+        let request_changed = self.props.scroll_request != value.scroll_request
+            || self.props.focus_request != value.focus_request;
+        self.apply_presentation_properties(value);
+        self.state.text_area = self.props.text_area.state().clone();
+        if value_changed {
+            self.state.scroll_bounds = None;
+        }
+        changed || presentation_changed || request_changed
+    }
+
+    fn presentation_properties_changed(&self, value: &TextSurfacePresentation) -> bool {
+        self.props.annotations != value.annotations
             || self
                 .props
                 .gutter
@@ -72,9 +97,10 @@ impl TextSurface {
             || self.props.accessibility_label != value.accessibility_label
             || self.props.accessibility_actions != value.accessibility_actions
             || self.props.context_target_label != value.context_target_label
-            || self.props.disabled_reason != value.disabled_reason;
-        let request_changed = self.props.scroll_request != value.scroll_request
-            || self.props.focus_request != value.focus_request;
+            || self.props.disabled_reason != value.disabled_reason
+    }
+
+    fn apply_presentation_properties(&mut self, value: TextSurfacePresentation) {
         self.props.spans = value.spans;
         self.props.annotations = value.annotations;
         self.props.gutter = value
@@ -86,10 +112,5 @@ impl TextSurface {
         self.props.disabled_reason = value.disabled_reason;
         self.props.scroll_request = value.scroll_request;
         self.props.focus_request = value.focus_request;
-        self.state.text_area = self.props.text_area.state().clone();
-        if value_changed {
-            self.state.scroll_bounds = None;
-        }
-        changed || presentation_changed || request_changed
     }
 }

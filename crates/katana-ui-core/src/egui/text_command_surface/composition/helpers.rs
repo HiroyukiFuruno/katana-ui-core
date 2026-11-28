@@ -3,7 +3,9 @@ use super::super::types::{
     EguiTextCommandSurfaceOutput, RootChildOutputs, TextCommandSurfaceStyle,
 };
 use crate::egui::command_chrome::{EguiCommandChromeAdapter, EguiCommandChromeError};
-use crate::egui::text_surface::{EguiTextSurfaceInputPolicy, EguiTextSurfaceOutput};
+use crate::egui::text_surface::{
+    EguiTextSurfaceInputPolicy, EguiTextSurfaceOutput, OrderedKeyboardInput,
+};
 use crate::interaction::placement::Rect;
 use crate::molecule::command_chrome::{
     FloatingCommandToolbarPresentation, FloatingCommandToolbarVisibility,
@@ -53,7 +55,7 @@ impl EguiTextCommandSurfaceAdapter {
         surface: &mut EguiTextCommandSurface,
         style: &TextCommandSurfaceStyle,
     ) -> Result<EguiTextCommandSurfaceOutput, EguiTextCommandSurfaceError> {
-        self.show_with_tab_strip(ui, surface, style, None, None, None, None)
+        self.show_with_tab_strip(ui, surface, style, None, None, None, None, None)
     }
 
     pub(super) fn synchronize_floating_for_frame(
@@ -62,13 +64,7 @@ impl EguiTextCommandSurfaceAdapter {
         text: &EguiTextSurfaceOutput,
         selection: (usize, usize),
     ) {
-        /* WHY: キャレット表示は明示指定かつ編集可能な本文のフォーカス中だけ許可する。 */
-        let caret_toolbar_visible = selection.0 == selection.1
-            && surface.text.state().text_area.focused
-            && !surface.text.state().text_area.readonly
-            && !surface.text.state().text_area.disabled
-            && surface.floating_visibility_controlled
-            && surface.floating_visibility == FloatingCommandToolbarVisibility::VisibleAtCaret;
+        let caret_toolbar_visible = caret_toolbar_visible(surface, selection);
         if selection.0 == selection.1 && !caret_toolbar_visible {
             self.floating_selection = None;
             self.closed_selection = None;
@@ -124,9 +120,12 @@ impl EguiTextCommandSurfaceAdapter {
         surface: &mut TextSurface,
         style: &TextCommandSurfaceStyle,
         context_menu_open: bool,
+        suppress_enter: bool,
+        ordered: Option<&mut dyn OrderedKeyboardInput>,
     ) -> Result<EguiTextSurfaceOutput, EguiTextCommandSurfaceError> {
         surface.use_adapter_measured_viewport();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        let input_policy = document_input_policy(context_menu_open, suppress_enter);
         if context_menu_open {
             self.text
                 .show_with_input_policy(
@@ -134,7 +133,28 @@ impl EguiTextCommandSurfaceAdapter {
                     surface,
                     &style.text_raster,
                     &style.text_paint,
-                    &EguiTextSurfaceInputPolicy::context_menu(),
+                    &input_policy,
+                )
+                .map_err(Into::into)
+        } else if let Some(ordered) = ordered {
+            self.text
+                .show_with_ordered_input(
+                    &mut child,
+                    surface,
+                    &style.text_raster,
+                    &style.text_paint,
+                    &input_policy,
+                    ordered,
+                )
+                .map_err(Into::into)
+        } else if suppress_enter {
+            self.text
+                .show_with_input_policy(
+                    &mut child,
+                    surface,
+                    &style.text_raster,
+                    &style.text_paint,
+                    &input_policy,
                 )
                 .map_err(Into::into)
         } else {
@@ -160,4 +180,30 @@ impl EguiTextCommandSurfaceAdapter {
 
 fn rect(value: UiRect) -> Rect {
     Rect::new(value.x, value.y, value.width, value.height)
+}
+
+fn caret_toolbar_visible(surface: &EguiTextCommandSurface, selection: (usize, usize)) -> bool {
+    /* WHY: キャレット表示は明示指定かつ編集可能な本文のフォーカス中だけ許可する。 */
+    selection.0 == selection.1
+        && surface.text.state().text_area.focused
+        && !surface.text.state().text_area.readonly
+        && !surface.text.state().text_area.disabled
+        && surface.floating_visibility_controlled
+        && surface.floating_visibility == FloatingCommandToolbarVisibility::VisibleAtCaret
+}
+
+fn document_input_policy(
+    context_menu_open: bool,
+    suppress_enter: bool,
+) -> EguiTextSurfaceInputPolicy {
+    let input_policy = if context_menu_open {
+        EguiTextSurfaceInputPolicy::context_menu()
+    } else {
+        EguiTextSurfaceInputPolicy::default()
+    };
+    if suppress_enter {
+        input_policy.suppress(crate::egui::text_surface::EguiTextSurfaceKey::Enter)
+    } else {
+        input_policy
+    }
 }

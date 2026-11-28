@@ -148,55 +148,33 @@ mod tests {
     fn outside_click_distinguishes_inside_and_outside_boundaries() {
         let context = egui::Context::default();
         let bounds = UiRect::new(10, 20, 40, 30);
-        let mut inside = false;
-        let mut outside = false;
-
-        let mut output = context.run_ui(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(100.0, 100.0),
-                )),
-                events: vec![egui::Event::PointerButton {
-                    pos: egui::pos2(20.0, 30.0),
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                }],
-                ..Default::default()
-            },
-            |ui| {
-                ui.input(|input| {
-                    inside = is_outside_click(input, bounds);
-                });
-            },
-        );
-        output.textures_delta.clear();
-
-        let mut output = context.run_ui(
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(100.0, 100.0),
-                )),
-                events: vec![egui::Event::PointerButton {
-                    pos: egui::pos2(9.0, 19.0),
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                }],
-                ..Default::default()
-            },
-            |ui| {
-                ui.input(|input| {
-                    outside = is_outside_click(input, bounds);
-                });
-            },
-        );
-        output.textures_delta.clear();
+        let inside = outside_click_for_input(&context, bounds, egui::pos2(20.0, 30.0));
+        let outside = outside_click_for_input(&context, bounds, egui::pos2(9.0, 19.0));
 
         assert!(!inside);
         assert!(outside);
+    }
+
+    fn outside_click_for_input(context: &egui::Context, bounds: UiRect, pos: egui::Pos2) -> bool {
+        let mut outside = false;
+        let mut output = context.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(100.0, 100.0),
+                )),
+                events: vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                ..Default::default()
+            },
+            |ui| ui.input(|input| outside = is_outside_click(input, bounds)),
+        );
+        output.textures_delta.clear();
+        outside
     }
 
     #[test]

@@ -39,8 +39,18 @@ pub(super) fn reorder_fill(palette: &VisualPalette, scenario: ScenarioContext<'_
 }
 
 pub(super) fn row_label(scenario: ScenarioContext<'_>, row: usize) -> &'static str {
-    if scenario.screen_state.dynamic_array_editor.callback_event() != "callback=idle" {
-        return scenario.screen_state.dynamic_array_editor.row_label(row);
+    if scenario
+        .screen_state
+        .live
+        .dynamic_array_editor
+        .callback_event()
+        != "callback=idle"
+    {
+        return scenario
+            .screen_state
+            .live
+            .dynamic_array_editor
+            .row_label(row);
     }
     if scenario.screen_state.has_settings_override() {
         return "array item updated";

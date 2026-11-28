@@ -4,12 +4,26 @@ use super::{
     node_cursor,
 };
 use crate::raster_host::ui_tree_canvas_text::is_paragraph_separator;
-use crate::raster_host::ui_tree_canvas_text::text_lines::{
-    text_wrap::UiTreeTextWrap, visible_line_y, visual_span_positions,
-};
+use crate::raster_host::ui_tree_canvas_text::text_lines::text_wrap::UiTreeTextWrap;
 use crate::raster_host::ui_tree_canvas_text_line_width::{
-    preserves_whitespace, span_line_width, span_visible_part_bounds,
+    SpanTextRenderers, preserves_whitespace, span_visible_part_bounds,
 };
+
+#[path = "ui_tree_canvas_hit_text_link_line.rs"]
+mod line;
+use line::TextLinkLineContext;
+
+#[derive(Clone, Copy)]
+pub(super) struct LinkHitContext<'a> {
+    pub(super) source_actions: &'a [Option<UiHostActionPlan>],
+    pub(super) renderers: SpanTextRenderers<'a>,
+    pub(super) metrics: UiTreeTextMetrics,
+    pub(super) preserve_whitespace: bool,
+    pub(super) cursor: crate::render_model::UiCursor,
+    pub(super) line_y: usize,
+    pub(super) line_height: usize,
+    pub(super) height: usize,
+}
 
 impl UiTreeHostActionHitCollector<'_> {
     pub(super) fn push_text_link_action_hits(
@@ -34,89 +48,78 @@ impl UiTreeHostActionHitCollector<'_> {
         let source_actions = source_link_actions(node, actions);
         let mut source_spans = SourceSpanCursor::new(&node.props().text.spans, preserve_whitespace);
         let mut link_hits = Vec::new();
-        for (line_index, line) in lines.iter().enumerate() {
-            let line_source_indices = line
-                .iter()
-                .map(|span| source_spans.consume(span))
-                .collect::<Vec<_>>();
-            let line_width = span_line_width(renderers, line, metrics, preserve_whitespace);
-            let line_x =
-                UiTreeTextRoleRenderer::line_x(node, x, x, self.area, line_width, line_index);
-            let line_y = if self.scroll_clip == super::ScrollHitClip::Document {
-                logical_y + line_index as f32 * metrics.line_box_height
-            } else {
-                let Some(line_y) = visible_line_y(line_index, logical_y, self.area, metrics) else {
-                    continue;
-                };
-                line_y
-            };
-            let line_y = (line_y + metrics.top_margin as f32).floor().max(0.0) as usize;
-            let document_line_offset = (metrics.top_margin as f32
-                + line_index as f32 * metrics.line_box_height)
-                .floor()
-                .max(0.0) as usize;
-            let line_height = (metrics.line_box_height.ceil() as usize)
-                .min(height.saturating_sub(document_line_offset));
-            if line_height == 0 {
-                continue;
-            }
-            let mut push_link_hit =
-                |span: &UiTextSpan,
-                 source_index: Option<usize>,
-                 span_x: isize,
-                 visible_bounds: Option<(usize, usize)>| {
-                    if !span.link_target.trim().is_empty()
-                        && let Some(action) = source_index
-                            .and_then(|index| source_actions.get(index))
-                            .and_then(Option::as_ref)
-                    {
-                        let (visible_offset, visible_width) = visible_bounds.unwrap_or_else(|| {
-                            span_visible_part_bounds(renderers, span, metrics, preserve_whitespace)
-                        });
-                        let visible_x = span_x + visible_offset as isize;
-                        let rect_x = visible_x.max(0) as usize;
-                        let hidden_width =
-                            visible_x.unsigned_abs() * usize::from(visible_x.is_negative());
-                        let clipped_width = visible_width.saturating_sub(hidden_width);
-                        if clipped_width > 0 {
-                            link_hits.push(UiTreeHostActionHit {
-                                action: action.clone(),
-                                rect: UiTreeHitRect {
-                                    x: rect_x,
-                                    y: line_y,
-                                    width: clipped_width,
-                                    height: line_height.min(height),
-                                },
-                                cursor,
-                            });
-                        }
-                    }
-                };
-            if let Some(positioned_spans) = visual_span_positions(renderers, line, metrics, line_x)
-            {
-                for positioned in positioned_spans {
-                    let source_index = line_source_indices
-                        .get(positioned.line_span_index)
-                        .copied()
-                        .flatten();
-                    let visible_bounds =
-                        positioned.visible_part_bounds(renderers, metrics, preserve_whitespace);
-                    push_link_hit(
-                        &positioned.span,
-                        source_index,
-                        positioned.x,
-                        Some(visible_bounds),
-                    );
-                }
-            } else {
-                let mut span_x = line_x;
-                for (span, source_index) in line.iter().zip(line_source_indices) {
-                    push_link_hit(span, source_index, span_x, None);
-                    span_x += self.text_span_render_width(node, span) as isize;
-                }
-            }
-        }
+        self.collect_text_link_lines(
+            TextLinkLineContext {
+                node,
+                x,
+                logical_y,
+                height,
+                cursor,
+                metrics,
+                renderers,
+                preserve_whitespace,
+                source_actions: &source_actions,
+            },
+            &lines,
+            &mut source_spans,
+            &mut link_hits,
+        );
         self.hits.extend(link_hits);
+    }
+
+    fn collect_text_link_lines(
+        &self,
+        context: TextLinkLineContext<'_>,
+        lines: &[Vec<UiTextSpan>],
+        source_spans: &mut SourceSpanCursor<'_>,
+        link_hits: &mut Vec<UiTreeHostActionHit>,
+    ) {
+        for (line_index, line) in lines.iter().enumerate() {
+            self.collect_text_link_line(context, line_index, line, source_spans, link_hits);
+        }
+    }
+}
+
+fn push_link_hit(
+    context: LinkHitContext<'_>,
+    link_hits: &mut Vec<UiTreeHostActionHit>,
+    span: &UiTextSpan,
+    source_index: Option<usize>,
+    span_x: isize,
+    visible_bounds: Option<(usize, usize)>,
+) {
+    if span.link_target.trim().is_empty() {
+        return;
+    }
+    let Some(action) = source_index
+        .and_then(|index| context.source_actions.get(index))
+        .and_then(Option::as_ref)
+    else {
+        return;
+    };
+    let (visible_offset, visible_width) = visible_bounds.unwrap_or_else(|| {
+        span_visible_part_bounds(
+            context.renderers,
+            span,
+            context.metrics,
+            context.preserve_whitespace,
+        )
+    });
+    let visible_x = span_x + visible_offset as isize;
+    let rect_x = visible_x.max(0) as usize;
+    let hidden_width = visible_x.unsigned_abs() * usize::from(visible_x.is_negative());
+    let clipped_width = visible_width.saturating_sub(hidden_width);
+    if clipped_width > 0 {
+        link_hits.push(UiTreeHostActionHit {
+            action: action.clone(),
+            rect: UiTreeHitRect {
+                x: rect_x,
+                y: context.line_y,
+                width: clipped_width,
+                height: context.line_height.min(context.height),
+            },
+            cursor: context.cursor,
+        });
     }
 }
 
@@ -197,6 +200,46 @@ impl<'a> SourceSpanCursor<'a> {
             }
             self.offset += whitespace.len_utf8();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::raster_host::TextRenderer;
+    use katana_ui_core::facade::UiCoreFacade;
+    use katana_ui_core::render_model::{UiCursor, UiNodeKind};
+    use katana_ui_core::theme::ThemeSnapshot;
+
+    #[test]
+    fn link_span_without_a_matching_host_action_does_not_create_a_hit() {
+        let facade = UiCoreFacade::new(ThemeSnapshot::dark());
+        let renderer = TextRenderer::load(&facade, "body");
+        let node = UiNode::new(UiNodeKind::Text, "link");
+        let metrics = UiTreeTextMetrics::for_node(&node);
+        let span = UiTextSpan {
+            text: "link".to_owned(),
+            style: Default::default(),
+            link_target: "https://example.test/unplanned".to_owned(),
+        };
+        let context = LinkHitContext {
+            source_actions: &[],
+            renderers: SpanTextRenderers::new(&renderer, &renderer),
+            metrics,
+            preserve_whitespace: false,
+            cursor: UiCursor::Pointer,
+            line_y: 0,
+            line_height: 20,
+            height: 20,
+        };
+        let mut hits = Vec::new();
+
+        push_link_hit(context, &mut hits, &span, None, 0, None);
+
+        assert!(
+            hits.is_empty(),
+            "an unplanned link must not be externally actionable"
+        );
     }
 }
 

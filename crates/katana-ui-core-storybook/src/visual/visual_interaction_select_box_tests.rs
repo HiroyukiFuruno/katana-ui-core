@@ -118,13 +118,20 @@ fn select_box_live_focus_hover_keyboard_and_scroll_use_core_paths() {
     assert_eq!(Some(1), state.screen_state.selection.select_selected_index);
     assert!(component_body_pixel_diff(PAGE, &before_keyboard, &after_keyboard) > 0);
 
-    let before_scroll = render_state(&state);
+    assert_select_scroll(&mut state, trigger);
+}
+
+fn assert_select_scroll(
+    state: &mut StorybookWindowState,
+    trigger: super::layout_metrics::LayoutRect,
+) {
+    let before_scroll = render_state(state);
     assert!(apply_select_scroll_for_audit(
-        &mut state,
+        state,
         trigger.x + 1,
         trigger.y + 1
     ));
-    let after_scroll = render_state(&state);
+    let after_scroll = render_state(state);
 
     assert_eq!("select_option_scroll", state.screen_state.last_action);
     assert_eq!("select_options_scrolled", state.screen_state.last_event);

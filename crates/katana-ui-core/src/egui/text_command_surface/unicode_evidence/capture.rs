@@ -1,13 +1,13 @@
-use super::constants::{
-    CONTROL_STAR_TEXT, IME_COMMIT_TEXT, IME_PREEDIT_TEXT, INITIAL_TEXT, STAR_TEXT, TRACE_POINTER_X,
-    TRACE_POINTER_Y, ZWJ_TEXT,
-};
+use super::constants::{IME_COMMIT_TEXT, INITIAL_TEXT};
 use super::crop_observation;
 use super::model::{
-    KucCaretObservation, KucImeTraceEvidence, KucUnicodeColorGlyphEvidence,
-    KucUnicodeColorGlyphEvidenceInput, KucUnicodeColorGlyphEvidenceOptions,
+    KucCaretObservation, KucUnicodeColorGlyphEvidence, KucUnicodeColorGlyphEvidenceInput,
+    KucUnicodeColorGlyphEvidenceOptions,
 };
-use super::runner;
+#[path = "capture/sampling.rs"]
+mod sampling;
+#[path = "capture/trace.rs"]
+mod trace;
 use super::surface;
 use super::types::KucUnicodeColorGlyphEvidenceError;
 use crate::egui::text_command_surface::{EguiTextCommandSurface, EguiTextCommandSurfaceRoot};
@@ -32,67 +32,15 @@ impl KucUnicodeColorGlyphEvidenceCapture {
         );
         let context = egui::Context::default();
         ensure_face_is_resolved_and_pinned(root.evidence_catalog(), &policy)?;
-        let _initial = runner::run_frame(&context, &mut root, &style, Vec::new())?;
-        let press = vec![runner::pointer_button(
-            egui::pos2(TRACE_POINTER_X, TRACE_POINTER_Y),
-            true,
-        )];
-        let _press = runner::run_frame(&context, &mut root, &style, press)?;
-        let release = vec![runner::pointer_button(
-            egui::pos2(TRACE_POINTER_X, TRACE_POINTER_Y),
-            false,
-        )];
-        let _release = runner::run_frame(&context, &mut root, &style, release)?;
-        let preedit_event = egui::Event::Ime(egui::ImeEvent::Preedit {
-            text: IME_PREEDIT_TEXT.to_string(),
-            active_range_chars: None,
-        });
-        let preedit = runner::run_frame(&context, &mut root, &style, vec![preedit_event])?;
-        let commit_event = egui::Event::Ime(egui::ImeEvent::Commit(IME_COMMIT_TEXT.to_string()));
-        let committed = runner::run_frame(&context, &mut root, &style, vec![commit_event])?;
+        let (preedit, committed) = trace::run_input_trace(&context, &mut root, &style)?;
         ensure_non_empty_composite(&committed.output.evidence_composite.rgba_pixels)?;
 
         let final_text = format!("{INITIAL_TEXT}{IME_COMMIT_TEXT}");
-        let star_range = required_range(&final_text, STAR_TEXT)?;
-        let control_range = required_range(&final_text, CONTROL_STAR_TEXT)?;
-        let zwj_range = required_range(&final_text, ZWJ_TEXT)?;
-        let raster = &committed.output.evidence_text.raster;
-        let texture_bounds = committed.output.evidence_text.record.texture_bounds;
-        let offset_bounds = |range| {
-            let mut bounds = crop_observation::bounds_for_range(raster, range)?;
-            bounds.x = bounds.x.saturating_add(texture_bounds.x.max(0) as u32);
-            bounds.y = bounds.y.saturating_add(texture_bounds.y.max(0) as u32);
-            Ok(bounds)
-        };
-        let star_bounds = offset_bounds(star_range)?;
-        let control_bounds = offset_bounds(control_range)?;
-        let zwj_bounds = offset_bounds(zwj_range)?;
-        let canvas_width = committed.output.evidence_composite.canvas.ui_rect().width;
-        let composite = &committed.output.evidence_composite.rgba_pixels;
-        let star_crop = crop_observation::crop_for_composite(composite, canvas_width, star_bounds)?;
-        let control_crop =
-            crop_observation::crop_for_composite(composite, canvas_width, control_bounds)?;
-        let hit_tests = vec![
-            crop_observation::hit_test_observation("star", raster, star_bounds)?,
-            crop_observation::hit_test_observation("control_star", raster, control_bounds)?,
-            crop_observation::hit_test_observation("zwj", raster, zwj_bounds)?,
-        ];
-        let preedit_event_seen = preedit.output.evidence_text.events.iter().any(|event| {
-            matches!(
-                event,
-                crate::text_surface::TextSurfaceEvent::TextArea(
-                    crate::atom::TextAreaEvent::ImeComposition(value)
-                ) if value.preedit == IME_PREEDIT_TEXT
-            )
-        });
-        let commit_event_seen = committed.output.evidence_text.events.iter().any(|event| {
-            matches!(
-                event,
-                crate::text_surface::TextSurfaceEvent::TextArea(
-                    crate::atom::TextAreaEvent::ImeCommit(value)
-                ) if value == IME_COMMIT_TEXT
-            )
-        });
+        let sampling::GlyphSamples {
+            star_crop,
+            control_crop,
+            hit_tests,
+        } = sampling::sample_glyphs(&committed, &final_text)?;
         let accesskit_text_input = extract_accesskit_text_input(&committed.accesskit_update)?;
         let final_frame = committed.output.frame();
         let input = KucUnicodeColorGlyphEvidenceInput {
@@ -100,12 +48,7 @@ impl KucUnicodeColorGlyphEvidenceCapture {
             catalog_policy: policy,
             face: root.evidence_catalog().emoji_face().clone(),
             final_text,
-            ime: KucImeTraceEvidence {
-                preedit_scalars: IME_PREEDIT_TEXT.chars().map(u32::from).collect(),
-                commit_scalars: IME_COMMIT_TEXT.chars().map(u32::from).collect(),
-                preedit_event_seen,
-                commit_event_seen,
-            },
+            ime: trace::ime_observation(&preedit, &committed),
             caret: KucCaretObservation::from_ui_rect(
                 committed.output.evidence_text.record.frame.selection.caret,
             ),

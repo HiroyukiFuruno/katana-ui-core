@@ -37,69 +37,71 @@ fn text_area_report(option: TextAreaSettingOption, state_id: &str) -> SettingsMu
     }
 }
 
+const TEXT_AREA_OPTIONS: &[TextAreaSettingOption] = &[
+    TextAreaSettingOption {
+        name: "text_area.submit_key",
+        value_type: "TextAreaSubmitKey",
+        before: "Enter",
+        after: "ModEnter",
+    },
+    TextAreaSettingOption {
+        name: "text_area.newline_key",
+        value_type: "TextAreaNewlineKey",
+        before: "ShiftEnter",
+        after: "Enter",
+    },
+    TextAreaSettingOption {
+        name: "text_area.tab_behavior",
+        value_type: "TextAreaTabBehavior",
+        before: "MoveFocus",
+        after: "InsertTab",
+    },
+    TextAreaSettingOption {
+        name: "text_area.auto_grow",
+        value_type: "bool",
+        before: "true",
+        after: "false",
+    },
+    TextAreaSettingOption {
+        name: "text_area.wrap_policy",
+        value_type: "TextAreaWrapPolicy",
+        before: "Soft",
+        after: "None",
+    },
+    TextAreaSettingOption {
+        name: "text_area.resize_enabled",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    TextAreaSettingOption {
+        name: "text_area.vertical_scroll_enabled",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    TextAreaSettingOption {
+        name: "text_area.horizontal_scroll_enabled",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    TextAreaSettingOption {
+        name: "text_area.vertical_scrollbar_visible",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+    TextAreaSettingOption {
+        name: "text_area.horizontal_scrollbar_visible",
+        value_type: "bool",
+        before: "false",
+        after: "true",
+    },
+];
+
 fn text_area_options() -> Vec<TextAreaSettingOption> {
-    vec![
-        TextAreaSettingOption {
-            name: "text_area.submit_key",
-            value_type: "TextAreaSubmitKey",
-            before: "Enter",
-            after: "ModEnter",
-        },
-        TextAreaSettingOption {
-            name: "text_area.newline_key",
-            value_type: "TextAreaNewlineKey",
-            before: "ShiftEnter",
-            after: "Enter",
-        },
-        TextAreaSettingOption {
-            name: "text_area.tab_behavior",
-            value_type: "TextAreaTabBehavior",
-            before: "MoveFocus",
-            after: "InsertTab",
-        },
-        TextAreaSettingOption {
-            name: "text_area.auto_grow",
-            value_type: "bool",
-            before: "true",
-            after: "false",
-        },
-        TextAreaSettingOption {
-            name: "text_area.wrap_policy",
-            value_type: "TextAreaWrapPolicy",
-            before: "Soft",
-            after: "None",
-        },
-        TextAreaSettingOption {
-            name: "text_area.resize_enabled",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        TextAreaSettingOption {
-            name: "text_area.vertical_scroll_enabled",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        TextAreaSettingOption {
-            name: "text_area.horizontal_scroll_enabled",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        TextAreaSettingOption {
-            name: "text_area.vertical_scrollbar_visible",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-        TextAreaSettingOption {
-            name: "text_area.horizontal_scrollbar_visible",
-            value_type: "bool",
-            before: "false",
-            after: "true",
-        },
-    ]
+    TEXT_AREA_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

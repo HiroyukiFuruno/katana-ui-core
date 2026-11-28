@@ -17,7 +17,7 @@ pub(super) fn grid_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=grid"
         && state.screen_state.preview_hovered
-        && state.screen_state.layout.hovered()
+        && state.screen_state.live.layout.hovered()
         && body_pixel_diff > 0;
     scenario(
         GRID_PAGE,
@@ -43,7 +43,7 @@ pub(super) fn grid_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=grid"
         && state.screen_state.is_button_focused()
-        && state.screen_state.layout.focused()
+        && state.screen_state.live.layout.focused()
         && body_pixel_diff > 0;
     scenario(
         GRID_PAGE,
@@ -94,7 +94,7 @@ pub(super) fn grid_resize_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "grid_resize"
         && state.screen_state.last_event == "layout_resized"
         && state.screen_state.state_label == "resize=grid"
-        && state.screen_state.layout.resized()
+        && state.screen_state.live.layout.resized()
         && body_pixel_diff > 0;
     scenario(
         GRID_PAGE,
@@ -119,7 +119,7 @@ pub(super) fn align_center_hover_scenario() -> StorybookLiveInteractionScenario 
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=center"
         && state.screen_state.preview_hovered
-        && state.screen_state.layout.hovered()
+        && state.screen_state.live.layout.hovered()
         && body_pixel_diff > 0;
     scenario(
         ALIGN_CENTER_PAGE,
@@ -145,7 +145,7 @@ pub(super) fn align_center_focus_scenario() -> StorybookLiveInteractionScenario 
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=center"
         && state.screen_state.is_button_focused()
-        && state.screen_state.layout.focused()
+        && state.screen_state.live.layout.focused()
         && body_pixel_diff > 0;
     scenario(
         ALIGN_CENTER_PAGE,
@@ -199,7 +199,7 @@ pub(super) fn align_center_resize_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "align_center_resize"
         && state.screen_state.last_event == "layout_resized"
         && state.screen_state.state_label == "resize=center"
-        && state.screen_state.layout.resized()
+        && state.screen_state.live.layout.resized()
         && body_pixel_diff > 0;
     scenario(
         ALIGN_CENTER_PAGE,

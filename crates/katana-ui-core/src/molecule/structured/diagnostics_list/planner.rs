@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiagnosticsGroup {
     pub key: String,
+    pub id: String,
     pub item_ids: Vec<DiagnosticId>,
     pub count: usize,
 }
@@ -99,10 +100,13 @@ impl DiagnosticsListPlanner {
     fn groups(items: &[&DiagnosticItem], group_by: DiagnosticsGroupBy) -> Vec<DiagnosticsGroup> {
         match group_by {
             DiagnosticsGroupBy::Severity => severity_groups(items),
-            DiagnosticsGroupBy::Source => keyed_groups(items, |it| it.source.clone()),
-            DiagnosticsGroupBy::Location => keyed_groups(items, |it| it.location.file.clone()),
+            DiagnosticsGroupBy::Source => keyed_groups(items, group_by, |it| it.source.clone()),
+            DiagnosticsGroupBy::Location => {
+                keyed_groups(items, group_by, |it| it.location.file.clone())
+            }
             DiagnosticsGroupBy::None => vec![DiagnosticsGroup {
                 key: "all".to_string(),
+                id: group_id(DiagnosticsGroupBy::None, "all"),
                 item_ids: items.iter().map(|it| it.id.clone()).collect(),
                 count: items.len(),
             }],
@@ -121,6 +125,7 @@ fn severity_groups(items: &[&DiagnosticItem]) -> Vec<DiagnosticsGroup> {
                 .collect::<Vec<_>>();
             (!ids.is_empty()).then(|| DiagnosticsGroup {
                 key: format!("{severity:?}"),
+                id: group_id(DiagnosticsGroupBy::Severity, &format!("{severity:?}")),
                 count: ids.len(),
                 item_ids: ids,
             })
@@ -130,6 +135,7 @@ fn severity_groups(items: &[&DiagnosticItem]) -> Vec<DiagnosticsGroup> {
 
 fn keyed_groups(
     items: &[&DiagnosticItem],
+    group_by: DiagnosticsGroupBy,
     key_for: impl Fn(&DiagnosticItem) -> String,
 ) -> Vec<DiagnosticsGroup> {
     let mut groups = Vec::<DiagnosticsGroup>::new();
@@ -141,6 +147,7 @@ fn keyed_groups(
                 group.count = group.item_ids.len();
             }
             None => groups.push(DiagnosticsGroup {
+                id: group_id(group_by, &key),
                 key,
                 item_ids: vec![item.id.clone()],
                 count: 1,
@@ -148,4 +155,13 @@ fn keyed_groups(
         }
     }
     groups
+}
+
+fn group_id(group_by: DiagnosticsGroupBy, key: &str) -> String {
+    let encoded = key
+        .as_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    format!("kuc.diagnostics.group.v1.{group_by:?}.{encoded}")
 }

@@ -41,7 +41,7 @@ fn split_pane_drag_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "split_pane_drag_resize"
         && state.screen_state.last_event == "split_pane_ratio_changed"
         && state.screen_state.state_label == "ratio=64"
-        && state.screen_state.split_pane.dragging()
+        && state.screen_state.live.split_pane.dragging()
         && body_pixel_diff > 0;
     scenario(
         SPLIT_PANE_PAGE,
@@ -66,7 +66,7 @@ fn split_pane_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=handle"
         && state.screen_state.preview_hovered
-        && state.screen_state.split_pane.hovered()
+        && state.screen_state.live.split_pane.hovered()
         && body_pixel_diff > 0;
     scenario(
         SPLIT_PANE_PAGE,
@@ -92,7 +92,7 @@ fn split_pane_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=handle"
         && state.screen_state.is_button_focused()
-        && state.screen_state.split_pane.focused()
+        && state.screen_state.live.split_pane.focused()
         && body_pixel_diff > 0;
     scenario(
         SPLIT_PANE_PAGE,
@@ -119,7 +119,7 @@ fn split_pane_keyboard_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "split_pane_keyboard_resize"
         && state.screen_state.last_event == "split_pane_ratio_changed"
         && state.screen_state.state_label == SPLIT_PANE_KEYBOARD_STATE_LABEL
-        && state.screen_state.split_pane.ratio_percent() == SPLIT_PANE_KEYBOARD_RATIO_PERCENT
+        && state.screen_state.live.split_pane.ratio_percent() == SPLIT_PANE_KEYBOARD_RATIO_PERCENT
         && body_pixel_diff > 0;
     scenario(
         SPLIT_PANE_PAGE,
@@ -147,7 +147,7 @@ fn split_pane_resize_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "split_pane_resize"
         && state.screen_state.last_event == "split_pane_ratio_changed"
         && state.screen_state.state_label == "resize=40"
-        && state.screen_state.split_pane.resized()
+        && state.screen_state.live.split_pane.resized()
         && body_pixel_diff > 0;
     scenario(
         SPLIT_PANE_PAGE,

@@ -1,9 +1,11 @@
 use super::{
-    INDENT, NODE_GAP, SettingsListLayoutMetrics, TEXT_HEIGHT, UI_LINK_OPEN_ACTION_ID, UiNode,
-    UiTreeHitRect, UiTreeHostActionHitCollector, UiTreeTextMetrics, button_dimensions,
-    checkbox_row_height, checkbox_row_width, dimension_px, image_target_size,
-    logical_image_height_exact, logical_image_width_exact, remaining_width, toggle_dimensions,
+    INDENT, NODE_GAP, TEXT_HEIGHT, UI_LINK_OPEN_ACTION_ID, UiNode, UiTreeHitRect,
+    UiTreeHostActionHitCollector, UiTreeTextMetrics, button_dimensions, checkbox_row_height,
+    checkbox_row_width, dimension_px, image_target_size, logical_image_height_exact,
+    logical_image_width_exact, remaining_width, toggle_dimensions,
 };
+use crate::raster_host::ui_tree_canvas_entry::entry_dimensions;
+use crate::raster_host::ui_tree_canvas_progress::progress_dimensions;
 use katana_ui_core::render_model::UiVisualRole;
 
 impl UiTreeHostActionHitCollector<'_> {
@@ -161,18 +163,31 @@ impl UiTreeHostActionHitCollector<'_> {
     }
 
     pub(super) fn text_entry_control(&mut self, node: &UiNode, x: usize) {
-        let width = dimension_px(&node.props().common.width)
-            .max(SettingsListLayoutMetrics::DEFAULT.text_entry_width() as usize);
+        let (width, _, height) = entry_dimensions(node);
         self.push_node_action_hits(
             node,
             UiTreeHitRect {
                 x,
                 y: self.y,
                 width,
-                height: TEXT_HEIGHT,
+                height,
             },
         );
-        self.y = self.y.saturating_add(TEXT_HEIGHT);
+        self.y = self.y.saturating_add(height);
+    }
+
+    pub(super) fn progress(&mut self, node: &UiNode, x: usize) {
+        let (width, height) = progress_dimensions(node);
+        self.push_node_action_hits(
+            node,
+            UiTreeHitRect {
+                x,
+                y: self.y,
+                width,
+                height,
+            },
+        );
+        self.y = self.y.saturating_add(height);
     }
 }
 

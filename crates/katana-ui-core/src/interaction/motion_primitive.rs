@@ -139,6 +139,16 @@ mod tests {
 
     #[test]
     fn primitive_kinds_and_legacy_numeric_boundaries_are_total() {
+        assert_primitive_kinds();
+        assert_duration_boundaries();
+        assert_distance_boundaries();
+        assert_eq!(
+            MotionEasingToken::Standard,
+            MotionPrimitiveResolver::standard_easing()
+        );
+    }
+
+    fn assert_primitive_kinds() {
         for (primitive, kind) in [
             (
                 MotionPrimitive::Fade { from: 0.0, to: 1.0 },
@@ -170,7 +180,9 @@ mod tests {
             assert_eq!(kind, primitive.kind());
             assert_eq!(kind, MotionPrimitiveResolver::legacy_primitive(kind).kind());
         }
+    }
 
+    fn assert_duration_boundaries() {
         for (duration, token) in [
             (0, MotionDurationToken::Instant),
             (1, MotionDurationToken::Fast),
@@ -184,6 +196,9 @@ mod tests {
                 MotionPrimitiveResolver::token_from_duration(duration)
             );
         }
+    }
+
+    fn assert_distance_boundaries() {
         for (distance, token) in [
             (0, MotionDistanceToken::Compact),
             (6, MotionDistanceToken::Compact),
@@ -196,9 +211,5 @@ mod tests {
                 MotionPrimitiveResolver::token_from_distance(distance)
             );
         }
-        assert_eq!(
-            MotionEasingToken::Standard,
-            MotionPrimitiveResolver::standard_easing()
-        );
     }
 }

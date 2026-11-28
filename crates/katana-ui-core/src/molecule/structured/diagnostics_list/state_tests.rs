@@ -1,3 +1,4 @@
+use super::super::BulkFixSkipReason;
 use super::*;
 use crate::molecule::structured::diagnostics_list::{
     DiagnosticAction, DiagnosticLocation, DiagnosticSeverity,

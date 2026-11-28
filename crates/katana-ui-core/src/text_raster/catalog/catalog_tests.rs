@@ -263,6 +263,11 @@ fn system_loader_classifies_missing_and_invalid_font_files() -> io::Result<()> {
     assert_eq!(loader.load_attempts, 3);
     fs::remove_file(invalid)?;
 
+    assert_mapped_io_error();
+    Ok(())
+}
+
+fn assert_mapped_io_error() {
     let mapped = super::font_file_load_error(
         &PlatformEmojiFontCandidate::new("mapped.font".into(), "Mapped family"),
         io::Error::other("mapped error"),
@@ -272,5 +277,4 @@ fn system_loader_classifies_missing_and_invalid_font_files() -> io::Result<()> {
         PlatformEmojiFontLoadError::Io { source_file_path, message }
             if source_file_path == Path::new("mapped.font") && message == "mapped error"
     ));
-    Ok(())
 }

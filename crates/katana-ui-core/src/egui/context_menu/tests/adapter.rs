@@ -142,6 +142,7 @@ fn context_menu_wheel_scroll_only_affects_hovered_bounds() {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0.0, 20.0),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
         modifiers: egui::Modifiers::NONE,
     };
     let without_hover = run(vec![wheel()], &mut adapter);

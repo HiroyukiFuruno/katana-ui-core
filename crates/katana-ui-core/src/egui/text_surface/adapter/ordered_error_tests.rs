@@ -13,7 +13,7 @@ struct ReplaceQuery {
 }
 
 impl OrderedKeyboardInput for ReplaceQuery {
-    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event) -> bool {
+    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event, _: usize) -> bool {
         if self.enabled && matches!(event, egui::Event::Text(_)) {
             surface.synchronize_value("x".repeat(OVERSIZED_QUERY_LEN));
             return true;

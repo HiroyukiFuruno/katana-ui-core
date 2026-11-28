@@ -1,10 +1,19 @@
-use super::execution::{interaction_error, show_frame};
+use super::execution_frame::{interaction_error, show_frame};
 use super::support::raw_input;
 use super::text_interactions::{
-    apply_scroll, apply_text_input, complete_search_trace, complete_selection,
+    apply_scroll, apply_text_input, complete_search_navigation, complete_search_trace,
+    complete_selection,
 };
-use super::{ConsumerArtifactPlanError, EguiTextCommandSurfaceHostRoot, GenericInteractionClass};
+use super::{
+    ConsumerArtifactPlanError, ConsumerArtifactSearchNavigationKey, EguiTextCommandSurfaceHostRoot,
+    GenericInteractionClass,
+};
 use crate::egui::text_command_surface::{KucInteractionActionClass, KucInteractionSelector};
+
+#[path = "stage_interactions_clipboard.rs"]
+mod clipboard;
+
+pub(super) use clipboard::apply_clipboard_stage;
 
 const RESIZED_VIEWPORT_DIMENSIONS: (u32, u32) = (900, 520);
 
@@ -13,16 +22,21 @@ pub(super) fn render_stage(
     context: &egui::Context,
     class: GenericInteractionClass,
     action_target: &str,
+    search_navigation_key: Option<ConsumerArtifactSearchNavigationKey>,
 ) -> Result<
     crate::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
     ConsumerArtifactPlanError,
 > {
+    if class == GenericInteractionClass::Search {
+        let _ = root.reopen_search_for_artifact();
+    }
     let initial_class = match class {
         GenericInteractionClass::TextInput
         | GenericInteractionClass::ImeCommit
         | GenericInteractionClass::Scroll
         | GenericInteractionClass::Search
-        | GenericInteractionClass::ViewportResize => GenericInteractionClass::Selection,
+        | GenericInteractionClass::ViewportResize
+        | GenericInteractionClass::Clipboard => GenericInteractionClass::Selection,
         _ => class,
     };
     let frame = show_frame(root, context, raw_input(initial_class))?;
@@ -50,11 +64,17 @@ pub(super) fn render_stage(
             )
         }
         GenericInteractionClass::ContextMenu => apply_context_menu(root, context, frame, class),
-        GenericInteractionClass::Search => complete_search_trace(root, context, frame),
+        GenericInteractionClass::Search => match search_navigation_key {
+            Some(key) => complete_search_navigation(root, context, frame, key),
+            None => complete_search_trace(root, context, frame),
+        },
         GenericInteractionClass::AccessibilityActivation => {
             apply_accesskit_activation(root, context, frame, action_target)
         }
         GenericInteractionClass::ViewportResize => apply_viewport_resize(root, context, frame),
+        GenericInteractionClass::Clipboard => Err(interaction_error(
+            "clipboard stages require a typed host clipboard port",
+        )),
     }
 }
 
@@ -199,6 +219,38 @@ fn ensure_viewport_resize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::egui::text_command_surface::{
+        EguiTextCommandSurfaceRootFactory, FullTextCommandSurfaceScenarioFactory,
+        FullTextCommandSurfaceScenarioId,
+    };
+
+    fn retained_root() -> EguiTextCommandSurfaceHostRoot {
+        let scenario = FullTextCommandSurfaceScenarioFactory::new()
+            .issue(FullTextCommandSurfaceScenarioId::Resting)
+            .expect("scenario issues");
+        EguiTextCommandSurfaceRootFactory::new()
+            .retain_with_lease(scenario.into_lease().expect("scenario lease"))
+            .expect("root retains")
+    }
+
+    #[test]
+    fn clipboard_render_stage_requires_the_typed_host_port() {
+        let mut root = retained_root();
+        let error = render_stage(
+            &mut root,
+            &egui::Context::default(),
+            GenericInteractionClass::Clipboard,
+            "clipboard",
+            None,
+        )
+        .expect_err("untyped clipboard stage must fail");
+
+        assert!(
+            error
+                .to_string()
+                .contains("clipboard stages require a typed host clipboard port")
+        );
+    }
 
     #[test]
     fn bound_action_requires_its_activation_event() {

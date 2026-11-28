@@ -136,6 +136,11 @@ impl TextSurface {
         }
     }
 
+    #[cfg(feature = "egui")]
+    pub(crate) fn consume_stale_ime_terminal(&mut self) -> bool {
+        self.props.text_area.consume_stale_ime_commit()
+    }
+
     pub(super) fn apply_text_area_action(
         &mut self,
         action: TextAreaAction,

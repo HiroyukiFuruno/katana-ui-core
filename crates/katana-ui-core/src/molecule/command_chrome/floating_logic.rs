@@ -299,13 +299,7 @@ mod tests {
         let mut floating = floating();
         let anchor = crate::interaction::placement::Rect::new(0, 0, 12, 6);
         let viewport = crate::interaction::placement::Rect::new(0, 0, 120, 120);
-        let toolbar_presentation = super::super::CommandChromeToolbarPresentation {
-            actions: vec![CommandChromeAction::new("copy", "Copy")],
-            groups: Vec::new(),
-            display_mode: crate::molecule::command_chrome::CommandChromeDisplayMode::LabelOnly,
-            density: crate::molecule::toolbar::ToolbarDensity::default(),
-            overflow_strategy: crate::molecule::toolbar::ToolbarStrategy::default(),
-        };
+        let toolbar_presentation = toolbar_presentation();
         let presentation = FloatingCommandToolbarPresentation::new(
             anchor,
             viewport,
@@ -318,23 +312,7 @@ mod tests {
         assert!(floating.is_open());
         assert!(floating.placement_model().is_some());
 
-        assert!(!floating.synchronize_presentation(presentation));
-        let closed = FloatingCommandToolbarPresentation::new(
-            anchor,
-            viewport,
-            FloatingCommandToolbarVisibility::Closed,
-        );
-        assert!(floating.synchronize_presentation(closed));
-        assert!(!floating.is_open());
-        assert!(floating.placement_model().is_none());
-        assert!(floating.bounds_model().is_none());
-
-        let reopen = FloatingCommandToolbarPresentation::new(
-            anchor,
-            viewport,
-            FloatingCommandToolbarVisibility::Visible,
-        );
-        assert!(floating.synchronize_presentation(reopen));
+        assert_close_and_reopen(&mut floating, anchor, viewport, presentation);
         let previous_placement = floating.placement_model();
         assert!(floating.synchronize_measured_panel(Size::new(41, 21)));
         let measured_placement = floating.placement_model();
@@ -359,9 +337,62 @@ mod tests {
         assert!(closed.is_empty());
     }
 
+    fn assert_close_and_reopen(
+        floating: &mut FloatingCommandToolbar,
+        anchor: crate::interaction::placement::Rect,
+        viewport: crate::interaction::placement::Rect,
+        visible: FloatingCommandToolbarPresentation,
+    ) {
+        assert!(!floating.synchronize_presentation(visible));
+        let closed = FloatingCommandToolbarPresentation::new(
+            anchor,
+            viewport,
+            FloatingCommandToolbarVisibility::Closed,
+        );
+        assert!(floating.synchronize_presentation(closed));
+        assert!(!floating.is_open());
+        assert!(floating.placement_model().is_none());
+        assert!(floating.bounds_model().is_none());
+        let reopen = FloatingCommandToolbarPresentation::new(
+            anchor,
+            viewport,
+            FloatingCommandToolbarVisibility::Visible,
+        );
+        assert!(floating.synchronize_presentation(reopen));
+    }
+
+    fn toolbar_presentation() -> super::super::CommandChromeToolbarPresentation {
+        super::super::CommandChromeToolbarPresentation {
+            actions: vec![CommandChromeAction::new("copy", "Copy")],
+            groups: Vec::new(),
+            display_mode: crate::molecule::command_chrome::CommandChromeDisplayMode::LabelOnly,
+            density: crate::molecule::toolbar::ToolbarDensity::default(),
+            overflow_strategy: crate::molecule::toolbar::ToolbarStrategy::default(),
+        }
+    }
+
     #[test]
     fn apply_action_dispatches_toolbar_events_with_open_reposition_and_toolbar_routes() {
         let mut floating = floating();
+        assert_open_reposition_and_resize(&mut floating);
+        let mut toolbar_floating = dropdown_toolbar_floating();
+        let toolbar_activation =
+            toolbar_floating.apply_action(FloatingCommandToolbarAction::Toolbar {
+                action: CommandChromeToolbarAction::Activate {
+                    action_id: "format".into(),
+                },
+            });
+        assert!(matches!(
+            toolbar_activation.get(1),
+            Some(FloatingCommandToolbarEvent::Toolbar {
+                event: CommandChromeToolbarEvent::DropdownOpened { .. }
+            })
+        ));
+        assert_dropdown_lifecycle(&mut toolbar_floating);
+        assert_unknown_toolbar_action_and_close(&mut floating);
+    }
+
+    fn assert_open_reposition_and_resize(floating: &mut FloatingCommandToolbar) {
         let open_event = floating.apply_action(FloatingCommandToolbarAction::Open);
         assert!(matches!(
             open_event.first(),
@@ -384,7 +415,9 @@ mod tests {
             resized.first(),
             Some(FloatingCommandToolbarEvent::Repositioned { .. })
         ));
+    }
 
+    fn dropdown_toolbar_floating() -> FloatingCommandToolbar {
         let mut toolbar_floating = FloatingCommandToolbar::new(
             super::super::CommandChromeToolbar::new().action(
                 CommandChromeAction::new("format", "Format").dropdown(
@@ -407,18 +440,10 @@ mod tests {
             ),
         );
         toolbar_floating.initialize_visible();
-        let toolbar_activation =
-            toolbar_floating.apply_action(FloatingCommandToolbarAction::Toolbar {
-                action: CommandChromeToolbarAction::Activate {
-                    action_id: "format".into(),
-                },
-            });
-        assert!(matches!(
-            toolbar_activation.get(1),
-            Some(FloatingCommandToolbarEvent::Toolbar {
-                event: CommandChromeToolbarEvent::DropdownOpened { .. }
-            })
-        ));
+        toolbar_floating
+    }
+
+    fn assert_dropdown_lifecycle(toolbar_floating: &mut FloatingCommandToolbar) {
         let dropdown_open = toolbar_floating.apply_action(FloatingCommandToolbarAction::Toolbar {
             action: CommandChromeToolbarAction::Activate {
                 action_id: "format".into(),
@@ -440,7 +465,9 @@ mod tests {
                 .iter()
                 .any(|event| matches!(event, FloatingCommandToolbarEvent::Closed { .. }))
         );
+    }
 
+    fn assert_unknown_toolbar_action_and_close(floating: &mut FloatingCommandToolbar) {
         let events = floating.apply_action(FloatingCommandToolbarAction::Toolbar {
             action: CommandChromeToolbarAction::Activate {
                 action_id: "format".into(),

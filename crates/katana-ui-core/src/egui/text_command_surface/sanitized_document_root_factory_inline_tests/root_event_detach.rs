@@ -7,24 +7,7 @@ fn real_root_output_reports_each_already_detached_event_channel() {
         let mut root = SanitizedDocumentRootFactory::new()
             .retain(input(1, b"detach-document", "本文 ⭐️"))
             .expect("retaining the real root succeeds");
-        let context = egui::Context::default();
-        let mut output = None;
-        crate::egui::run_ui_discard(
-            &context,
-            egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(SCREEN_WIDTH, SCREEN_HEIGHT),
-                )),
-                ..egui::RawInput::default()
-            },
-            |ui| {
-                egui::CentralPanel::default().show(ui, |ui| {
-                    output = Some(root.process.show(ui).expect("real root output renders"));
-                });
-            },
-        );
-        let output = output.expect("real root output exists");
+        let output = render_detachable_root(&mut root);
 
         match channel {
             "search" => {
@@ -58,4 +41,27 @@ fn real_root_output_reports_each_already_detached_event_channel() {
             "unexpected error: {message}"
         );
     }
+}
+
+fn render_detachable_root(
+    root: &mut super::SanitizedDocumentRoot,
+) -> crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput {
+    let context = egui::Context::default();
+    let mut output = None;
+    crate::egui::run_ui_discard(
+        &context,
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(SCREEN_WIDTH, SCREEN_HEIGHT),
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                output = Some(root.process.show(ui).expect("real root output renders"));
+            });
+        },
+    );
+    output.expect("real root output exists")
 }

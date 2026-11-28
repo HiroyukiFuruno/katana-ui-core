@@ -40,13 +40,13 @@ fn color_picker_window_interaction_keeps_drag_value_callback_and_blocked_state_i
     assert_eq!("rgba=accent", state.screen_state.state_label);
     assert_eq!(
         "rgba(72, 136, 240, 188)",
-        state.screen_state.color_picker.rgba_label()
+        state.screen_state.live.color_picker.rgba_label()
     );
-    assert_eq!(226, state.screen_state.color_picker.hue());
-    assert_eq!(188, state.screen_state.color_picker.alpha());
+    assert_eq!(226, state.screen_state.live.color_picker.hue());
+    assert_eq!(188, state.screen_state.live.color_picker.alpha());
     assert_eq!(
         "color_drag",
-        state.screen_state.color_picker.callback_action()
+        state.screen_state.live.color_picker.callback_action()
     );
     let primary = state.screen_state.clone();
     let after = render_state(&state);
@@ -57,7 +57,7 @@ fn color_picker_window_interaction_keeps_drag_value_callback_and_blocked_state_i
     assert_eq!("idle", state.screen_state.state_label);
     assert_eq!(
         "rgba(64, 128, 255, 204)",
-        state.screen_state.color_picker.rgba_label()
+        state.screen_state.live.color_picker.rgba_label()
     );
 
     state.select_instance(PRIMARY_INSTANCE);
@@ -67,56 +67,40 @@ fn color_picker_window_interaction_keeps_drag_value_callback_and_blocked_state_i
 
 #[test]
 fn color_picker_readonly_and_disabled_preview_clicks_do_not_mutate_color() -> Result<(), String> {
-    let mut readonly = page_state();
-    readonly.select_preset(READONLY_PRESET_INDEX);
-    let readonly_before = render_state(&readonly);
-
-    click_component(&mut readonly);
-
-    assert_eq!(0, readonly.screen_state.action_count);
-    assert_eq!(
+    assert_blocked_color_picker(
+        READONLY_PRESET_INDEX,
         "color_picker_readonly_blocked",
-        readonly.screen_state.last_action
-    );
-    assert_eq!(
         "color_picker_write_blocked",
-        readonly.screen_state.last_event
-    );
-    assert_eq!(
         "color_picker.readonly.blocks_writes",
-        readonly.screen_state.state_label
     );
-    assert_eq!(
-        "rgba(64, 128, 255, 204)",
-        readonly.screen_state.color_picker.rgba_label()
-    );
-    assert!(component_body_pixel_diff(PAGE, &readonly_before, &render_state(&readonly)) > 0);
-
-    let mut disabled = page_state();
-    disabled.select_preset(DISABLED_PRESET_INDEX);
-    let disabled_before = render_state(&disabled);
-
-    click_component(&mut disabled);
-
-    assert_eq!(0, disabled.screen_state.action_count);
-    assert_eq!(
+    assert_blocked_color_picker(
+        DISABLED_PRESET_INDEX,
         "color_picker_disabled_blocked",
-        disabled.screen_state.last_action
-    );
-    assert_eq!(
         "color_picker_focus_blocked",
-        disabled.screen_state.last_event
-    );
-    assert_eq!(
         "color_picker.disabled.blocks_focus",
-        disabled.screen_state.state_label
     );
+    Ok(())
+}
+
+fn assert_blocked_color_picker(
+    preset_index: usize,
+    expected_action: &str,
+    expected_event: &str,
+    expected_state: &str,
+) {
+    let mut state = page_state();
+    state.select_preset(preset_index);
+    let before = render_state(&state);
+    click_component(&mut state);
+    assert_eq!(0, state.screen_state.action_count);
+    assert_eq!(expected_action, state.screen_state.last_action);
+    assert_eq!(expected_event, state.screen_state.last_event);
+    assert_eq!(expected_state, state.screen_state.state_label);
     assert_eq!(
         "rgba(64, 128, 255, 204)",
-        disabled.screen_state.color_picker.rgba_label()
+        state.screen_state.live.color_picker.rgba_label()
     );
-    assert!(component_body_pixel_diff(PAGE, &disabled_before, &render_state(&disabled)) > 0);
-    Ok(())
+    assert!(component_body_pixel_diff(PAGE, &before, &render_state(&state)) > 0);
 }
 
 fn expected_states() -> &'static [(&'static str, &'static str)] {
@@ -164,7 +148,7 @@ fn expected_states() -> &'static [(&'static str, &'static str)] {
 }
 
 fn assert_color_picker_runtime(setting: &str, state: &StorybookWindowState) {
-    let color = &state.screen_state.color_picker;
+    let color = &state.screen_state.live.color_picker;
     let options = color.option_state();
     match setting {
         "color_picker.rgba" => {

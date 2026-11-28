@@ -8,7 +8,6 @@ const SCROLL_AREA_PAGE: &str = "scroll-area";
 fn scroll_area_story_exposes_typed_props_and_contract_sections() -> Result<(), &'static str> {
     let examples = StoryCatalog.examples();
     let story = scroll_area_story(&examples)?;
-    let props = story.tree.root().props();
     let labels = story
         .tree
         .root()
@@ -18,6 +17,13 @@ fn scroll_area_story_exposes_typed_props_and_contract_sections() -> Result<(), &
         .collect::<Vec<_>>();
     let details = StoryDetailContent::from_example(story);
 
+    assert_scroll_area_props(story);
+    assert_scroll_area_contract_sections(&labels, &details);
+    Ok(())
+}
+
+fn assert_scroll_area_props(story: &super::StoryExample) {
+    let props = story.tree.root().props();
     assert_eq!(UiScrollAreaAxis::Both, props.scroll_area.axis);
     assert_eq!(40, props.scroll_area.offset_x);
     assert_eq!(180, props.scroll_area.offset_y);
@@ -33,7 +39,9 @@ fn scroll_area_story_exposes_typed_props_and_contract_sections() -> Result<(), &
         UiScrollbarPlacement::Reserved,
         props.scroll_area.scrollbar_placement
     );
+}
 
+fn assert_scroll_area_contract_sections(labels: &[&str], details: &StoryDetailContent) {
     for expected in [
         "settings: axis offset viewport content scrollbar visibility placement edge_threshold",
         "state: offset=40,180 viewport=320x220 content=860x1400 edge=none",
@@ -58,7 +66,6 @@ fn scroll_area_story_exposes_typed_props_and_contract_sections() -> Result<(), &
             "scroll-area details lack {expected}"
         );
     }
-    Ok(())
 }
 
 #[test]

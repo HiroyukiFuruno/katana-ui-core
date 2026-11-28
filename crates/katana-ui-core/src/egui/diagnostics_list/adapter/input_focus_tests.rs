@@ -1,10 +1,9 @@
-use super::super::super::types::{DiagnosticsListPaintPlan, EguiDiagnosticsListOutput};
 use super::super::EguiDiagnosticsListAdapter;
+use super::super::keyboard_test_support::keyboard_frame;
 use crate::molecule::{
     DiagnosticAction, DiagnosticId, DiagnosticItem, DiagnosticLocation, DiagnosticSeverity,
     DiagnosticsList, DiagnosticsListAction,
 };
-use crate::render_model::UiRect;
 
 #[test]
 fn process_keyboard_accepts_f8_without_diagnostics_focus() {
@@ -17,37 +16,7 @@ fn process_keyboard_accepts_f8_without_diagnostics_focus() {
         "エラー",
         DiagnosticLocation::new("src/lib.rs", 1, 1),
     ));
-    let mut output = EguiDiagnosticsListOutput {
-        events: Vec::new(),
-        paint_plan: DiagnosticsListPaintPlan {
-            surface_bounds: UiRect::new(0, 0, 200, 40),
-            operations: Vec::new(),
-        },
-    };
-
-    let mut full_output = context.run_ui(
-        egui::RawInput {
-            events: vec![egui::Event::Key {
-                key: egui::Key::F8,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            adapter.process_keyboard(
-                ui,
-                &mut output,
-                &[20.0],
-                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 40.0)),
-                0.0,
-                &mut diagnostics,
-            );
-        },
-    );
-    full_output.textures_delta.clear();
+    let output = keyboard_frame(&context, &mut adapter, &mut diagnostics, egui::Key::F8);
 
     assert_eq!(output.events.len(), 1);
 }
@@ -68,7 +37,7 @@ fn process_keyboard_ignores_local_keys_when_another_control_has_focus() {
     );
     diagnostics.apply_action(DiagnosticsListAction::Select(DiagnosticId::new("item")));
     adapter.focused_item = Some("item".to_owned());
-    context.memory_mut(|memory| memory.request_focus(egui::Id::new("other-control")));
+    context.memory_mut(|memory| memory.request_focus(egui::Id::unique("other-control")));
 
     for key in [
         egui::Key::ArrowUp,
@@ -78,37 +47,7 @@ fn process_keyboard_ignores_local_keys_when_another_control_has_focus() {
         egui::Key::Enter,
         egui::Key::Space,
     ] {
-        let mut output = EguiDiagnosticsListOutput {
-            events: Vec::new(),
-            paint_plan: DiagnosticsListPaintPlan {
-                surface_bounds: UiRect::new(0, 0, 200, 40),
-                operations: Vec::new(),
-            },
-        };
-
-        let mut full_output = context.run_ui(
-            egui::RawInput {
-                events: vec![egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                }],
-                ..egui::RawInput::default()
-            },
-            |ui| {
-                adapter.process_keyboard(
-                    ui,
-                    &mut output,
-                    &[20.0],
-                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 40.0)),
-                    0.0,
-                    &mut diagnostics,
-                );
-            },
-        );
-        full_output.textures_delta.clear();
+        let output = keyboard_frame(&context, &mut adapter, &mut diagnostics, key);
 
         assert_eq!(
             output.events.len(),
@@ -123,25 +62,6 @@ fn process_keyboard_accepts_local_keys_when_item_has_focus() {
     let mut adapter = EguiDiagnosticsListAdapter::new("diagnostics-input-accept")
         .expect("diagnostics adapter should initialize");
     let context = egui::Context::default();
-
-    let make_diagnostics = || {
-        DiagnosticsList::new("診断")
-            .item(
-                DiagnosticItem::new(
-                    "item",
-                    DiagnosticSeverity::Error,
-                    "エラー",
-                    DiagnosticLocation::new("src/lib.rs", 1, 1),
-                )
-                .quickfix(DiagnosticAction::new("quickfix", "Quick fix")),
-            )
-            .item(DiagnosticItem::new(
-                "next",
-                DiagnosticSeverity::Warning,
-                "警告",
-                DiagnosticLocation::new("src/lib.rs", 1, 2),
-            ))
-    };
 
     for (key, selected, expanded_before_key_left) in [
         (egui::Key::ArrowUp, "next", false),
@@ -160,55 +80,49 @@ fn process_keyboard_accepts_local_keys_when_item_has_focus() {
         }
 
         let mut expected = diagnostics.clone();
-        let expected_events = expected.apply_action(DiagnosticsListAction::Keyboard(match key {
-            egui::Key::ArrowUp => crate::molecule::DiagnosticKeyboardInput::ArrowUp,
-            egui::Key::ArrowDown => crate::molecule::DiagnosticKeyboardInput::ArrowDown,
-            egui::Key::ArrowLeft => crate::molecule::DiagnosticKeyboardInput::ArrowLeft,
-            egui::Key::ArrowRight => crate::molecule::DiagnosticKeyboardInput::ArrowRight,
-            egui::Key::Enter => crate::molecule::DiagnosticKeyboardInput::Enter,
-            egui::Key::Space => crate::molecule::DiagnosticKeyboardInput::Space,
-            _ => unreachable!(),
-        }));
+        let expected_events =
+            expected.apply_action(DiagnosticsListAction::Keyboard(keyboard_action(key)));
         let expected_events_count = expected_events.len();
 
-        let mut output = EguiDiagnosticsListOutput {
-            events: Vec::new(),
-            paint_plan: DiagnosticsListPaintPlan {
-                surface_bounds: UiRect::new(0, 0, 200, 40),
-                operations: Vec::new(),
-            },
-        };
         adapter.focused_item = Some(selected.to_owned());
         context.memory_mut(|memory| memory.request_focus(adapter.id.with(selected)));
-
-        let mut full_output = context.run_ui(
-            egui::RawInput {
-                events: vec![egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                }],
-                ..egui::RawInput::default()
-            },
-            |ui| {
-                adapter.process_keyboard(
-                    ui,
-                    &mut output,
-                    &[20.0],
-                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 40.0)),
-                    0.0,
-                    &mut diagnostics,
-                );
-            },
-        );
-        full_output.textures_delta.clear();
+        let output = keyboard_frame(&context, &mut adapter, &mut diagnostics, key);
 
         assert_eq!(
             output.events.len(),
             expected_events_count,
             "{key:?} should be handled when focused"
         );
+    }
+}
+
+fn make_diagnostics() -> DiagnosticsList {
+    DiagnosticsList::new("診断")
+        .item(
+            DiagnosticItem::new(
+                "item",
+                DiagnosticSeverity::Error,
+                "エラー",
+                DiagnosticLocation::new("src/lib.rs", 1, 1),
+            )
+            .quickfix(DiagnosticAction::new("quickfix", "Quick fix")),
+        )
+        .item(DiagnosticItem::new(
+            "next",
+            DiagnosticSeverity::Warning,
+            "警告",
+            DiagnosticLocation::new("src/lib.rs", 1, 2),
+        ))
+}
+
+fn keyboard_action(key: egui::Key) -> crate::molecule::DiagnosticKeyboardInput {
+    match key {
+        egui::Key::ArrowUp => crate::molecule::DiagnosticKeyboardInput::ArrowUp,
+        egui::Key::ArrowDown => crate::molecule::DiagnosticKeyboardInput::ArrowDown,
+        egui::Key::ArrowLeft => crate::molecule::DiagnosticKeyboardInput::ArrowLeft,
+        egui::Key::ArrowRight => crate::molecule::DiagnosticKeyboardInput::ArrowRight,
+        egui::Key::Enter => crate::molecule::DiagnosticKeyboardInput::Enter,
+        egui::Key::Space => crate::molecule::DiagnosticKeyboardInput::Space,
+        _ => unreachable!(),
     }
 }

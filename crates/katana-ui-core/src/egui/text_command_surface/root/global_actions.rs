@@ -93,15 +93,39 @@ impl KucGlobalAction {
 pub struct KucGlobalActionsProjection {
     pub(super) menu_label: String,
     pub(super) actions: Vec<KucGlobalAction>,
+    presentation: KucGlobalActionsPresentation,
 }
+
+/// グローバル操作の可視化方針。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KucGlobalActionsPresentation {
+    /// 操作を開くためのグローバルメニューを描画する。
+    #[default]
+    Menu,
+    /// キー操作だけを有効にし、メニュー・hit area・AX項目を描画しない。
+    ShortcutOnly,
+}
+
 impl KucGlobalActionsProjection {
     #[must_use]
     pub fn new(menu_label: impl Into<String>) -> Self {
         Self {
             menu_label: menu_label.into(),
             actions: Vec::new(),
+            presentation: KucGlobalActionsPresentation::Menu,
         }
     }
+
+    /// 可視メニューを持たず、登録したグローバルショートカットだけを有効にする。
+    #[must_use]
+    pub fn shortcut_only() -> Self {
+        Self {
+            menu_label: String::new(),
+            actions: Vec::new(),
+            presentation: KucGlobalActionsPresentation::ShortcutOnly,
+        }
+    }
+
     /// 現在のroot frameからメニューを探すselectorを返す。
     #[must_use]
     pub fn menu_selector(&self) -> super::KucInteractionSelector {
@@ -115,6 +139,10 @@ impl KucGlobalActionsProjection {
     pub fn action(mut self, action: KucGlobalAction) -> Self {
         self.actions.push(action);
         self
+    }
+
+    pub(super) const fn displays_menu(&self) -> bool {
+        matches!(self.presentation, KucGlobalActionsPresentation::Menu)
     }
 }
 

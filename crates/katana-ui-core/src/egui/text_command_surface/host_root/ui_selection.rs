@@ -1,44 +1,19 @@
+mod types;
+pub use types::{
+    KucUiSelectionAvailability, KucUiSelectionObservation, KucUiSelectionPhase,
+    KucUiSelectionRestoreError, KucUiSelectionRestoreRequest, KucUiSelectionSnapshot,
+};
+
 #[path = "ui_selection/availability.rs"]
 mod availability;
 use availability::SelectionAvailability;
 
 use super::host_root_process::HostRootProcess;
 use super::{EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfaceHostRootFrame};
-use crate::text_surface::TextSurfaceUiSelection;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-
-/// 不透明なUI observationを取得したinput境界。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KucUiSelectionPhase {
-    BeforeInput,
-    AfterInput,
-}
-
-/// availabilityは保存したUI stateの等価性とは独立している。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KucUiSelectionAvailability {
-    FocusedEditable,
-    Unfocused,
-    Readonly,
-    Disabled,
-    Hidden,
-    Composing,
-    Provisional,
-}
-
-/// 再利用可能な不透明UI state。document内容とroot bindingはvalidation metadataである。
-/// 等価性では方向、wrap affinity、縦移動で希望するcolumnを比較する。
-#[derive(Clone)]
-pub struct KucUiSelectionSnapshot {
-    commit: super::selection_commit::SelectionCommit,
-    root: Arc<()>,
-    document: Arc<str>,
-    document_identity: crate::render_model::UiStateId,
-    state: TextSurfaceUiSelection,
-}
 
 impl PartialEq for KucUiSelectionSnapshot {
     fn eq(&self, other: &Self) -> bool {
@@ -65,20 +40,6 @@ impl KucUiSelectionSnapshot {
     }
 }
 
-#[derive(Debug)]
-pub struct KucUiSelectionRestoreRequest {
-    snapshot: KucUiSelectionSnapshot,
-    applied: AtomicBool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KucUiSelectionRestoreError {
-    DifferentRoot,
-    DifferentDocument,
-    DuplicateRequest,
-    Unavailable(KucUiSelectionAvailability),
-}
-
 impl std::fmt::Display for KucUiSelectionRestoreError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "UI selection restore rejected: {self:?}")
@@ -86,15 +47,6 @@ impl std::fmt::Display for KucUiSelectionRestoreError {
 }
 
 impl std::error::Error for KucUiSelectionRestoreError {}
-
-/// 一つのobservation。provisionalまたはdiscardされたpassは再利用可能なsnapshotを生成しない。
-#[derive(Debug, Clone)]
-pub struct KucUiSelectionObservation {
-    frame_number: u64,
-    phase: KucUiSelectionPhase,
-    availability: KucUiSelectionAvailability,
-    snapshot: Option<KucUiSelectionSnapshot>,
-}
 
 impl KucUiSelectionObservation {
     #[must_use]
@@ -183,7 +135,10 @@ impl HostRootProcess {
             return Err(KucUiSelectionRestoreError::DifferentDocument);
         }
         let current = SelectionAvailability::resolve(state, self.selection_visible, false);
-        if current != KucUiSelectionAvailability::FocusedEditable {
+        if !matches!(
+            current,
+            KucUiSelectionAvailability::FocusedEditable | KucUiSelectionAvailability::Unfocused
+        ) {
             return Err(KucUiSelectionRestoreError::Unavailable(current));
         }
         if request.applied.swap(true, Ordering::AcqRel) {
@@ -191,6 +146,62 @@ impl HostRootProcess {
         }
         self.root.restore_selection_surface(&request.snapshot.state);
         Ok(())
+    }
+}
+
+pub(crate) struct OrderedHistorySelection;
+
+impl OrderedHistorySelection {
+    pub(crate) fn apply(
+        request: &KucUiSelectionRestoreRequest,
+        root: &Arc<()>,
+        visible: bool,
+        surface: &mut crate::text_surface::TextSurface,
+    ) -> Result<(), KucUiSelectionRestoreError> {
+        if !Arc::ptr_eq(&request.snapshot.root, root) {
+            return Err(KucUiSelectionRestoreError::DifferentRoot);
+        }
+        if !request.snapshot.commit.is_committed() {
+            return Err(KucUiSelectionRestoreError::Unavailable(
+                KucUiSelectionAvailability::Provisional,
+            ));
+        }
+        let state = &surface.state().text_area;
+        if request.snapshot.document.as_ref() != state.value
+            || request.snapshot.document_identity != state.state_id
+        {
+            return Err(KucUiSelectionRestoreError::DifferentDocument);
+        }
+        let current = SelectionAvailability::resolve(state, visible, false);
+        if !matches!(
+            current,
+            KucUiSelectionAvailability::FocusedEditable | KucUiSelectionAvailability::Unfocused
+        ) {
+            return Err(KucUiSelectionRestoreError::Unavailable(current));
+        }
+        if request.applied.swap(true, Ordering::AcqRel) {
+            return Err(KucUiSelectionRestoreError::DuplicateRequest);
+        }
+        surface.restore_ui_selection(&request.snapshot.state);
+        Ok(())
+    }
+
+    pub(crate) fn is_applicable(
+        request: &KucUiSelectionRestoreRequest,
+        root: &Arc<()>,
+        visible: bool,
+        surface: &crate::text_surface::TextSurface,
+        presentation: &crate::text_surface::TextSurfacePresentation,
+    ) -> bool {
+        Arc::ptr_eq(&request.snapshot.root, root)
+            && request.snapshot.commit.is_committed()
+            && request.snapshot.document.as_ref() == presentation.value
+            && request.snapshot.document_identity == surface.state().text_area.state_id
+            && matches!(
+                SelectionAvailability::resolve(&surface.state().text_area, visible, false),
+                KucUiSelectionAvailability::FocusedEditable | KucUiSelectionAvailability::Unfocused
+            )
+            && !request.applied.load(Ordering::Acquire)
     }
 }
 
@@ -234,3 +245,7 @@ impl EguiTextCommandSurfaceHostRootFrame {
         &self.selection_observation
     }
 }
+
+#[cfg(test)]
+#[path = "ui_selection/ordered_history_tests.rs"]
+mod ordered_history_tests;

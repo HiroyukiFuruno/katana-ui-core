@@ -80,6 +80,7 @@ mkdir -p "${XDG_RUNTIME_DIR}"
 chmod 700 "${XDG_RUNTIME_DIR}"
 export KUC_STORYBOOK_MOUSE_TRACE="${CARGO_TARGET_DIR:-target}/kuc-storybook-mouse-trace.jsonl"
 # LLVM更新で実行済みgeneric関数が未到達の最適化instanceとして集計されないようにする。
+# workspaceは0、外部依存はCargo.tomlのpackage overrideで2を維持する。
 export CARGO_PROFILE_TEST_OPT_LEVEL=0
 
 coverage_storage_dir="${CARGO_TARGET_DIR:-target}"
@@ -315,9 +316,11 @@ run_coverage_report() {
   local phase="$1"
   shift
   local command_log="${coverage_diagnostics_dir}/coverage-report-${phase}.log"
+  local report_started_at="${SECONDS}"
 
   if run_cargo llvm-cov report --quiet "$@" >"${command_log}" 2>&1; then
     cat "${command_log}"
+    echo "coverage phase=${phase} elapsed_seconds=$((SECONDS - report_started_at))"
     return
   else
     local exit_status=$?
@@ -466,6 +469,7 @@ else
   mkdir -p "${coverage_run_dir}"
   run_cargo_raw metadata --format-version 1 --no-deps --locked \
     >"${coverage_metadata_path}"
+  coverage_build_started_at="${SECONDS}"
   run_cargo_raw test \
     "${coverage_packages[@]}" \
     --all-targets \
@@ -474,6 +478,7 @@ else
     --no-run \
     --message-format=json \
     >"${coverage_artifacts_path}"
+  echo "coverage phase=instrumented-build elapsed_seconds=$((SECONDS - coverage_build_started_at))"
   python3 scripts/coverage/run-test-binaries.py \
     --artifact-json "${coverage_artifacts_path}" \
     --metadata-json "${coverage_metadata_path}" \

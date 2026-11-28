@@ -60,6 +60,7 @@ fn command_detach_clears_text_only_when_command_activation_is_present() {
         selection_dialog: Vec::new(),
         global_actions: Vec::new(),
         source_address_submissions: Vec::new(),
+        navigation_submissions: Vec::new(),
     };
     let batch = EguiTextCommandSurfaceRootEventBatch::new(payload, String::new());
     let _ = batch
@@ -89,6 +90,7 @@ fn context_menu_detach_is_one_shot_with_expected_duplicate_error() {
         selection_dialog: Vec::new(),
         global_actions: Vec::new(),
         source_address_submissions: Vec::new(),
+        navigation_submissions: Vec::new(),
     };
     let batch = EguiTextCommandSurfaceRootEventBatch::new(payload, String::new());
     assert_eq!(

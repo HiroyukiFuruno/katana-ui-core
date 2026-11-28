@@ -19,6 +19,10 @@ use super::panel_scroll_state::PanelScrollRegion;
 use super::text::{TextRenderer, TextVerticalBox};
 use crate::catalog::story_map::{StoryGroup, StorySection};
 
+#[path = "navigation_row_renderer.rs"]
+mod row_renderer;
+use row_renderer::draw_navigation_row;
+
 const NAV_TEXT_SIZE: f32 = 12.0;
 const NAV_GROUP_TEXT_SIZE: f32 = 11.0;
 const SELECTED_ACCENT_WIDTH: usize = 3;
@@ -33,8 +37,18 @@ pub(super) fn draw(
         show_lines: options.show_lines,
         show_text_connectors: options.show_text_connectors,
     };
-    let rows = visible_rows(options.expansion);
     draw_navigation_panel(canvas, palette);
+    draw_visible_rows(canvas, text, palette, options, guides);
+}
+
+fn draw_visible_rows(
+    canvas: &mut Canvas,
+    text: &TextRenderer,
+    palette: &VisualPalette,
+    options: NavigationRenderOptions<'_>,
+    guides: NavigationGuideOptions,
+) {
+    let rows = visible_rows(options.expansion);
     let viewport = panel_layout::region_layout(PanelScrollRegion::Navigation).content_viewport;
     canvas.with_clip(
         viewport.x,
@@ -51,62 +65,7 @@ pub(super) fn draw(
                     row_index,
                     y: row_y,
                 };
-                match row {
-                    NavigationRow::Group(group) => {
-                        draw_group(
-                            canvas,
-                            text,
-                            palette,
-                            *group,
-                            NavigationBranchContext {
-                                open: options.expansion.is_open(*group),
-                                row: row_context,
-                                guides,
-                            },
-                        );
-                    }
-                    NavigationRow::Section { group, section } => {
-                        draw_section(
-                            canvas,
-                            text,
-                            palette,
-                            *section,
-                            NavigationBranchContext {
-                                open: options.expansion.is_section_open(*group, *section),
-                                row: row_context,
-                                guides,
-                            },
-                        );
-                    }
-                    NavigationRow::Page { page, .. } => {
-                        draw_page(
-                            canvas,
-                            text,
-                            palette,
-                            page,
-                            NavigationPageContext {
-                                selected: *page == options.selected_page,
-                                depth: PageDepth::Section,
-                                row: row_context,
-                                guides,
-                            },
-                        );
-                    }
-                    NavigationRow::PageWithoutSection { page, .. } => {
-                        draw_page(
-                            canvas,
-                            text,
-                            palette,
-                            page,
-                            NavigationPageContext {
-                                selected: *page == options.selected_page,
-                                depth: PageDepth::Sectionless,
-                                row: row_context,
-                                guides,
-                            },
-                        );
-                    }
-                }
+                draw_navigation_row(canvas, text, palette, row, options, guides, row_context);
                 row_y += NAV_ROW_STEP;
             }
         },
@@ -216,15 +175,32 @@ fn draw_page(
     page: &str,
     context: NavigationPageContext<'_>,
 ) {
-    let fill = if context.selected {
-        palette.selection
-    } else {
-        palette.surface
-    };
     let text_color = if context.selected {
         palette.text
     } else {
         palette.muted
+    };
+    draw_page_background(canvas, palette, context);
+    draw_page_guides(canvas, palette, context);
+    text.draw_centered(
+        canvas,
+        page,
+        page_text_x(context.depth),
+        TextVerticalBox::new(context.row.y, NAV_ROW_HEIGHT as f32),
+        NAV_TEXT_SIZE,
+        text_color,
+    );
+}
+
+fn draw_page_background(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    context: NavigationPageContext<'_>,
+) {
+    let fill = if context.selected {
+        palette.selection
+    } else {
+        palette.surface
     };
     canvas.fill_rect(
         NAV_ROW_X,
@@ -242,6 +218,13 @@ fn draw_page(
             palette.accent,
         );
     }
+}
+
+fn draw_page_guides(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    context: NavigationPageContext<'_>,
+) {
     if context.guides.show_lines {
         let depth = match context.depth {
             PageDepth::Sectionless => NavigationDepth::Section,
@@ -260,12 +243,4 @@ fn draw_page(
             },
         );
     }
-    text.draw_centered(
-        canvas,
-        page,
-        page_text_x(context.depth),
-        TextVerticalBox::new(context.row.y, NAV_ROW_HEIGHT as f32),
-        NAV_TEXT_SIZE,
-        text_color,
-    );
 }

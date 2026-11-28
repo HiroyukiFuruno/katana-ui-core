@@ -180,61 +180,97 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
     [
-        TextSpec::new(
-            SOURCE_X + TEXT_X_OFFSET,
-            SOURCE_Y + CARD_TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            payload_label(scenario),
-        ),
-        TextSpec::new(
-            TARGET_X + TEXT_X_OFFSET,
-            TARGET_Y + TARGET_TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            target_label(scenario),
-        ),
-        TextSpec::new(
-            INDICATOR_X,
-            INDICATOR_Y + m::PX_8,
-            m::FONT_7,
-            palette.muted,
-            "drop indicator",
-        ),
-        TextSpec::new(
-            SURFACE_TOKEN_X + TEXT_X_OFFSET,
-            SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "surface token",
-        ),
-        TextSpec::new(
-            STATUS_X,
-            STATUS_Y,
-            m::FONT_7,
-            palette.muted,
-            mode_label(scenario),
-        ),
-        TextSpec::new(
-            STATUS_X + STATUS_GAP,
-            STATUS_Y,
-            m::FONT_7,
-            palette.muted,
-            "autoscroll=edge",
-        ),
-        TextSpec::new(
-            STATE_STATUS_X,
-            STATUS_Y,
-            m::FONT_7,
-            palette.muted,
-            state_label(scenario),
-        ),
-        TextSpec::new(
-            TARGET_X + TEXT_X_OFFSET,
-            TARGET_Y + TARGET_TEXT_Y_OFFSET + m::PX_16,
-            m::FONT_7,
-            palette.muted,
-            "drop zone",
-        ),
+        payload_spec(palette, scenario),
+        target_spec(palette, scenario),
+        indicator_spec(palette),
+        surface_token_spec(palette),
+        mode_spec(palette, scenario),
+        autoscroll_spec(palette),
+        state_spec(palette, scenario),
+        drop_zone_spec(palette),
     ]
+}
+
+fn payload_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    label(
+        SOURCE_X + TEXT_X_OFFSET,
+        SOURCE_Y + CARD_TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        payload_label(scenario),
+    )
+}
+
+fn target_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    label(
+        TARGET_X + TEXT_X_OFFSET,
+        TARGET_Y + TARGET_TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        target_label(scenario),
+    )
+}
+
+fn indicator_spec(palette: &VisualPalette) -> TextSpec {
+    label(
+        INDICATOR_X,
+        INDICATOR_Y + m::PX_8,
+        m::FONT_7,
+        palette.muted,
+        "drop indicator",
+    )
+}
+
+fn surface_token_spec(palette: &VisualPalette) -> TextSpec {
+    label(
+        SURFACE_TOKEN_X + TEXT_X_OFFSET,
+        SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "surface token",
+    )
+}
+
+fn mode_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    label(
+        STATUS_X,
+        STATUS_Y,
+        m::FONT_7,
+        palette.muted,
+        mode_label(scenario),
+    )
+}
+
+fn autoscroll_spec(palette: &VisualPalette) -> TextSpec {
+    label(
+        STATUS_X + STATUS_GAP,
+        STATUS_Y,
+        m::FONT_7,
+        palette.muted,
+        "autoscroll=edge",
+    )
+}
+
+fn state_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    label(
+        STATE_STATUS_X,
+        STATUS_Y,
+        m::FONT_7,
+        palette.muted,
+        state_label(scenario),
+    )
+}
+
+fn drop_zone_spec(palette: &VisualPalette) -> TextSpec {
+    label(
+        TARGET_X + TEXT_X_OFFSET,
+        TARGET_Y + TARGET_TEXT_Y_OFFSET + m::PX_16,
+        m::FONT_7,
+        palette.muted,
+        "drop zone",
+    )
+}
+
+fn label(x: usize, y: usize, size: f32, color: u32, value: &'static str) -> TextSpec {
+    TextSpec::new(x, y, size, color, value)
 }

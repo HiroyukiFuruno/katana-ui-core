@@ -7,217 +7,163 @@ use super::command_chrome_script_frame::{
     toolbar_action, toolbar_secondary,
 };
 use super::command_chrome_script_sequence_search::run_search_and_controlled_floating_sequence;
-use super::{CommandChromeScriptError, CommandChromeScriptResult};
+use super::{CommandChromeScriptError, CommandChromeScriptFrame, CommandChromeScriptResult};
+use katana_ui_core::egui::command_chrome::EguiCommandChromeAdapter;
+use katana_ui_core::molecule::command_chrome::{
+    CommandChromeSearchStrip, CommandChromeToolbar, FloatingCommandToolbar,
+};
+
+struct ScriptSequence<'a> {
+    context: &'a egui::Context,
+    frames: Vec<CommandChromeScriptFrame>,
+    adapter: &'a mut EguiCommandChromeAdapter,
+    toolbar: &'a mut CommandChromeToolbar,
+    floating: &'a mut FloatingCommandToolbar,
+    search: &'a mut CommandChromeSearchStrip,
+    outside_target: Option<egui::Pos2>,
+}
+
+impl<'a> ScriptSequence<'a> {
+    fn new(
+        context: &'a egui::Context,
+        fixture: &'a mut CommandChromeSurfaceFixture,
+    ) -> Result<Self, CommandChromeScriptError> {
+        let initial_frame = run_frame(
+            context,
+            &mut fixture.adapter,
+            &mut fixture.toolbar,
+            &mut fixture.floating,
+            &mut fixture.search,
+            Vec::new(),
+        )?;
+        Ok(Self {
+            context,
+            frames: vec![initial_frame],
+            adapter: &mut fixture.adapter,
+            toolbar: &mut fixture.toolbar,
+            floating: &mut fixture.floating,
+            search: &mut fixture.search,
+            outside_target: None,
+        })
+    }
+
+    fn push(&mut self, events: Vec<egui::Event>) -> Result<(), CommandChromeScriptError> {
+        push_events(
+            self.context,
+            &mut self.frames,
+            self.adapter,
+            self.toolbar,
+            self.floating,
+            self.search,
+            events,
+        )
+    }
+
+    fn click_floating_action(&mut self) -> Result<(), CommandChromeScriptError> {
+        let target = center(floating_action(&self.frames)?);
+        self.push(vec![egui::Event::PointerMoved(target)])?;
+        self.click(target)
+    }
+
+    fn click_outside(&mut self) -> Result<(), CommandChromeScriptError> {
+        self.click(outside_target(&self.frames)?)
+    }
+
+    fn click_toolbar_action(&mut self, id: &str) -> Result<(), CommandChromeScriptError> {
+        self.click(center(toolbar_action(&self.frames, id)?))
+    }
+
+    fn prepare_secondary_navigation(&mut self) -> Result<(), CommandChromeScriptError> {
+        let split = center(toolbar_secondary(&self.frames, "code-block")?);
+        self.outside_target = Some(outside_target(&self.frames)?);
+        self.click(split)
+    }
+
+    fn run_secondary_keys(&mut self) -> Result<(), CommandChromeScriptError> {
+        for key in [
+            egui::Key::ArrowDown,
+            egui::Key::ArrowUp,
+            egui::Key::Home,
+            egui::Key::End,
+            egui::Key::Space,
+        ] {
+            self.push(vec![key_event(key)])?;
+        }
+        Ok(())
+    }
+
+    fn commit_secondary(&mut self) -> Result<(), CommandChromeScriptError> {
+        self.click_toolbar_secondary()?;
+        self.push(vec![key_event(egui::Key::Enter)])
+    }
+
+    fn dismiss_secondary_outside(&mut self) -> Result<(), CommandChromeScriptError> {
+        self.click_toolbar_secondary()?;
+        let target = self.outside_target.ok_or_else(|| {
+            CommandChromeScriptError::message("secondary navigation did not retain outside target")
+        })?;
+        self.click(target)
+    }
+
+    fn dismiss_secondary_escape(&mut self) -> Result<(), CommandChromeScriptError> {
+        self.click_toolbar_secondary()?;
+        self.push(vec![key_event(egui::Key::Escape)])
+    }
+
+    fn reset_floating_and_dismiss(&mut self) -> Result<(), CommandChromeScriptError> {
+        *self.floating = floating_fixture();
+        self.push(Vec::new())?;
+        self.push(vec![key_event(egui::Key::Escape)])
+    }
+
+    fn run_search_stage(&mut self) -> Result<(), CommandChromeScriptError> {
+        run_search_and_controlled_floating_sequence(
+            self.context,
+            &mut self.frames,
+            self.adapter,
+            self.toolbar,
+            self.floating,
+            self.search,
+        )
+    }
+
+    fn into_result(self) -> CommandChromeScriptResult {
+        CommandChromeScriptResult {
+            frames: self.frames,
+        }
+    }
+
+    fn click(&mut self, target: egui::Pos2) -> Result<(), CommandChromeScriptError> {
+        self.push(click_events(target))
+    }
+
+    fn click_toolbar_secondary(&mut self) -> Result<(), CommandChromeScriptError> {
+        self.click(center(toolbar_secondary(&self.frames, "code-block")?))
+    }
+}
 
 pub(super) fn run_scripted_sequence() -> Result<CommandChromeScriptResult, CommandChromeScriptError>
 {
     let context = egui::Context::default();
     context.enable_accesskit();
+    let mut fixture = command_chrome_surface_fixture(true);
+    let mut sequence = ScriptSequence::new(&context, &mut fixture)?;
 
-    let CommandChromeSurfaceFixture {
-        mut adapter,
-        mut toolbar,
-        mut floating,
-        mut search,
-    } = command_chrome_surface_fixture(true);
+    sequence.click_floating_action()?;
+    sequence.click_outside()?;
+    sequence.click_toolbar_action("disabled")?;
+    sequence.click_toolbar_action("inline-bold")?;
+    sequence.prepare_secondary_navigation()?;
+    sequence.run_secondary_keys()?;
+    sequence.commit_secondary()?;
+    sequence.dismiss_secondary_outside()?;
+    sequence.dismiss_secondary_escape()?;
+    sequence.reset_floating_and_dismiss()?;
+    sequence.run_search_stage()?;
 
-    let initial_frame = run_frame(
-        &context,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        Vec::new(),
-    );
-    let mut frames = vec![initial_frame?];
-
-    let target = center(floating_action(&frames)?);
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        vec![egui::Event::PointerMoved(target)],
-    );
-    pushed?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(target),
-    );
-    pushed?;
-
-    let target = outside_target(&frames)?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(target),
-    );
-    pushed?;
-
-    let target = center(toolbar_action(&frames, "disabled")?);
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(target),
-    );
-    pushed?;
-
-    let target = center(toolbar_action(&frames, "inline-bold")?);
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(target),
-    );
-    pushed?;
-
-    let split = toolbar_secondary(&frames, "code-block")?;
-    let target = outside_target(&frames)?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(center(split)),
-    );
-    pushed?;
-
-    for key in [
-        egui::Key::ArrowDown,
-        egui::Key::ArrowUp,
-        egui::Key::Home,
-        egui::Key::End,
-        egui::Key::Space,
-    ] {
-        let pushed = push_events(
-            &context,
-            &mut frames,
-            &mut adapter,
-            &mut toolbar,
-            &mut floating,
-            &mut search,
-            vec![key_event(key)],
-        );
-        pushed?;
-    }
-
-    let split = toolbar_secondary(&frames, "code-block")?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(center(split)),
-    );
-    pushed?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        vec![key_event(egui::Key::Enter)],
-    );
-    pushed?;
-
-    let split = toolbar_secondary(&frames, "code-block")?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(center(split)),
-    );
-    pushed?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(target),
-    );
-    pushed?;
-
-    let split = toolbar_secondary(&frames, "code-block")?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        click_events(center(split)),
-    );
-    pushed?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        vec![key_event(egui::Key::Escape)],
-    );
-    pushed?;
-
-    floating = floating_fixture();
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        Vec::new(),
-    );
-    pushed?;
-    let pushed = push_events(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-        vec![key_event(egui::Key::Escape)],
-    );
-    pushed?;
-
-    let search_sequence = run_search_and_controlled_floating_sequence(
-        &context,
-        &mut frames,
-        &mut adapter,
-        &mut toolbar,
-        &mut floating,
-        &mut search,
-    );
-    search_sequence?;
-
-    Ok(CommandChromeScriptResult { frames })
+    Ok(sequence.into_result())
 }
+
+#[cfg(test)]
+#[path = "command_chrome_script_sequence_tests.rs"]
+mod command_chrome_script_sequence_tests;

@@ -11,6 +11,9 @@ pub const EXPECTED_SCALARS: [u32; 2] = [0x2b50, 0xfe0f];
 const SHA256_HEX_LEN: usize = 64;
 const ALPHA_CHANNEL: usize = 3;
 
+#[path = "verification_frame.rs"]
+mod frame;
+
 impl RgbaCropObservation {
     pub fn seal(mut self) -> Result<Self, serde_json::Error> {
         self.has_colored_pixels = self
@@ -177,38 +180,22 @@ impl NativeImeEvidenceArtifact {
         Ok(())
     }
     fn verify_observations(&self) -> Result<(), NativeImeVerificationError> {
-        let f = &self.frame_observations;
-        let crop = &self.rgba_crop;
-        let caret_right = f.caret.x.checked_add(f.caret.width);
-        let caret_bottom = f.caret.y.checked_add(f.caret.height);
-        let accesskit_right = f.accesskit.bounds.x.checked_add(f.accesskit.bounds.width);
-        let accesskit_bottom = f.accesskit.bounds.y.checked_add(f.accesskit.bounds.height);
-        if f.measurement_width == 0
-            || f.measurement_height == 0
-            || f.caret.width == 0
-            || f.caret.height == 0
-            || caret_right.is_none()
-            || caret_bottom.is_none()
-            || caret_right.unwrap_or(u32::MAX) > f.measurement_width
-            || caret_bottom.unwrap_or(u32::MAX) > f.measurement_height
-            || accesskit_right.is_none()
-            || accesskit_bottom.is_none()
-            || f.hit_tests.is_empty()
-            || f.accesskit.role != "MultilineTextInput"
-            || f.accesskit.value != f.final_text
-            || f.accesskit.bounds.width == 0
-            || f.accesskit.bounds.height == 0
-            || f.root_id.trim().is_empty()
-            || f.frame_id.trim().is_empty()
-            || f.root_id != self.observations.root_id
-            || f.frame_id != self.observations.frame_id
-        {
+        if self.has_invalid_frame_observations() {
             return Err(NativeImeVerificationError::InvalidObservation(
                 "frame observations",
             ));
         }
+        if !self.has_valid_hit_tests() {
+            return Err(NativeImeVerificationError::InvalidObservation("hit tests"));
+        }
+        self.verify_observation_hashes()
+    }
+
+    fn has_valid_hit_tests(&self) -> bool {
+        let f = &self.frame_observations;
+        let crop = &self.rgba_crop;
         let text_len = f.final_text.len() as u32;
-        if f.hit_tests.iter().any(|hit| {
+        !f.hit_tests.iter().any(|hit| {
             let target_right = hit.target_bounds.x.checked_add(hit.target_bounds.width);
             let target_bottom = hit.target_bounds.y.checked_add(hit.target_bounds.height);
             hit.range_start >= hit.range_end
@@ -235,11 +222,12 @@ impl NativeImeEvidenceArtifact {
                 || (hit.target == "☆"
                     && (hit.target_bounds.width != crop.control_width
                         || hit.target_bounds.height != crop.control_height))
-        }) || !f.hit_tests.iter().any(|hit| hit.target == "⭐️")
-            || !f.hit_tests.iter().any(|hit| hit.target == "☆")
-        {
-            return Err(NativeImeVerificationError::InvalidObservation("hit tests"));
-        }
+        }) && f.hit_tests.iter().any(|hit| hit.target == "⭐️")
+            && f.hit_tests.iter().any(|hit| hit.target == "☆")
+    }
+
+    fn verify_observation_hashes(&self) -> Result<(), NativeImeVerificationError> {
+        let f = &self.frame_observations;
         let h = f.observation_hashes().map_err(serialization)?;
         for (n, a, v) in [
             (

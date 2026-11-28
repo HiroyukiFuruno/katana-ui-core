@@ -70,71 +70,67 @@ fn command_palette_window_interaction_keeps_query_and_highlight_instance_isolate
 
 #[test]
 fn command_palette_live_focus_hover_keyboard_execute_and_close_use_core_actions() {
-    let mut hover_state = page_state();
-    let hover_before = render_state(&hover_state);
-    assert!(apply_hover_at(&mut hover_state, command_x(), command_y()));
-    let hover_after = render_state(&hover_state);
-    assert_eq!(
-        "command_palette_hover",
-        hover_state.screen_state.last_action
-    );
-    assert_eq!(
-        "command_palette_hovered",
-        hover_state.screen_state.last_event
-    );
-    assert_eq!("hover=true", hover_state.screen_state.state_label);
-    assert!(hover_state.screen_state.preview_hovered);
-    assert!(component_body_pixel_diff(PAGE, &hover_before, &hover_after) > 0);
-
     let mut keyboard_state = page_state();
-    let focus_before = render_state(&keyboard_state);
+    assert_command_palette_hover();
+    assert_command_palette_focus(&mut keyboard_state);
+    assert_command_palette_keyboard_execution(&mut keyboard_state);
+    assert_command_palette_keyboard_close(&mut keyboard_state);
+}
+
+fn assert_command_palette_hover() {
+    let mut state = page_state();
+    let before = render_state(&state);
+    assert!(apply_hover_at(&mut state, command_x(), command_y()));
+    let after = render_state(&state);
+    assert_eq!("command_palette_hover", state.screen_state.last_action);
+    assert_eq!("command_palette_hovered", state.screen_state.last_event);
+    assert_eq!("hover=true", state.screen_state.state_label);
+    assert!(state.screen_state.preview_hovered);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
+
+fn assert_command_palette_focus(state: &mut StorybookWindowState) {
+    let before = render_state(state);
     assert!(focus_clickable_at_for_audit(
-        &mut keyboard_state,
+        state,
         command_x(),
         command_y()
     ));
-    let focus_after = render_state(&keyboard_state);
-    assert_eq!(
-        "command_palette_focus",
-        keyboard_state.screen_state.last_action
-    );
-    assert_eq!(
-        "command_palette_focused",
-        keyboard_state.screen_state.last_event
-    );
-    assert_eq!("focus=true", keyboard_state.screen_state.state_label);
-    assert!(keyboard_state.screen_state.is_button_focused());
-    assert!(component_body_pixel_diff(PAGE, &focus_before, &focus_after) > 0);
+    let after = render_state(state);
+    assert_eq!("command_palette_focus", state.screen_state.last_action);
+    assert_eq!("command_palette_focused", state.screen_state.last_event);
+    assert_eq!("focus=true", state.screen_state.state_label);
+    assert!(state.screen_state.is_button_focused());
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
 
-    let execute_before = render_state(&keyboard_state);
-    assert!(apply_clickable_keyboard_activation_for_audit(
-        &mut keyboard_state
-    ));
-    let execute_after = render_state(&keyboard_state);
+fn assert_command_palette_keyboard_execution(state: &mut StorybookWindowState) {
+    let before = render_state(state);
+    assert!(apply_clickable_keyboard_activation_for_audit(state));
+    let after = render_state(state);
     assert_eq!(
         "command_palette_keyboard_execute",
-        keyboard_state.screen_state.last_action
+        state.screen_state.last_action
     );
     assert_eq!(
         "command_palette_result_executed",
-        keyboard_state.screen_state.last_event
+        state.screen_state.last_event
     );
-    assert_eq!("executed=format", keyboard_state.screen_state.state_label);
-    assert!(component_body_pixel_diff(PAGE, &execute_before, &execute_after) > 0);
+    assert_eq!("executed=format", state.screen_state.state_label);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
+}
 
-    let close_before = render_state(&keyboard_state);
-    assert!(apply_command_palette_escape_for_audit(&mut keyboard_state));
-    let close_after = render_state(&keyboard_state);
+fn assert_command_palette_keyboard_close(state: &mut StorybookWindowState) {
+    let before = render_state(state);
+    assert!(apply_command_palette_escape_for_audit(state));
+    let after = render_state(state);
     assert_eq!(
         "command_palette_keyboard_close",
-        keyboard_state.screen_state.last_action
+        state.screen_state.last_action
     );
-    assert_eq!(
-        "command_palette_closed",
-        keyboard_state.screen_state.last_event
-    );
-    assert_eq!("closed=true", keyboard_state.screen_state.state_label);
-    assert!(component_body_pixel_diff(PAGE, &close_before, &close_after) > 0);
+    assert_eq!("command_palette_closed", state.screen_state.last_event);
+    assert_eq!("closed=true", state.screen_state.state_label);
+    assert!(component_body_pixel_diff(PAGE, &before, &after) > 0);
 }
 
 fn expected_states() -> &'static [(&'static str, &'static str, &'static str)] {
@@ -168,7 +164,7 @@ fn expected_states() -> &'static [(&'static str, &'static str, &'static str)] {
 }
 
 fn assert_command_palette_runtime(setting: &str, state: &StorybookWindowState) {
-    let command_palette = &state.screen_state.command_palette;
+    let command_palette = &state.screen_state.live.command_palette;
     let options = command_palette.option_state();
     match setting {
         "command_palette.query" => {

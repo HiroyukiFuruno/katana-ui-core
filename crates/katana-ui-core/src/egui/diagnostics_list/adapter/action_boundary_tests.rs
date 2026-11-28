@@ -115,7 +115,7 @@ fn partially_clipped_disclosure_only_accepts_clicks_inside_visible_row() {
 
     let initial = run_show_frame(&context, &mut adapter, &mut diagnostics, Vec::new());
     let surface = DiagnosticsPaint::egui_rect(initial.paint_plan.surface_bounds);
-    let viewport_top = surface.top() + style.header_height;
+    let viewport_top = surface.top() + style.header_height + style.scope_row_height;
     let disclosure_center_x = surface.left()
         + super::super::paint::DIAGNOSTICS_SMALL_INSET
         + super::super::paint::DIAGNOSTICS_DISCLOSURE_WIDTH / 2.0;

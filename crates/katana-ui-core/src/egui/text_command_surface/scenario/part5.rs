@@ -39,14 +39,11 @@ fn presentation_for(
         text_state_id: Some(UiStateId::new("kuc-scenario-text")),
         text,
         toolbar: Some(toolbar(readonly)),
-        floating: (consumer_artifact
-            || matches!(id, FullTextCommandSurfaceScenarioId::Selection))
-        .then(|| {
-            EguiTextCommandSurfaceFloatingPresentation {
+        floating: (consumer_artifact || matches!(id, FullTextCommandSurfaceScenarioId::Selection))
+            .then(|| EguiTextCommandSurfaceFloatingPresentation {
                 toolbar: toolbar(false),
                 visibility: FloatingCommandToolbarVisibility::Visible,
-            }
-        }),
+            }),
         search: (consumer_artifact
             || matches!(
                 id,
@@ -182,6 +179,8 @@ fn search() -> EguiTextCommandSurfaceSearchPresentation {
     EguiTextCommandSurfaceSearchPresentation {
         state_id: UiStateId::new("kuc-scenario-search"),
         label: String::from("Search"),
+        query_focus_request: None,
+        navigation_focus_scope: Default::default(),
         value: CommandChromeSearchPresentation {
             query: String::from(FIND_FIXTURE_QUERY),
             options: SearchOptions::default(),

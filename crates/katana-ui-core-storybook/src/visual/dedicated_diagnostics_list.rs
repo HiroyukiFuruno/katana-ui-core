@@ -65,55 +65,79 @@ pub(super) fn diagnostics_list(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            DIAGNOSTICS_X,
-            DIAGNOSTICS_Y,
-            LIST_WIDTH,
-            LIST_HEIGHT,
-            palette.surface,
-        ),
-        Block::new(
-            DIAGNOSTICS_X,
-            DIAGNOSTICS_Y,
-            LIST_WIDTH,
-            HEADER_HEIGHT,
-            palette.panel,
-        ),
+        list_surface(palette),
+        header_surface(palette),
         row_block(palette, scenario, m::PX_0),
         row_block(palette, scenario, m::PX_1),
         row_block(palette, scenario, m::PX_2),
         severity_block(scenario, m::PX_0),
         severity_block(scenario, m::PX_1),
         severity_block(scenario, m::PX_2),
-        Block::outlined(
-            PREVIEW_X,
-            PREVIEW_Y,
-            PREVIEW_WIDTH,
-            PREVIEW_HEIGHT,
-            preview_fill(palette, scenario),
-        ),
-        Block::new(
-            RANGE_X,
-            RANGE_Y,
-            range_width(scenario),
-            RANGE_HEIGHT,
-            palette.accent,
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
+        preview_panel(palette, scenario),
+        range_indicator(palette, scenario),
+        surface_token(palette),
+        status_panel(palette),
     ]
+}
+
+fn list_surface(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        DIAGNOSTICS_X,
+        DIAGNOSTICS_Y,
+        LIST_WIDTH,
+        LIST_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn header_surface(palette: &VisualPalette) -> Block {
+    Block::new(
+        DIAGNOSTICS_X,
+        DIAGNOSTICS_Y,
+        LIST_WIDTH,
+        HEADER_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn preview_panel(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        PREVIEW_X,
+        PREVIEW_Y,
+        PREVIEW_WIDTH,
+        PREVIEW_HEIGHT,
+        preview_fill(palette, scenario),
+    )
+}
+
+fn range_indicator(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        RANGE_X,
+        RANGE_Y,
+        range_width(scenario),
+        RANGE_HEIGHT,
+        palette.accent,
+    )
+}
+
+fn surface_token(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn status_panel(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

@@ -18,22 +18,22 @@ fn drag_and_drop_window_interaction_keeps_instance_state_isolated() {
     let primary_canvas = render_state(&state);
     assert_eq!("drag_start", primary.last_action);
     assert_eq!("dragging=true", primary.state_label);
-    assert!(primary.drag_and_drop.is_dragging());
+    assert!(primary.live.drag_and_drop.is_dragging());
 
     state.select_instance(SECONDARY_INSTANCE);
     assert_eq!("none", state.screen_state.last_action);
-    assert!(!state.screen_state.drag_and_drop.is_dragging());
+    assert!(!state.screen_state.live.drag_and_drop.is_dragging());
     click_target(&mut state);
     let secondary_canvas = render_state(&state);
     assert_eq!("drop", state.screen_state.last_action);
     assert_eq!("committed=true", state.screen_state.state_label);
-    assert!(state.screen_state.drag_and_drop.committed());
+    assert!(state.screen_state.live.drag_and_drop.committed());
 
     state.select_instance(PRIMARY_INSTANCE);
     assert_eq!(primary.last_action, state.screen_state.last_action);
     assert_eq!(primary.state_label, state.screen_state.state_label);
-    assert!(state.screen_state.drag_and_drop.is_dragging());
-    assert!(!state.screen_state.drag_and_drop.committed());
+    assert!(state.screen_state.live.drag_and_drop.is_dragging());
+    assert!(!state.screen_state.live.drag_and_drop.committed());
     assert!(component_body_pixel_diff(PAGE, &primary_canvas, &secondary_canvas) > DIFF_THRESHOLD);
 }
 

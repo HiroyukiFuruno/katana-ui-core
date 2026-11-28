@@ -113,7 +113,13 @@ mod tests {
 
     #[test]
     fn target_bounds_covers_all_target_kinds_and_rejections() {
-        let layout = TextSurfaceLayout::from_grapheme_boxes(
+        let layout = target_bounds_layout();
+        assert_target_bounds_for_valid_targets(&layout);
+        assert_target_bounds_rejections(&layout);
+    }
+
+    fn target_bounds_layout() -> TextSurfaceLayout {
+        TextSurfaceLayout::from_grapheme_boxes(
             "scroll-request-layout",
             UiRect::new(0, 0, 60, 40),
             "ab\nc",
@@ -143,12 +149,14 @@ mod tests {
                     bounds: UiRect::new(0, 20, 10, 20),
                 },
             ],
-        );
+        )
+    }
 
+    fn assert_target_bounds_for_valid_targets(layout: &TextSurfaceLayout) {
         assert_eq!(
             Some(UiRect::new(0, 20, 10, 20)),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::LogicalRow { logical_row: 1 }
             )
             .ok()
@@ -157,7 +165,7 @@ mod tests {
         assert_eq!(
             Some(UiRect::new(0, 0, 10, 20)),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::ByteOffset { byte_offset: 0 }
             )
             .ok()
@@ -166,7 +174,7 @@ mod tests {
         assert_eq!(
             Some(UiRect::new(0, 0, 20, 20)),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::ByteRange {
                     byte_start: 0,
                     byte_end: 2,
@@ -178,7 +186,7 @@ mod tests {
         assert_eq!(
             None,
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::RelativePixels {
                     delta_x: TextSurfaceLogicalPixels::new(2.0),
                     delta_y: TextSurfaceLogicalPixels::new(-1.0),
@@ -187,17 +195,20 @@ mod tests {
             .ok()
             .flatten()
         );
+    }
+
+    fn assert_target_bounds_rejections(layout: &TextSurfaceLayout) {
         assert_eq!(
             Err(TextSurfaceScrollRequestRejection::LogicalRowNotFound),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::LogicalRow { logical_row: 9 }
             ),
         );
         assert_eq!(
             Err(TextSurfaceScrollRequestRejection::InvalidByteRange),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::ByteRange {
                     byte_start: 2,
                     byte_end: 1,
@@ -207,7 +218,7 @@ mod tests {
         assert_eq!(
             Err(TextSurfaceScrollRequestRejection::InvalidUtf8Boundary),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::ByteRange {
                     byte_start: 1,
                     byte_end: 9,
@@ -217,7 +228,7 @@ mod tests {
         assert_eq!(
             Err(TextSurfaceScrollRequestRejection::NonFiniteRelativePixels),
             target_bounds(
-                &layout,
+                layout,
                 &TextSurfaceScrollTarget::RelativePixels {
                     delta_x: TextSurfaceLogicalPixels::new(f32::INFINITY),
                     delta_y: TextSurfaceLogicalPixels::new(1.0),
@@ -228,6 +239,13 @@ mod tests {
 
     #[test]
     fn aligned_scroll_offset_branches_by_alignment_and_clamps_into_bounds() {
+        assert_relative_scroll_offset_is_clamped();
+        assert_target_scroll_alignments();
+        assert_nearest_scroll_branches();
+        assert_empty_and_invalid_scale_requests();
+    }
+
+    fn assert_relative_scroll_offset_is_clamped() {
         let request_start = TextSurfaceScrollRequest::new(
             TextSurfaceScrollRequestToken::new("start"),
             TextSurfaceScrollTarget::RelativePixels {
@@ -248,7 +266,9 @@ mod tests {
         );
         assert_eq!(9, start_x);
         assert_eq!(12, start_y);
+    }
 
+    fn assert_target_scroll_alignments() {
         let request_nearest = TextSurfaceScrollRequest::new(
             TextSurfaceScrollRequestToken::new("nearest"),
             TextSurfaceScrollTarget::ByteOffset { byte_offset: 0 },
@@ -296,7 +316,14 @@ mod tests {
             1.0,
         );
         assert_eq!(5, centered_y);
+    }
 
+    fn assert_nearest_scroll_branches() {
+        let request_nearest = TextSurfaceScrollRequest::new(
+            TextSurfaceScrollRequestToken::new("nearest"),
+            TextSurfaceScrollTarget::ByteOffset { byte_offset: 0 },
+            TextSurfaceScrollAlignment::Nearest,
+        );
         for (target, expected_y) in [
             (UiRect::new(0, -2, 4, 2), 8),
             (UiRect::new(0, 12, 4, 2), 12),
@@ -313,7 +340,9 @@ mod tests {
             );
             assert_eq!(expected_y, y);
         }
+    }
 
+    fn assert_empty_and_invalid_scale_requests() {
         let no_target = aligned_scroll_offset(
             3,
             4,

@@ -53,70 +53,30 @@ impl SplitPaneStoryState {
         action: SplitPaneStoryAction,
     ) -> SplitPaneStoryUpdate {
         match action {
-            SplitPaneStoryAction::Drag => {
-                self.dragging = true;
-                self.apply_core_resize(
-                    UiAction::SplitPaneResizeBy {
-                        target: state_id(),
-                        delta_percent: POINTER_DELTA,
-                        source: SplitPaneResizeSource::Pointer,
-                    },
-                    "split_pane_drag_resize",
-                    "split_pane_ratio_changed",
-                    "ratio=64",
-                )
-            }
-            SplitPaneStoryAction::Keyboard => {
-                if !self.focused {
-                    return SplitPaneStoryUpdate::new(
-                        "split_pane_keyboard_without_focus",
-                        "split_pane_keyboard_ignored",
-                        "focused=false",
-                    );
-                }
-                self.apply_core_resize(
-                    UiAction::SplitPaneResizeBy {
-                        target: state_id(),
-                        delta_percent: KEYBOARD_DELTA,
-                        source: SplitPaneResizeSource::Keyboard,
-                    },
-                    "split_pane_keyboard_resize",
-                    "split_pane_ratio_changed",
-                    "keyboard=58",
-                )
-            }
-            SplitPaneStoryAction::Resize => {
-                self.resized = true;
-                self.apply_core_resize(
-                    UiAction::SplitPaneResizeBy {
-                        target: state_id(),
-                        delta_percent: RESIZE_DELTA,
-                        source: SplitPaneResizeSource::Pointer,
-                    },
-                    "split_pane_resize",
-                    "split_pane_ratio_changed",
-                    "resize=40",
-                )
-            }
-            SplitPaneStoryAction::Focus => {
-                let node: UiNode = split_pane().into();
-                assert!(
-                    node.props().split_pane.handle.focusable,
-                    "core SplitPane handle must be focusable when resize is enabled"
-                );
-                self.focused = true;
-                self.callback = "callback=focus";
-                SplitPaneStoryUpdate::new("split_pane_focus", "focus", "focus=handle")
-            }
-            SplitPaneStoryAction::Hover => {
-                let mut pane = split_pane().ratio_percent(self.ratio_percent);
-                let result = pane.apply_action(&UiAction::hover(state_id(), true));
-                debug_assert!(result.handled);
-                self.hovered = true;
-                self.callback = "callback=split_pane";
-                SplitPaneStoryUpdate::new("split_pane_hover", "hover_start", "hover=handle")
-            }
+            SplitPaneStoryAction::Drag => self.apply_drag(),
+            SplitPaneStoryAction::Keyboard => self.apply_keyboard(),
+            SplitPaneStoryAction::Resize => self.apply_resize(),
+            SplitPaneStoryAction::Focus => self.apply_focus(),
+            SplitPaneStoryAction::Hover => self.apply_hover(),
         }
+    }
+
+    fn apply_drag(&mut self) -> SplitPaneStoryUpdate { self.dragging = true; self.apply_pointer_resize(POINTER_DELTA, "split_pane_drag_resize", "ratio=64") }
+    fn apply_resize(&mut self) -> SplitPaneStoryUpdate { self.resized = true; self.apply_pointer_resize(RESIZE_DELTA, "split_pane_resize", "resize=40") }
+    fn apply_pointer_resize(&mut self, delta_percent: i8, action: &'static str, state: &'static str) -> SplitPaneStoryUpdate {
+        self.apply_core_resize(UiAction::SplitPaneResizeBy { target: state_id(), delta_percent, source: SplitPaneResizeSource::Pointer }, action, "split_pane_ratio_changed", state)
+    }
+    fn apply_keyboard(&mut self) -> SplitPaneStoryUpdate {
+        if !self.focused { return SplitPaneStoryUpdate::new("split_pane_keyboard_without_focus", "split_pane_keyboard_ignored", "focused=false"); }
+        self.apply_core_resize(UiAction::SplitPaneResizeBy { target: state_id(), delta_percent: KEYBOARD_DELTA, source: SplitPaneResizeSource::Keyboard }, "split_pane_keyboard_resize", "split_pane_ratio_changed", "keyboard=58")
+    }
+    fn apply_focus(&mut self) -> SplitPaneStoryUpdate {
+        let node: UiNode = split_pane().into(); assert!(node.props().split_pane.handle.focusable, "core SplitPane handle must be focusable when resize is enabled");
+        self.focused = true; self.callback = "callback=focus"; SplitPaneStoryUpdate::new("split_pane_focus", "focus", "focus=handle")
+    }
+    fn apply_hover(&mut self) -> SplitPaneStoryUpdate {
+        let mut pane = split_pane().ratio_percent(self.ratio_percent); let result = pane.apply_action(&UiAction::hover(state_id(), true)); debug_assert!(result.handled);
+        self.hovered = true; self.callback = "callback=split_pane"; SplitPaneStoryUpdate::new("split_pane_hover", "hover_start", "hover=handle")
     }
 
     pub(in crate::visual) const fn ratio_percent(&self) -> u8 {

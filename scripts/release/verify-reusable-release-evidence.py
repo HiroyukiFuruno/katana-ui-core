@@ -15,10 +15,10 @@ from pathlib import Path
 from typing import Any
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 TRUSTED_ISSUER = "github-actions"
 TRUSTED_WORKFLOW = ".github/workflows/release-preflight.yml"
-TRUSTED_BRANCH = "master"
+TRUSTED_HEAD_PREFIX = "release/v"
 EXCLUDED_PREFIXES = ("ci/release-evidence/",)
 NATIVE_PACKAGES = (
     "ffmpeg",
@@ -181,7 +181,7 @@ def environment_identity() -> dict[str, str]:
     }
 
 
-def evidence(repo: Path, source_sha: str, run_id: str, repository: str, ttl_hours: int) -> dict[str, Any]:
+def evidence(repo: Path, source_sha: str, tested_sha: str, run_id: str, repository: str, ttl_hours: int) -> dict[str, Any]:
     now = utc_now()
     return {
         "schema_version": SCHEMA_VERSION,
@@ -190,6 +190,7 @@ def evidence(repo: Path, source_sha: str, run_id: str, repository: str, ttl_hour
         "repository": repository,
         "run_id": run_id,
         "source_sha": source_sha,
+        "tested_sha": tested_sha,
         "content_digest": content_digest(repo),
         "environment": environment_identity(),
         "result": "passed",
@@ -207,11 +208,11 @@ def parse_time(value: object) -> datetime | None:
         return None
 
 
-def reuse_failures(candidate: object, source_run: object, digest: str, source_digest: str, environment: dict[str, str], repository: str, now: datetime) -> list[str]:
+def reuse_failures(candidate: object, source_run: object, digest: str, repository: str, expected_source_sha: str, now: datetime) -> list[str]:
     if not isinstance(candidate, dict):
         return ["release evidence root must be an object"]
     failures: list[str] = []
-    for key, expected in (("schema_version", SCHEMA_VERSION), ("issuer", TRUSTED_ISSUER), ("workflow", TRUSTED_WORKFLOW), ("repository", repository), ("result", "passed"), ("content_digest", digest), ("environment", environment)):
+    for key, expected in (("schema_version", SCHEMA_VERSION), ("issuer", TRUSTED_ISSUER), ("workflow", TRUSTED_WORKFLOW), ("repository", repository), ("result", "passed"), ("content_digest", digest)):
         if candidate.get(key) != expected:
             failures.append(f"release evidence {key} does not match trusted current input")
     expires = parse_time(candidate.get("expires_at"))
@@ -221,14 +222,16 @@ def reuse_failures(candidate: object, source_run: object, digest: str, source_di
         return failures + ["release evidence source run is missing"]
     if str(source_run.get("id")) != str(candidate.get("run_id")):
         failures.append("release evidence run id does not match GitHub source run")
-    if source_run.get("event") != "workflow_dispatch" or source_run.get("head_branch") != TRUSTED_BRANCH or source_run.get("status") != "completed" or source_run.get("conclusion") != "success":
-        failures.append("release evidence source run is not a successful protected workflow dispatch")
+    if source_run.get("event") != "pull_request" or not str(source_run.get("head_branch", "")).startswith(TRUSTED_HEAD_PREFIX) or source_run.get("status") != "completed" or source_run.get("conclusion") != "success":
+        failures.append("release evidence source run is not a successful release PR workflow")
     if source_run.get("repository", {}).get("full_name") != repository:
         failures.append("release evidence source run repository is untrusted")
     if source_run.get("head_sha") != candidate.get("source_sha"):
         failures.append("release evidence source SHA does not match GitHub source run")
-    if candidate.get("content_digest") != source_digest:
-        failures.append("release evidence content digest does not match the GitHub source tree")
+    if candidate.get("source_sha") != expected_source_sha:
+        failures.append("release evidence source SHA does not match the merged PR head")
+    if not isinstance(candidate.get("tested_sha"), str) or not candidate["tested_sha"]:
+        failures.append("release evidence tested synthetic merge SHA is missing")
     # Actions Runs REST はrefなしのrepository内workflow pathを返す。source SHAは
     # 上で独立検証済みなので、ここでは信頼済みworkflow pathとの完全一致だけを許可する。
     path = source_run.get("path")
@@ -244,33 +247,31 @@ def main() -> int:
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--source-run", type=Path)
     parser.add_argument("--source-sha")
+    parser.add_argument("--tested-sha")
     parser.add_argument("--run-id")
     parser.add_argument("--repository", required=True)
+    parser.add_argument("--expected-source-sha")
     parser.add_argument("--ttl-hours", type=int, default=24)
     args = parser.parse_args()
     try:
         if args.write:
-            if not args.source_sha or not args.run_id or args.ttl_hours <= 0:
-                raise ValueError("--write requires --source-sha, --run-id, and positive --ttl-hours")
-            payload = evidence(args.repo.resolve(), args.source_sha, args.run_id, args.repository, args.ttl_hours)
+            if not args.source_sha or not args.tested_sha or not args.run_id or args.ttl_hours <= 0:
+                raise ValueError("--write requires --source-sha, --tested-sha, --run-id, and positive --ttl-hours")
+            payload = evidence(args.repo.resolve(), args.source_sha, args.tested_sha, args.run_id, args.repository, args.ttl_hours)
             args.write.parent.mkdir(parents=True, exist_ok=True)
             args.write.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             print(f"release evidence recorded: run={args.run_id} digest={payload['content_digest']}")
             return 0
-        if not args.candidate or not args.source_run:
-            raise ValueError("--candidate and --source-run are required to verify reuse")
+        if not args.candidate or not args.source_run or not args.expected_source_sha:
+            raise ValueError("--candidate, --source-run, and --expected-source-sha are required to verify reuse")
         candidate = json.loads(args.candidate.read_text(encoding="utf-8"))
         source_run = json.loads(args.source_run.read_text(encoding="utf-8"))
-        source_sha = source_run.get("head_sha")
-        if not isinstance(source_sha, str) or not source_sha:
-            raise ValueError("release evidence source run is missing a head SHA")
         failures = reuse_failures(
             candidate,
             source_run,
             content_digest(args.repo.resolve()),
-            content_digest_at_revision(args.repo.resolve(), source_sha),
-            environment_identity(),
             args.repository,
+            args.expected_source_sha,
             utc_now(),
         )
         if failures:

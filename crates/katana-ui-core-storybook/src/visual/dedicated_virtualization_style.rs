@@ -19,7 +19,7 @@ pub(super) fn viewport_fill(palette: &VisualPalette, scenario: ScenarioContext<'
     if scenario.screen_state.last_action == "virtualized_keyboard_focus" {
         return common::WARN;
     }
-    if scenario.screen_state.virtualization.focused {
+    if scenario.screen_state.live.virtualization.focused {
         return common::SUCCESS;
     }
     if scenario.screen_state.has_settings_override() {
@@ -32,7 +32,7 @@ pub(super) fn viewport_fill(palette: &VisualPalette, scenario: ScenarioContext<'
 }
 
 pub(super) fn thumb_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.virtualization.range.start > 0 {
+    if scenario.screen_state.live.virtualization.range.start > 0 {
         return common::TOKEN;
     }
     if scenario.preset_index == OVERSCAN_PRESET_INDEX {
@@ -45,7 +45,7 @@ pub(super) fn active_row_index(scenario: ScenarioContext<'_>) -> usize {
     if scenario.screen_state.last_action == "virtualized_keyboard_focus" {
         return THIRD_ROW_INDEX;
     }
-    if scenario.screen_state.virtualization.hovered {
+    if scenario.screen_state.live.virtualization.hovered {
         return THIRD_ROW_INDEX;
     }
     if scenario.screen_state.has_widget_action()

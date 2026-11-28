@@ -22,11 +22,19 @@ pub(super) fn chip_fill(
     scenario: ScenarioContext<'_>,
     index: usize,
 ) -> u32 {
-    if scenario.screen_state.runtime_structured.chip_group.focused && index == FIRST_CHIP_INDEX {
+    if scenario
+        .screen_state
+        .live
+        .runtime_structured
+        .chip_group
+        .focused
+        && index == FIRST_CHIP_INDEX
+    {
         return palette.hover_border;
     }
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .chip_group
         .keyboard_dismissed
@@ -56,7 +64,13 @@ pub(super) fn chip_fill(
 }
 
 pub(super) fn overflow_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.runtime_structured.chip_group.hovered {
+    if scenario
+        .screen_state
+        .live
+        .runtime_structured
+        .chip_group
+        .hovered
+    {
         return common::WARN;
     }
     if scenario.screen_state.has_widget_action() || scenario.preset_index == OVERFLOW_PRESET_INDEX {

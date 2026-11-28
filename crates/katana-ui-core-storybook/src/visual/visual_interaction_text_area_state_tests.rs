@@ -140,12 +140,24 @@ fn text_area_resize_render_and_hit_rect_use_selected_instance_state() -> Result<
     };
     let field = text_area_field_rect_for_instance(&state, "text-area.secondary");
     let before = render_with_instance(&state, "text-area.secondary");
+    resize_selected_text_area(&mut state, field);
+    assert_selected_resize_state(&state);
+    assert_selected_resize_rendering(&state, &before)?;
+    Ok(())
+}
 
+fn resize_selected_text_area(
+    state: &mut StorybookWindowState,
+    field: super::layout_metrics::LayoutRect,
+) {
     assert!(window_interaction::apply_text_area_resize_drag_at_for_test(
-        &mut state,
+        state,
         field.right() + 36,
         field.bottom() + 8
     ));
+}
+
+fn assert_selected_resize_state(state: &StorybookWindowState) {
     assert!(
         state
             .screen_state
@@ -160,9 +172,14 @@ fn text_area_resize_render_and_hit_rect_use_selected_instance_state() -> Result<
     );
     assert_eq!(0, state.screen_state.text_area_resize_width_delta());
     assert_eq!(0, state.screen_state.text_area_resize_height_delta());
+}
 
-    let selected_after = render_with_instance(&state, "text-area.secondary");
-    let default_after = render_with_instance(&state, "text-area.preview");
+fn assert_selected_resize_rendering(
+    state: &StorybookWindowState,
+    before: &super::Canvas,
+) -> Result<(), String> {
+    let selected_after = render_with_instance(state, "text-area.secondary");
+    let default_after = render_with_instance(state, "text-area.preview");
     let origin = preview_detail::component_action_hit_rect(PAGE);
     let selected_grip =
         super::dedicated_dod_form_input_live::text_area_resize_grip_rect_for_instance(
@@ -185,7 +202,7 @@ fn text_area_resize_render_and_hit_rect_use_selected_instance_state() -> Result<
 
     assert!(selected_grip.x > default_grip.x);
     assert!(selected_grip.y > default_grip.y);
-    assert!(component_body_pixel_diff(PAGE, &before, &selected_after) > BODY_DIFF_THRESHOLD);
+    assert!(component_body_pixel_diff(PAGE, before, &selected_after) > BODY_DIFF_THRESHOLD);
     assert_ne!(
         0,
         component_body_pixel_diff(PAGE, &selected_after, &default_after)

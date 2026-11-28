@@ -81,7 +81,6 @@ fn plain_and_rich_copy_keep_split_whitespace_after_wrapped_words() {
     let renderer = UiTreeCanvasRenderer::new(ThemeSnapshot::dark());
     let normal_plain_word = normal_word_that_fills_minimum_wrap_width(false);
     let normal_rich_word = normal_word_that_fills_minimum_wrap_width(true);
-
     for (plain_word, rich_word, width) in [
         (
             normal_plain_word.as_str(),
@@ -94,50 +93,62 @@ fn plain_and_rich_copy_keep_split_whitespace_after_wrapped_words() {
             OVERSIZED_WORD_WIDTH,
         ),
     ] {
-        for space_span_count in SPACE_SPAN_COUNTS {
-            for separator in std::iter::once("").chain(SOURCE_SEPARATORS) {
-                let spaces = " ".repeat(space_span_count);
-                let plain_expected = format!("{plain_word}{spaces}{separator}beta");
-                let plain_root: UiNode = Text::new(&plain_expected)
-                    .text_role("markdown-paragraph")
-                    .wrap(UiTextWrapMode::Wrap)
-                    .into();
-                let rich_expected = format!("{rich_word}{spaces}{separator}beta");
-                let mut spans = vec![UiTextSpan {
-                    text: rich_word.to_owned(),
-                    style: UiTextSpanStyle {
-                        bold: true,
-                        ..UiTextSpanStyle::default()
-                    },
-                    link_target: String::new(),
-                }];
-                spans.extend((0..space_span_count).map(|_| UiTextSpan {
-                    text: " ".to_owned(),
-                    style: UiTextSpanStyle {
-                        italic: true,
-                        ..UiTextSpanStyle::default()
-                    },
-                    link_target: String::new(),
-                }));
-                append_separator_spans(&mut spans, separator);
-                spans.push(UiTextSpan::plain("beta"));
-
-                let rich_root = rich_wrapped_node(&rich_expected, spans);
-                if separator.is_empty() && space_span_count == 1 {
-                    assert_canvas_copy(&renderer, &plain_root, &plain_expected, width);
-                }
-                assert_canvas_copy(&renderer, &rich_root, &rich_expected, width);
-            }
-        }
+        assert_split_whitespace_copy(&renderer, plain_word, rich_word, width);
     }
 
+    assert_plain_separator_copy(&renderer, &normal_plain_word);
+}
+
+fn assert_split_whitespace_copy(
+    renderer: &UiTreeCanvasRenderer,
+    plain_word: &str,
+    rich_word: &str,
+    width: usize,
+) {
+    for count in SPACE_SPAN_COUNTS {
+        for separator in std::iter::once("").chain(SOURCE_SEPARATORS) {
+            let spaces = " ".repeat(count);
+            let plain_expected = format!("{plain_word}{spaces}{separator}beta");
+            let plain_root: UiNode = Text::new(&plain_expected)
+                .text_role("markdown-paragraph")
+                .wrap(UiTextWrapMode::Wrap)
+                .into();
+            let rich_expected = format!("{rich_word}{spaces}{separator}beta");
+            let rich_root = rich_wrapped_node(
+                &rich_expected,
+                split_whitespace_spans(rich_word, count, separator),
+            );
+            if separator.is_empty() && count == 1 {
+                assert_canvas_copy(renderer, &plain_root, &plain_expected, width);
+            }
+            assert_canvas_copy(renderer, &rich_root, &rich_expected, width);
+        }
+    }
+}
+
+fn split_whitespace_spans(word: &str, count: usize, separator: &str) -> Vec<UiTextSpan> {
+    let mut spans = vec![bold_span(word)];
+    spans.extend((0..count).map(|_| UiTextSpan {
+        text: " ".to_owned(),
+        style: UiTextSpanStyle {
+            italic: true,
+            ..UiTextSpanStyle::default()
+        },
+        link_target: String::new(),
+    }));
+    append_separator_spans(&mut spans, separator);
+    spans.push(UiTextSpan::plain("beta"));
+    spans
+}
+
+fn assert_plain_separator_copy(renderer: &UiTreeCanvasRenderer, word: &str) {
     for separator in SOURCE_SEPARATORS {
-        let expected = format!("{} {separator}beta", normal_plain_word);
+        let expected = format!("{word} {separator}beta");
         let root: UiNode = Text::new(&expected)
             .text_role("markdown-paragraph")
             .wrap(UiTextWrapMode::Wrap)
             .into();
-        assert_canvas_copy(&renderer, &root, &expected, MIN_WRAP_WIDTH);
+        assert_canvas_copy(renderer, &root, &expected, MIN_WRAP_WIDTH);
     }
 }
 

@@ -597,27 +597,7 @@ mod tests {
             document_typography,
         );
 
-        for (role, font_size, line_box_height, baseline) in [
-            ("heading-4", 17.507, 26.5, 15.5),
-            ("heading-5", 16.338, 24.5, 14.5),
-            ("heading-6", 15.169, 23.0, 13.5),
-        ] {
-            let node: UiNode = Text::new(role).text_role(role).into();
-            let metrics = UiTreeTextMetrics::for_node_with_typography(&node, configured);
-
-            assert_eq!(font_size, metrics.font_size, "{role} font size");
-            assert_eq!(line_box_height, metrics.line_box_height, "{role} line box");
-            assert_eq!(
-                line_box_height.ceil() as usize,
-                metrics.line_height,
-                "{role} height"
-            );
-            assert_eq!(
-                Some(baseline),
-                metrics.baseline_from_line_box_top,
-                "{role} baseline"
-            );
-        }
+        assert_configured_headings(configured);
 
         let theme_typography = UiTreeDocumentTypography::from_theme(&theme);
         for role in ["heading-3", "heading-7"] {
@@ -640,6 +620,29 @@ mod tests {
             UiTreeTextMetrics::for_node_with_typography(&heading_4, no_heading_4),
             "heading-4 without an explicit override must retain its prior metrics"
         );
+    }
+
+    fn assert_configured_headings(configured: UiTreeDocumentTypography) {
+        for (role, font_size, line_box_height, baseline) in [
+            ("heading-4", 17.507, 26.5, 15.5),
+            ("heading-5", 16.338, 24.5, 14.5),
+            ("heading-6", 15.169, 23.0, 13.5),
+        ] {
+            let node: UiNode = Text::new(role).text_role(role).into();
+            let metrics = UiTreeTextMetrics::for_node_with_typography(&node, configured);
+            assert_eq!(font_size, metrics.font_size, "{role} font size");
+            assert_eq!(line_box_height, metrics.line_box_height, "{role} line box");
+            assert_eq!(
+                line_box_height.ceil() as usize,
+                metrics.line_height,
+                "{role} height"
+            );
+            assert_eq!(
+                Some(baseline),
+                metrics.baseline_from_line_box_top,
+                "{role} baseline"
+            );
+        }
     }
 
     #[test]

@@ -9,7 +9,7 @@ use katana_ui_core::egui::source_address_strip::{
 };
 use katana_ui_core::molecule::structured::source_address_strip::{
     SourceAddressAction, SourceAddressEntry, SourceAddressEvent, SourceAddressPresentation,
-    SourceAddressStrip,
+    SourceAddressStrip, SourceAddressSubmissionPolicy,
 };
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
@@ -520,7 +520,7 @@ fn accesskit_submit_forwards_a_one_shot_value_without_public_event_payload() -> 
     let mut forwarder = Forwarder::default();
     receipt
         .forward_submissions_once(&mut forwarder)
-        .map_err(|error| error.to_string())?;
+        .unwrap_or_else(|never| match never {});
     assert_eq!(forwarder.0, ["日本語⭐️"]);
     Ok(())
 }
@@ -570,13 +570,13 @@ fn actual_egui_disabled_strip_disallows_accesskit_activation() -> Result<(), Str
     let mut forwarder = Forwarder::default();
     history_receipt
         .forward_submissions_once(&mut forwarder)
-        .map_err(|error| error.to_string())?;
+        .unwrap_or_else(|never| match never {});
     submit_receipt
         .forward_submissions_once(&mut forwarder)
-        .map_err(|error| error.to_string())?;
+        .unwrap_or_else(|never| match never {});
     candidate_receipt
         .forward_submissions_once(&mut forwarder)
-        .map_err(|error| error.to_string())?;
+        .unwrap_or_else(|never| match never {});
     assert!(forwarder.0.is_empty());
     Ok(())
 }
@@ -972,7 +972,7 @@ fn physical_text_and_enter_submit_through_the_source_address_adapter() -> Result
     let mut forwarder = Forwarder::default();
     submitted
         .forward_submissions_once(&mut forwarder)
-        .map_err(|error| error.to_string())?;
+        .unwrap_or_else(|never| match never {});
     assert_eq!(forwarder.0, ["draft-one"]);
     Ok(())
 }
@@ -1139,4 +1139,85 @@ fn chromatic_pixels(rgba: &[u8]) -> usize {
         .iter()
         .filter(|pixel| pixel[3] > 0 && (pixel[0] != pixel[1] || pixel[1] != pixel[2]))
         .count()
+}
+
+#[test]
+fn same_frame_blank_edit_is_rejected_before_accesskit_submit() -> Result<(), String> {
+    for replacement in ["", " \u{3000} "] {
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut adapter = EguiSourceAddressStripAdapter::new("source-same-frame-blank")
+            .map_err(|error| error.to_string())?;
+        let mut source = strip().submission_policy(SourceAddressSubmissionPolicy::RequireNonBlank);
+        source.apply_action(SourceAddressAction::SetDraft("previous".into()));
+        frame(&context, &mut adapter, &mut source)?;
+        let full = focus_source_field(&context, &mut adapter, &mut source)?;
+        let submit = accesskit_button(&full, "開く")?;
+        let mut events = vec![
+            source_key(egui::Key::A, egui::Modifiers::COMMAND),
+            source_key(egui::Key::Backspace, egui::Modifiers::NONE),
+        ];
+        if !replacement.is_empty() {
+            events.push(egui::Event::Text(replacement.into()));
+        }
+        events.push(accesskit_click(submit));
+        let (_, receipt) = frame_with_events(&context, &mut adapter, &mut source, events)?;
+        assert_eq!(source.draft(), replacement);
+        assert!(
+            !receipt
+                .event_classes()
+                .contains(&SourceAddressFrameEventClass::Submitted)
+        );
+        let mut forwarder = Forwarder::default();
+        receipt
+            .forward_submissions_once(&mut forwarder)
+            .unwrap_or_else(|never| match never {});
+        assert!(forwarder.0.is_empty());
+    }
+    Ok(())
+}
+
+fn focus_source_field(
+    context: &egui::Context,
+    adapter: &mut EguiSourceAddressStripAdapter,
+    source: &mut SourceAddressStrip,
+) -> Result<egui::FullOutput, String> {
+    let bounds = adapter
+        .artifact_paint_plan()
+        .and_then(|plan| {
+            plan.operations.iter().find_map(|operation| {
+                matches!(operation.kind, SourceAddressPaintOperationKind::Input(_))
+                    .then_some(operation.clip_bounds)
+            })
+        })
+        .ok_or("source input bounds missing")?;
+    let point = egui::pos2(
+        bounds.x as f32 + bounds.width as f32 / 2.0,
+        bounds.y as f32 + bounds.height as f32 / 2.0,
+    );
+    frame_with_events(
+        context,
+        adapter,
+        source,
+        vec![egui::Event::PointerMoved(point)],
+    )?;
+    let events = [true, false]
+        .map(|pressed| egui::Event::PointerButton {
+            pos: point,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        })
+        .to_vec();
+    frame_with_events(context, adapter, source, events).map(|(full, _)| full)
+}
+
+fn source_key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
 }

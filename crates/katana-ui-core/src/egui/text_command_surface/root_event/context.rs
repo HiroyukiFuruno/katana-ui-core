@@ -7,73 +7,29 @@ use super::{
 
 impl EguiTextCommandSurfaceRootEventBatch {
     pub(crate) fn current_context(&self) -> KucRootEventBatchContext {
-        let transport = self.transport.borrow();
-        let (
-            text_events,
-            toolbar_events,
-            floating_events,
-            search_events,
-            context_menu_events,
-            status_bar_events,
-            diagnostics_list_events,
-        ) = transport.as_ref().map_or_else(
-            || {
-                (
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                )
-            },
-            |transport| {
-                (
-                    transport.payload.text.clone(),
-                    transport.payload.toolbar.clone().unwrap_or_default(),
-                    transport.payload.floating.clone().unwrap_or_default(),
-                    transport.payload.search.clone().unwrap_or_default(),
-                    transport.payload.context_menu.clone().unwrap_or_default(),
-                    transport.payload.status_bar.clone().unwrap_or_default(),
-                    transport
-                        .payload
-                        .diagnostics_list
-                        .clone()
-                        .unwrap_or_default(),
-                )
-            },
-        );
-        let source_address_submission_count = transport
-            .as_ref()
-            .map_or(0, |value| value.payload.source_address_submissions.len());
-        let class_count = if transport
-            .as_ref()
-            .is_some_and(|value| !value.payload.global_actions.is_empty())
-        {
-            ROOT_EVENT_CLASS_COUNT
-        } else {
-            ROOT_EVENT_CLASS_COUNT - 1
-        };
-        let selection_dialog_events = transport
-            .as_ref()
-            .map_or_else(Vec::new, |value| value.payload.selection_dialog.clone());
-        drop(transport);
+        let mut context = self.empty_context();
+        if let Some(transport) = self.transport.borrow().as_ref() {
+            context.copy_payload(&transport.payload);
+        }
+        context
+    }
+
+    fn empty_context(&self) -> KucRootEventBatchContext {
         KucRootEventBatchContext {
-            selection_dialog_events,
             root_identity: self.root_identity.clone(),
             state_revision: self.state_revision,
             correlation_fingerprint: self.correlation_fingerprint.borrow().clone(),
             class_dispatches: self.class_dispatches(),
-            class_count,
-            text_events,
-            toolbar_events,
-            floating_events,
-            search_events,
-            context_menu_events,
-            status_bar_events,
-            diagnostics_list_events,
-            source_address_submission_count,
+            class_count: ROOT_EVENT_CLASS_COUNT - 1,
+            text_events: Vec::new(),
+            toolbar_events: Vec::new(),
+            floating_events: Vec::new(),
+            search_events: Vec::new(),
+            context_menu_events: Vec::new(),
+            status_bar_events: Vec::new(),
+            diagnostics_list_events: Vec::new(),
+            selection_dialog_events: Vec::new(),
+            source_address_submission_count: 0,
         }
     }
 
@@ -95,88 +51,59 @@ impl EguiTextCommandSurfaceRootEventBatch {
     fn class_dispatches(
         &self,
     ) -> [EguiTextCommandSurfaceRootEventClassDispatch; ROOT_EVENT_CLASS_COUNT] {
-        let transport = self.transport.borrow();
-        let Some(transport) = transport.as_ref() else {
-            return [
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::Text,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::Toolbar,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::Floating,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::Search,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::ContextMenu,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::StatusBar,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::SelectionDialog,
-                    event_count: 0,
-                },
-                EguiTextCommandSurfaceRootEventClassDispatch {
-                    child_class: EguiTextCommandSurfaceRootEventChildClass::GlobalAction,
-                    event_count: 0,
-                },
-            ];
+        use EguiTextCommandSurfaceRootEventChildClass::{
+            ContextMenu, DiagnosticsList, Floating, GlobalAction, Search, SelectionDialog,
+            StatusBar, Text, Toolbar,
         };
-        [
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Text,
-                event_count: transport.payload.text.len(),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Toolbar,
-                event_count: transport.payload.toolbar.as_ref().map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Floating,
-                event_count: transport.payload.floating.as_ref().map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Search,
-                event_count: transport.payload.search.as_ref().map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::ContextMenu,
-                event_count: transport.payload.context_menu.as_ref().map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::StatusBar,
-                event_count: transport.payload.status_bar.as_ref().map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList,
-                event_count: transport
-                    .payload
-                    .diagnostics_list
-                    .as_ref()
-                    .map_or(0, Vec::len),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::SelectionDialog,
-                event_count: transport.payload.selection_dialog.len(),
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::GlobalAction,
-                event_count: transport.payload.global_actions.len(),
-            },
-        ]
+        let classes = [
+            Text,
+            Toolbar,
+            Floating,
+            Search,
+            ContextMenu,
+            StatusBar,
+            DiagnosticsList,
+            SelectionDialog,
+            GlobalAction,
+        ];
+        let transport = self.transport.borrow();
+        let counts = transport
+            .as_ref()
+            .map_or([0; ROOT_EVENT_CLASS_COUNT], |transport| {
+                let payload = &transport.payload;
+                [
+                    payload.text.len(),
+                    payload.toolbar.as_ref().map_or(0, Vec::len),
+                    payload.floating.as_ref().map_or(0, Vec::len),
+                    payload.search.as_ref().map_or(0, Vec::len),
+                    payload.context_menu.as_ref().map_or(0, Vec::len),
+                    payload.status_bar.as_ref().map_or(0, Vec::len),
+                    payload.diagnostics_list.as_ref().map_or(0, Vec::len),
+                    payload.selection_dialog.len(),
+                    payload.global_actions.len(),
+                ]
+            });
+        std::array::from_fn(|index| EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: classes[index],
+            event_count: counts[index],
+        })
+    }
+}
+
+impl KucRootEventBatchContext {
+    fn copy_payload(&mut self, payload: &super::RootEventPayload) {
+        self.text_events.clone_from(&payload.text);
+        self.toolbar_events = payload.toolbar.clone().unwrap_or_default();
+        self.floating_events = payload.floating.clone().unwrap_or_default();
+        self.search_events = payload.search.clone().unwrap_or_default();
+        self.context_menu_events = payload.context_menu.clone().unwrap_or_default();
+        self.status_bar_events = payload.status_bar.clone().unwrap_or_default();
+        self.diagnostics_list_events = payload.diagnostics_list.clone().unwrap_or_default();
+        self.selection_dialog_events
+            .clone_from(&payload.selection_dialog);
+        self.source_address_submission_count = payload.source_address_submissions.len();
+        if !payload.global_actions.is_empty() {
+            self.class_count = ROOT_EVENT_CLASS_COUNT;
+        }
     }
 }

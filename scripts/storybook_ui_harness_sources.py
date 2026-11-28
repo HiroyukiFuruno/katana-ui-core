@@ -26,7 +26,7 @@ OPTION_ARM = re.compile(
     re.S,
 )
 PRESET_ARM = re.compile(
-    r'((?:"[a-z0-9-]+"(?:\s*\|\s*)?)+)\s*=>\s*(?:&\[(.*?)\]|\{\s*&\[(.*?)\]\s*\})',
+    r'((?:"[a-z0-9-]+"(?:\s*\|\s*)?)+)\s*=>\s*(?:Some\(\s*)?(?:\{\s*)?&\[(.*?)\]',
     re.S,
 )
 OPTION_ARRAY = re.compile(
@@ -34,6 +34,11 @@ OPTION_ARRAY = re.compile(
     re.S,
 )
 OPTION_SETTING = re.compile(r'StorybookUiOptionContract::new\(\s*"([^"]+)"')
+MODULE_DECLARATION = re.compile(
+    r'(?:#\[path\s*=\s*"(?P<path>[^"]+)"\]\s*)?mod\s+(?P<name>[A-Za-z_]\w*)\s*;',
+    re.S,
+)
+MODULE_REFERENCE = re.compile(r'(?<![A-Za-z0-9_])(?:(?:super|self)::)?(?P<name>[A-Za-z_]\w*)::')
 
 
 class StorybookUiHarnessSources:
@@ -61,22 +66,15 @@ class StorybookUiHarnessSources:
         counts: dict[str, int] = {}
         for source in self.preset_sources():
             for arm in PRESET_ARM.finditer(source):
-                labels = LABEL_TOKEN.findall(arm.group(2) or arm.group(3))
+                labels = LABEL_TOKEN.findall(arm.group(2))
                 for page in PAGE_TOKEN.findall(arm.group(1)):
                     counts[page] = len(labels)
         return counts
 
     def preset_sources(self) -> list[str]:
-        paths = [
-            "crates/katana-ui-core-storybook/src/catalog/preset_labels.rs",
-            "crates/katana-ui-core-storybook/src/catalog/preset_label_extra.rs",
-            "crates/katana-ui-core-storybook/src/catalog/preset_label_extra_feedback.rs",
-        ]
-        return [
-            self.read(relative)
-            for relative in paths
-            if (self.root / relative).exists()
-        ]
+        return self.reachable_sources(
+            "crates/katana-ui-core-storybook/src/catalog/preset_labels.rs"
+        )
 
     def menu_pages(self) -> list[str]:
         pages: list[str] = []
@@ -124,11 +122,12 @@ class StorybookUiHarnessSources:
         }
 
     def dedicated_pages(self) -> set[str]:
-        source = self.read("crates/katana-ui-core-storybook/src/visual/dedicated.rs")
-        draw_page_source = source.split("\npub(super) fn draw(\n", 1)[0]
         pages: set[str] = set()
-        for arm in DEDICATED_PAGE_ARM.finditer(draw_page_source):
-            pages.update(PAGE_TOKEN.findall(arm.group(1)))
+        for source in self.reachable_sources(
+            "crates/katana-ui-core-storybook/src/visual/dedicated.rs", max_depth=1
+        ):
+            for arm in DEDICATED_PAGE_ARM.finditer(source):
+                pages.update(PAGE_TOKEN.findall(arm.group(1)))
         return pages
 
     def priority_order(self) -> list[tuple[str, str, str]]:
@@ -181,16 +180,51 @@ class StorybookUiHarnessSources:
         return settings
 
     def option_sources(self) -> list[str]:
-        paths = [
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_form_options.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_foundation_options.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_molecule_options.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_runtime_options.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_surface_options.rs",
-            "crates/katana-ui-core-storybook/src/visual/storybook_ui_tabs_options.rs",
-        ]
-        return [self.read(relative) for relative in paths if (self.root / relative).exists()]
+        return self.reachable_sources(
+            "crates/katana-ui-core-storybook/src/visual/storybook_ui_option_contract.rs"
+        )
+
+    def reachable_sources(self, relative: str, max_depth: int | None = None) -> list[str]:
+        """Read only Rust modules that an entry source actually references.
+
+        The harness must follow ordinary module wiring after a source split, but
+        it must not silently accept an uncalled helper merely because its file
+        remains next to the entry module.
+        """
+        entry = self.root / relative
+        if not entry.exists():
+            return []
+        pending: list[tuple[Path, int]] = [(entry, 0)]
+        visited: set[Path] = set()
+        sources: list[str] = []
+        while pending:
+            path, depth = pending.pop(0)
+            if path in visited or not path.exists():
+                continue
+            visited.add(path)
+            source = path.read_text(encoding="utf-8")
+            sources.append(source)
+            if max_depth is not None and depth >= max_depth:
+                continue
+            declarations = self.module_declarations(path, source)
+            for name in {
+                match.group("name") for match in MODULE_REFERENCE.finditer(source)
+            }:
+                candidate = declarations.get(name, path.parent / f"{name}.rs")
+                if candidate.exists():
+                    pending.append((candidate, depth + 1))
+        return sources
+
+    @staticmethod
+    def module_declarations(path: Path, source: str) -> dict[str, Path]:
+        declarations: dict[str, Path] = {}
+        module_directory = path.parent if path.name == "mod.rs" else path.parent / path.stem
+        for match in MODULE_DECLARATION.finditer(source):
+            target = match.group("path")
+            declarations[match.group("name")] = (
+                path.parent / target if target is not None else module_directory / f"{match.group('name')}.rs"
+            )
+        return declarations
 
     def read(self, relative: str) -> str:
         return (self.root / relative).read_text(encoding="utf-8")

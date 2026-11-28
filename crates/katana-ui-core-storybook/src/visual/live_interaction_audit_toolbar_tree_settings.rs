@@ -118,7 +118,7 @@ pub(super) fn settings_list_hover_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "settings_hover_field"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=app.font-size"
-        && state.screen_state.settings_list.hovered
+        && state.screen_state.live.settings_list.hovered
         && body_pixel_diff > 0;
     scenario(
         SETTINGS_LIST_PAGE,

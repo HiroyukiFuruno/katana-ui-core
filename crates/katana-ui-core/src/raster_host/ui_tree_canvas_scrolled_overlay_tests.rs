@@ -28,103 +28,97 @@ fn scrolled_overlay_hover_paints_in_the_visible_control() {
         };
         let host = UiTreeSurfaceHost::with_document_typography(ThemeSnapshot::dark(), typography);
         for (internal, external) in [(0, 300), (300, 0), (0, 580), (580, 0)] {
-            let area = UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: WIDTH,
-                height: HEIGHT,
-                scroll_y: external as f32,
-            };
-            let normal = scene(false, internal);
-            let hover = scene(true, internal);
-            let mut before = Canvas::new(WIDTH, HEIGHT, 0);
-            let mut after = Canvas::new(WIDTH, HEIGHT, 0);
-            host.render(&mut before, &normal, area);
-            host.render(&mut after, &hover, area);
-            /* WHY: document 座標から投影する API には内部と外部を合算した scroll を渡す。 */
-            let hit_area = UiTreeRenderArea {
-                scroll_y: (internal + external) as f32,
-                ..area
-            };
-            let nodes = host.viewport_node_hits(&normal, hit_area);
-            assert!(
-                nodes.iter().any(|hit| hit.node_id.as_str() == "control"),
-                "control hit missing: baseline={fractional} internal={internal} external={external} nodes={nodes:?}"
-            );
-            let hit = nodes
-                .iter()
-                .find(|hit| hit.node_id.as_str() == "control")
-                .kuc_expect("visible control node");
-            let actions = host.host_action_hits(&normal, area);
-            assert!(
-                actions.iter().any(|hit| hit.action.action_id == "control"),
-                "control action missing: baseline={fractional} internal={internal} external={external} actions={actions:?}"
-            );
-            let action = actions
-                .iter()
-                .find(|hit| hit.action.action_id == "control")
-                .kuc_expect("visible control action");
-            assert_eq!(hit.rect, action.rect);
-            let changes = before
-                .pixels()
-                .iter()
-                .zip(after.pixels())
-                .enumerate()
-                .filter(|(_, (a, b))| a != b)
-                .inspect(|(index, _)| {
-                    let x = index % WIDTH;
-                    let y = index / WIDTH;
-                    assert!(
-                        x >= hit.rect.x
-                            && x < hit.rect.x + hit.rect.width
-                            && y >= hit.rect.y
-                            && y < hit.rect.y + hit.rect.height,
-                        "hover pixels must remain inside the viewport hit"
-                    );
-                })
-                .count();
-            assert!(
-                changes > 0,
-                "visible overlay must paint: fractional={fractional} internal={internal} external={external}"
-            );
+            assert_scrolled_hover_case(&host, fractional, internal, external);
         }
     }
 }
 
-fn scene(hovered: bool, offset_y: u32) -> UiNode {
-    let button = UiNode::new(UiNodeKind::Button, "")
-        .variant(UiVariant::Icon)
-        .width(UiDimension::px(BUTTON_SIZE))
-        .height(UiDimension::px(BUTTON_SIZE))
-        .stable_node_id("control")
-        .host_action(UiHostActionSpec::command("control", "Control"))
-        .interaction(UiInteractionState {
-            hovered,
-            ..UiInteractionState::default()
-        });
-    let common = button
-        .props()
-        .common
-        .clone()
-        .hover_border(UiBorder::solid(1, 0, "accent"));
-    let overlay = UiNode::new(UiNodeKind::Column, "")
-        .position(UiPosition::Absolute)
-        .margin(UiEdgeInsets {
-            bottom: UiDimension::px(INSET),
-            right: UiDimension::px(INSET),
-            ..UiEdgeInsets::default()
+fn assert_scrolled_hover_case(
+    host: &UiTreeSurfaceHost,
+    fractional: bool,
+    internal: u32,
+    external: u32,
+) {
+    let area = UiTreeRenderArea {
+        x: 0,
+        y: 0,
+        width: WIDTH,
+        height: HEIGHT,
+        scroll_y: external as f32,
+    };
+    let normal = scene(false, internal);
+    let hover = scene(true, internal);
+    let mut before = Canvas::new(WIDTH, HEIGHT, 0);
+    let mut after = Canvas::new(WIDTH, HEIGHT, 0);
+    host.render(&mut before, &normal, area);
+    host.render(&mut after, &hover, area);
+    let rect = visible_control_rect(host, &normal, area, internal, external, fractional);
+    assert_hover_changes_within(&before, &after, rect, fractional, internal, external);
+}
+
+fn visible_control_rect(
+    host: &UiTreeSurfaceHost,
+    root: &UiNode,
+    area: UiTreeRenderArea,
+    internal: u32,
+    external: u32,
+    fractional: bool,
+) -> (usize, usize, usize, usize) {
+    /* WHY: document 座標から投影する API には内部と外部を合算した scroll を渡す。 */
+    let nodes = host.viewport_node_hits(
+        root,
+        UiTreeRenderArea {
+            scroll_y: (internal + external) as f32,
+            ..area
+        },
+    );
+    let hit = nodes
+        .iter()
+        .find(|hit| hit.node_id.as_str() == "control")
+        .kuc_expect("visible control node");
+    let actions = host.host_action_hits(root, area);
+    let action = actions
+        .iter()
+        .find(|hit| hit.action.action_id == "control")
+        .kuc_expect("visible control action");
+    assert_eq!(
+        hit.rect, action.rect,
+        "control hit mismatch: baseline={fractional} internal={internal} external={external}"
+    );
+    (hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height)
+}
+
+fn assert_hover_changes_within(
+    before: &Canvas,
+    after: &Canvas,
+    rect: (usize, usize, usize, usize),
+    fractional: bool,
+    internal: u32,
+    external: u32,
+) {
+    let (left, top, width, height) = rect;
+    let changes = before
+        .pixels()
+        .iter()
+        .zip(after.pixels())
+        .enumerate()
+        .filter(|(_, (a, b))| a != b)
+        .inspect(|(index, _)| {
+            let (x, y) = (index % WIDTH, index / WIDTH);
+            assert!(
+                x >= left && x < left + width && y >= top && y < top + height,
+                "hover pixels must remain inside the viewport hit"
+            );
         })
-        .child(UiNode::new(UiNodeKind::Row, "").child(button.common(common)))
-        .child(
-            UiNode::new(UiNodeKind::Row, "")
-                .child(UiNode::new(UiNodeKind::Button, "").height(UiDimension::px(BUTTON_SIZE))),
-        )
-        .child(
-            UiNode::new(UiNodeKind::Row, "")
-                .child(UiNode::new(UiNodeKind::Button, "").height(UiDimension::px(BUTTON_SIZE))),
-        );
-    let common = overlay.props().common.clone().gap(UiDimension::px(ROW_GAP));
-    let overlay = overlay.common(common);
+        .count();
+    assert!(
+        changes > 0,
+        "visible overlay must paint: fractional={fractional} internal={internal} external={external}"
+    );
+}
+
+fn scene(hovered: bool, offset_y: u32) -> UiNode {
+    let overlay = overlay(hovered);
     let frame = UiNode::new(UiNodeKind::Stack, "")
         .width(UiDimension::px(WIDTH as u16))
         .height(UiDimension::px(FRAME_HEIGHT))
@@ -144,4 +138,44 @@ fn scene(hovered: bool, offset_y: u32) -> UiNode {
                 .child(UiNode::new(UiNodeKind::Spacer, "").height(UiDimension::px(FRAME_TOP)))
                 .child(frame),
         )
+}
+
+fn overlay_button(hovered: bool) -> UiNode {
+    let button = UiNode::new(UiNodeKind::Button, "")
+        .variant(UiVariant::Icon)
+        .width(UiDimension::px(BUTTON_SIZE))
+        .height(UiDimension::px(BUTTON_SIZE))
+        .stable_node_id("control")
+        .host_action(UiHostActionSpec::command("control", "Control"))
+        .interaction(UiInteractionState {
+            hovered,
+            ..UiInteractionState::default()
+        });
+    let common = button
+        .props()
+        .common
+        .clone()
+        .hover_border(UiBorder::solid(1, 0, "accent"));
+    button.common(common)
+}
+
+fn overlay(hovered: bool) -> UiNode {
+    let overlay = UiNode::new(UiNodeKind::Column, "")
+        .position(UiPosition::Absolute)
+        .margin(UiEdgeInsets {
+            bottom: UiDimension::px(INSET),
+            right: UiDimension::px(INSET),
+            ..UiEdgeInsets::default()
+        })
+        .child(UiNode::new(UiNodeKind::Row, "").child(overlay_button(hovered)))
+        .child(
+            UiNode::new(UiNodeKind::Row, "")
+                .child(UiNode::new(UiNodeKind::Button, "").height(UiDimension::px(BUTTON_SIZE))),
+        )
+        .child(
+            UiNode::new(UiNodeKind::Row, "")
+                .child(UiNode::new(UiNodeKind::Button, "").height(UiDimension::px(BUTTON_SIZE))),
+        );
+    let common = overlay.props().common.clone().gap(UiDimension::px(ROW_GAP));
+    overlay.common(common)
 }

@@ -12,6 +12,15 @@ impl EguiTextCommandSurface {
     pub fn synchronize_presentation(&mut self, value: EguiTextCommandSurfacePresentation) -> bool {
         let mut changed = value.search.is_some() && self.search_closed_by_interaction;
         self.search_closed_by_interaction = false;
+        /* WHY: bindingの解除も切替なので、旧IME確定を未ロード本文へ持ち越さない。 */
+        if self.controlled_text_binding_initialized
+            && self.controlled_text_state_id != value.text_state_id
+        {
+            self.text.invalidate_composition_binding();
+            changed = true;
+        }
+        self.controlled_text_binding_initialized = true;
+        self.controlled_text_state_id = value.text_state_id.clone();
         changed |= value
             .text_state_id
             .is_some_and(|state_id| self.text.synchronize_state_id(state_id));
@@ -85,7 +94,10 @@ fn synchronize_search(
                     value.value.strings.clone(),
                 )
             });
-            target.synchronize_presentation(value.value)
+            let mut changed = target.synchronize_presentation(value.value);
+            changed |= target.synchronize_navigation_focus_scope(value.navigation_focus_scope);
+            changed |= target.synchronize_query_focus_request(value.query_focus_request);
+            changed
         }
         None => target.take().is_some(),
     }

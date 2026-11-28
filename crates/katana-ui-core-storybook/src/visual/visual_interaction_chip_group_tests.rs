@@ -108,7 +108,12 @@ fn chip_group_preview_action_updates_overflow_state() {
 #[test]
 fn chip_group_live_operations_use_core_group_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_chip_group_pointer_operation(target);
+    assert_chip_group_hover_operation(target);
+    assert_chip_group_keyboard_operation(target);
+}
 
+fn assert_chip_group_pointer_operation(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = chip_group_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -127,11 +132,14 @@ fn chip_group_live_operations_use_core_group_actions() {
     assert!(
         pointer_state
             .screen_state
+            .live
             .runtime_structured
             .chip_group
             .overflow_open
     );
+}
 
+fn assert_chip_group_hover_operation(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = chip_group_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -144,7 +152,9 @@ fn chip_group_live_operations_use_core_group_actions() {
     assert_eq!("hover_start", hover_state.screen_state.last_event);
     assert_eq!("hover=chip", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_chip_group_keyboard_operation(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = chip_group_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,

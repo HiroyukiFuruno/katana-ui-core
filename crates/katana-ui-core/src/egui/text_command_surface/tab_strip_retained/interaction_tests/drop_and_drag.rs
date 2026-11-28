@@ -125,14 +125,11 @@ fn resolve_tab_drag_cancel_when_release_requested_and_no_destination() {
     let recorded_operations = std::rc::Rc::new(RefCell::new(Vec::new()));
     let recorder = RecordingPort::new(std::rc::Rc::clone(&recorded_operations));
     state.port = Some(TabStripProposalPortHandle::new(recorder));
-    state.drag = Some(TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source: source.copy_for_route(),
-        origin: None,
-        label: TabStripText::new("label"),
-        pointer: egui::pos2(20.0, 10.0),
-    });
+    state.drag = Some(retained_tab_drag(
+        source.copy_for_route(),
+        "label",
+        egui::pos2(20.0, 10.0),
+    ));
     state.drag_candidates = vec![TabStripDropCandidate {
         bounds: egui::Rect::from_min_size(egui::pos2(10.0, 0.0), egui::vec2(40.0, 20.0)),
         kind: TabStripDropCandidateKind::Tab(destination.copy_for_route()),
@@ -180,14 +177,11 @@ fn resolve_tab_drag_escapes_on_escape_keypress() {
     let operations = std::rc::Rc::new(RefCell::new(Vec::new()));
     let recorder = RecordingPort::new(std::rc::Rc::clone(&operations));
     state.port = Some(TabStripProposalPortHandle::new(recorder));
-    state.drag = Some(TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source: source.copy_for_route(),
-        origin: None,
-        label: TabStripText::new("label"),
-        pointer: egui::pos2(20.0, 10.0),
-    });
+    state.drag = Some(retained_tab_drag(
+        source.copy_for_route(),
+        "label",
+        egui::pos2(20.0, 10.0),
+    ));
 
     let context = egui::Context::default();
     let mut render_operations = Vec::new();

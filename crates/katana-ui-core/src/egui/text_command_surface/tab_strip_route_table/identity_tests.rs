@@ -7,109 +7,12 @@ use super::super::{
 };
 use super::TabStripRouteTable;
 
+const IDENTITY_SWATCH_COLOR: crate::molecule::RgbaColor =
+    crate::molecule::RgbaColor::new(1, 2, 3, 255);
+
 #[test]
 fn interaction_identity_distinguishes_every_tab_and_group_operation_variant() {
-    let group_target = TabStripGroupTarget::from_opaque_bytes(b"group");
-    let tab_target = TabStripTabTarget::from_opaque_bytes(b"tab");
-    let tab_menu = TabStripContextMenuPresentation::new()
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Close"),
-            TabStripText::new("Close"),
-            TabStripMenuOperation::RequestClose,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Others"),
-            TabStripText::new("Others"),
-            TabStripMenuOperation::CloseOthers,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Left"),
-            TabStripText::new("Left"),
-            TabStripMenuOperation::CloseToLeft,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Right"),
-            TabStripText::new("Right"),
-            TabStripMenuOperation::CloseToRight,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Restore"),
-            TabStripText::new("Restore"),
-            TabStripMenuOperation::RestoreClosed,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Pin"),
-            TabStripText::new("Pin"),
-            TabStripMenuOperation::SetPinned(true),
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Create"),
-            TabStripText::new("Create"),
-            TabStripMenuOperation::CreateGroup,
-        ))
-        .entry(
-            TabStripMenuEntry::submenu(TabStripText::new("Move"), TabStripText::new("Move")).child(
-                TabStripMenuEntry::action(
-                    TabStripText::new("Target"),
-                    TabStripText::new("Target"),
-                    TabStripMenuOperation::MoveToGroup(group_target.copy_for_route()),
-                ),
-            ),
-        )
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Remove"),
-            TabStripText::new("Remove"),
-            TabStripMenuOperation::RemoveFromGroup,
-        ));
-    let tab = TabStripTabDescriptor::new(tab_target, TabStripText::new("tab"))
-        .capabilities(
-            TabStripTabCapabilities::new()
-                .selectable(true)
-                .closeable(true)
-                .pinned(true)
-                .groupable(true),
-        )
-        .trailing_control(TabStripControlPresentation::new(
-            TabStripText::new("unpin"),
-            TabStripText::new("unpin"),
-        ))
-        .context_menu(tab_menu);
-    let group_popup = TabStripGroupPopupPresentation::new()
-        .rename_placeholder(TabStripText::new("Rename"))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Ungroup"),
-            TabStripText::new("Ungroup"),
-            TabStripMenuOperation::Ungroup,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Close"),
-            TabStripText::new("Close"),
-            TabStripMenuOperation::CloseGroup,
-        ))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Color"),
-            TabStripText::new("Color"),
-            TabStripMenuOperation::Recolor(TabStripSwatchTarget::from_opaque_bytes(b"swatch")),
-        ));
-    let group = TabStripGroupDescriptor::new(group_target, TabStripText::new("group"))
-        .capabilities(
-            TabStripGroupCapabilities::new()
-                .collapsible(true)
-                .renamable(true)
-                .ungroupable(true)
-                .closeable(true)
-                .recolorable(true),
-        )
-        .popup(group_popup)
-        .swatch(TabStripSwatchDescriptor::new(
-            TabStripSwatchTarget::from_opaque_bytes(b"swatch"),
-            crate::molecule::RgbaColor::new(1, 2, 3, 255),
-        ));
-    let projection = TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr"))
-        .tab(tab)
-        .group(group)
-        .capabilities(TabStripSurfaceCapabilities::new().restore_available(true));
-    let routes = TabStripRouteTable::from_projection(&projection);
+    let routes = TabStripRouteTable::from_projection(&identity_projection());
     let paths = [
         "root-tab-0-label",
         "root-tab-0-trailing",
@@ -129,7 +32,7 @@ fn interaction_identity_distinguishes_every_tab_and_group_operation_variant() {
         "root-group-0-popup-2",
         "root-group-0-popup-swatch-0",
     ];
-    let parent = egui::Id::new("identity-parent");
+    let parent = egui::Id::unique("identity-parent");
     let ids: Vec<_> = paths
         .iter()
         .map(|path| {
@@ -142,4 +45,93 @@ fn interaction_identity_distinguishes_every_tab_and_group_operation_variant() {
     for (index, id) in ids.iter().enumerate() {
         assert!(ids[index + 1..].iter().all(|other| other != id));
     }
+}
+
+fn identity_projection() -> TabStripProjection {
+    let group_target = TabStripGroupTarget::from_opaque_bytes(b"group");
+    let tab_target = TabStripTabTarget::from_opaque_bytes(b"tab");
+    let tab_menu = identity_tab_menu(&group_target);
+    let tab = TabStripTabDescriptor::new(tab_target, TabStripText::new("tab"))
+        .capabilities(
+            TabStripTabCapabilities::new()
+                .selectable(true)
+                .closeable(true)
+                .pinned(true)
+                .groupable(true),
+        )
+        .trailing_control(TabStripControlPresentation::new(
+            TabStripText::new("unpin"),
+            TabStripText::new("unpin"),
+        ))
+        .context_menu(tab_menu);
+    let group_popup = identity_group_popup();
+    let group = TabStripGroupDescriptor::new(group_target, TabStripText::new("group"))
+        .capabilities(
+            TabStripGroupCapabilities::new()
+                .collapsible(true)
+                .renamable(true)
+                .ungroupable(true)
+                .closeable(true)
+                .recolorable(true),
+        )
+        .popup(group_popup)
+        .swatch(TabStripSwatchDescriptor::new(
+            TabStripSwatchTarget::from_opaque_bytes(b"swatch"),
+            IDENTITY_SWATCH_COLOR,
+        ));
+    TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr"))
+        .tab(tab)
+        .group(group)
+        .capabilities(TabStripSurfaceCapabilities::new().restore_available(true))
+}
+fn identity_group_popup() -> TabStripGroupPopupPresentation {
+    TabStripGroupPopupPresentation::new()
+        .rename_placeholder(TabStripText::new("Rename"))
+        .entry(TabStripMenuEntry::action(
+            TabStripText::new("Ungroup"),
+            TabStripText::new("Ungroup"),
+            TabStripMenuOperation::Ungroup,
+        ))
+        .entry(TabStripMenuEntry::action(
+            TabStripText::new("Close"),
+            TabStripText::new("Close"),
+            TabStripMenuOperation::CloseGroup,
+        ))
+        .entry(TabStripMenuEntry::action(
+            TabStripText::new("Color"),
+            TabStripText::new("Color"),
+            TabStripMenuOperation::Recolor(TabStripSwatchTarget::from_opaque_bytes(b"swatch")),
+        ))
+}
+fn identity_tab_menu(group_target: &TabStripGroupTarget) -> TabStripContextMenuPresentation {
+    let mut menu = TabStripContextMenuPresentation::new();
+    for (label, operation) in [
+        ("Close", TabStripMenuOperation::RequestClose),
+        ("Others", TabStripMenuOperation::CloseOthers),
+        ("Left", TabStripMenuOperation::CloseToLeft),
+        ("Right", TabStripMenuOperation::CloseToRight),
+        ("Restore", TabStripMenuOperation::RestoreClosed),
+        ("Pin", TabStripMenuOperation::SetPinned(true)),
+        ("Create", TabStripMenuOperation::CreateGroup),
+    ] {
+        menu = menu.entry(TabStripMenuEntry::action(
+            TabStripText::new(label),
+            TabStripText::new(label),
+            operation,
+        ));
+    }
+    menu.entry(
+        TabStripMenuEntry::submenu(TabStripText::new("Move"), TabStripText::new("Move")).child(
+            TabStripMenuEntry::action(
+                TabStripText::new("Target"),
+                TabStripText::new("Target"),
+                TabStripMenuOperation::MoveToGroup(group_target.copy_for_route()),
+            ),
+        ),
+    )
+    .entry(TabStripMenuEntry::action(
+        TabStripText::new("Remove"),
+        TabStripText::new("Remove"),
+        TabStripMenuOperation::RemoveFromGroup,
+    ))
 }

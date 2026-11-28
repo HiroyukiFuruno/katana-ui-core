@@ -52,17 +52,12 @@ fn ongoing_group_drag_skips_self_and_tab_candidates_and_keeps_feedback() {
     )
     .expect("retained state");
     let candidate_bounds = egui::Rect::from_min_size(egui::pos2(20.0, 0.0), egui::vec2(40.0, 20.0));
-    state.group_drag_candidates = [
-        TabStripDropCandidateKind::Group(source.copy_for_route()),
-        TabStripDropCandidateKind::Tab(tab),
-        TabStripDropCandidateKind::Group(target.copy_for_route()),
-    ]
-    .into_iter()
-    .map(|kind| super::super::TabStripDropCandidate {
-        bounds: candidate_bounds,
-        kind,
-    })
-    .collect();
+    state.group_drag_candidates = group_drag_candidates(
+        source.copy_for_route(),
+        tab,
+        target.copy_for_route(),
+        candidate_bounds,
+    );
     let pointer = egui::pos2(58.0, 10.0);
     let strip = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(120.0, 20.0));
     state.group_drag = Some(super::super::TabStripGroupDragState {
@@ -70,14 +65,7 @@ fn ongoing_group_drag_skips_self_and_tab_candidates_and_keeps_feedback() {
         label: TabStripText::new("Source"),
         pointer,
     });
-    let context = egui::Context::default();
-    let mut operations = Vec::new();
-    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .resolve_group_drag(ui, strip, &mut operations)
-            .expect("ongoing drag");
-    });
-    output.textures_delta.clear();
+    let operations = resolve_ongoing_group_drag(&mut state, strip);
     assert!(!operations.is_empty());
     assert_eq!(
         state.group_drag.as_ref().map(|drag| &drag.source),
@@ -87,6 +75,37 @@ fn ongoing_group_drag_skips_self_and_tab_candidates_and_keeps_feedback() {
         .resolve_group_drop(pointer, &source, strip)
         .expect("destination");
     assert!(matches!(drop.destination, TabStripGroupPlacement::After(value) if value == target));
+}
+
+fn resolve_ongoing_group_drag(
+    state: &mut TabStripRetainedState,
+    strip: egui::Rect,
+) -> Vec<crate::egui::text_command_surface::tab_strip_retained::TabStripPaintOperation> {
+    let context = egui::Context::default();
+    let mut operations = Vec::new();
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        state
+            .resolve_group_drag(ui, strip, &mut operations)
+            .expect("ongoing drag");
+    });
+    output.textures_delta.clear();
+    operations
+}
+
+fn group_drag_candidates(
+    source: TabStripGroupTarget,
+    tab: TabStripTabTarget,
+    target: TabStripGroupTarget,
+    bounds: egui::Rect,
+) -> Vec<super::super::TabStripDropCandidate> {
+    [
+        TabStripDropCandidateKind::Group(source),
+        TabStripDropCandidateKind::Tab(tab),
+        TabStripDropCandidateKind::Group(target),
+    ]
+    .into_iter()
+    .map(|kind| super::super::TabStripDropCandidate { bounds, kind })
+    .collect()
 }
 
 #[test]

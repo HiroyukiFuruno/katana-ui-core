@@ -730,10 +730,12 @@ def justfile_test_scope_failures(root: Path = ROOT) -> list[str]:
         return [f"{path_label(justfile, root)}: Justfile is missing"]
     source = justfile.read_text(encoding="utf-8")
     justfile_required = (
+        "egui-adapter-contract: fmt-check ast-lint egui-adapter-lint",
+        "egui-adapter-lint:\n    {{CARGO}} clippy -p katana-ui-core --all-targets --all-features --locked -- -D warnings",
         "{{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --all-features --locked",
         "bash scripts/run-strict-coverage.sh",
         "{{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --locked",
-        'coverage: fmt-check ast-lint\n    bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"\n    just coverage-container',
+        'coverage: fmt-check ast-lint\n    {{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"\n    just coverage-container',
         "coverage-iterate: fmt-check ast-lint\n    just coverage-container-iterate",
         "coverage-adapter-supplement test_target test_filter: fmt-check ast-lint\n    KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} just coverage-container-adapter-supplement",
         '{{CARGO_GUARD}} run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
@@ -1959,8 +1961,13 @@ def write_justfile_test_scope_self_test_file(
         "unit-test:\n"
         "    {{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --all-features --locked\n"
         "\n"
+        "egui-adapter-lint:\n"
+        "    {{CARGO}} clippy -p katana-ui-core --all-targets --all-features --locked -- -D warnings\n"
+        "\n"
+        "egui-adapter-contract: fmt-check ast-lint egui-adapter-lint\n"
+        "\n"
         "coverage: fmt-check ast-lint\n"
-        '    bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"\n'
+        '    {{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"\n'
         "    just coverage-container\n"
         "\n"
         "coverage-iterate: fmt-check ast-lint\n"

@@ -120,6 +120,8 @@ pub struct DiagnosticItem {
     pub source: String,
     pub location: DiagnosticLocation,
     pub quickfix: Option<DiagnosticAction>,
+    #[serde(default)]
+    pub supplemental_action: Option<DiagnosticAction>,
     pub fix_preview: Option<DiagnosticFixPreview>,
     pub scope_keys: BTreeSet<DiagnosticScopeKey>,
 }
@@ -139,6 +141,7 @@ impl DiagnosticItem {
             source: String::new(),
             location,
             quickfix: None,
+            supplemental_action: None,
             fix_preview: None,
             scope_keys: BTreeSet::new(),
         }
@@ -153,6 +156,12 @@ impl DiagnosticItem {
     #[must_use]
     pub fn quickfix(mut self, value: DiagnosticAction) -> Self {
         self.quickfix = Some(value);
+        self
+    }
+
+    #[must_use]
+    pub fn supplemental_action(mut self, value: DiagnosticAction) -> Self {
+        self.supplemental_action = Some(value);
         self
     }
 

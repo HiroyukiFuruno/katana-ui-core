@@ -26,7 +26,34 @@ pub(super) fn examples() -> Vec<StoryExample> {
 
 fn panel_story() -> StoryExample {
     let theme = ThemeSnapshot::dark();
-    let navigation = panel::Panel::new(
+    let root = foundation_panel_root(&theme);
+    StoryCatalog::interactive_story("panel", root, panel_logs())
+}
+
+fn foundation_panel_root(theme: &ThemeSnapshot) -> panel::Panel {
+    panel::Panel::new("Panel foundation", panel::PanelRegion::Root, theme.clone())
+        .vertical_scroll(
+            ROOT_SCROLL_Y,
+            ROOT_VIEWPORT_HEIGHT,
+            ROOT_CONTENT_HEIGHT,
+            true,
+        )
+        .child(foundation_navigation_panel(theme))
+        .child(foundation_preview_panel(theme))
+        .child(foundation_details_panel(theme))
+        .child(atom::Text::new(
+            "settings: panel.vertical_scroll panel.horizontal_scroll panel.scrollbar_visibility",
+        ))
+        .child(atom::Text::new(
+            "state: panel.nested_state parent and child panels keep independent offsets",
+        ))
+        .child(atom::Text::new(
+            "quality: clipping hit_target scrollbar_visibility nested_state axis_isolation",
+        ))
+}
+
+fn foundation_navigation_panel(theme: &ThemeSnapshot) -> panel::Panel {
+    panel::Panel::new(
         "Navigation panel",
         panel::PanelRegion::Navigation,
         theme.clone(),
@@ -34,8 +61,11 @@ fn panel_story() -> StoryExample {
     .vertical_scroll(NAV_SCROLL_Y, NAV_VIEWPORT_HEIGHT, NAV_CONTENT_HEIGHT, true)
     .child(atom::Text::new("Foundation"))
     .child(atom::Text::new("Atoms"))
-    .child(atom::Text::new("Molecules"));
-    let preview = panel::Panel::new("Preview panel", panel::PanelRegion::Preview, theme.clone())
+    .child(atom::Text::new("Molecules"))
+}
+
+fn foundation_preview_panel(theme: &ThemeSnapshot) -> panel::Panel {
+    panel::Panel::new("Preview panel", panel::PanelRegion::Preview, theme.clone())
         .vertical_scroll(
             PREVIEW_SCROLL_Y,
             PREVIEW_VIEWPORT_HEIGHT,
@@ -51,8 +81,11 @@ fn panel_story() -> StoryExample {
         .child(atom::Text::new(
             "preview content is clipped to the parent panel",
         ))
-        .child(atom::Text::new("horizontal overflow is local to preview"));
-    let details = panel::Panel::new("Details panel", panel::PanelRegion::Details, theme.clone())
+        .child(atom::Text::new("horizontal overflow is local to preview"))
+}
+
+fn foundation_details_panel(theme: &ThemeSnapshot) -> panel::Panel {
+    panel::Panel::new("Details panel", panel::PanelRegion::Details, theme.clone())
         .vertical_scroll(
             DETAILS_SCROLL_Y,
             DETAILS_VIEWPORT_HEIGHT,
@@ -60,27 +93,7 @@ fn panel_story() -> StoryExample {
             true,
         )
         .child(atom::Text::new("settings"))
-        .child(atom::Text::new("state / event / action"));
-    let root = panel::Panel::new("Panel foundation", panel::PanelRegion::Root, theme)
-        .vertical_scroll(
-            ROOT_SCROLL_Y,
-            ROOT_VIEWPORT_HEIGHT,
-            ROOT_CONTENT_HEIGHT,
-            true,
-        )
-        .child(navigation)
-        .child(preview)
-        .child(details)
-        .child(atom::Text::new(
-            "settings: panel.vertical_scroll panel.horizontal_scroll panel.scrollbar_visibility",
-        ))
-        .child(atom::Text::new(
-            "state: panel.nested_state parent and child panels keep independent offsets",
-        ))
-        .child(atom::Text::new(
-            "quality: clipping hit_target scrollbar_visibility nested_state axis_isolation",
-        ));
-    StoryCatalog::interactive_story("panel", root, panel_logs())
+        .child(atom::Text::new("state / event / action"))
 }
 
 fn theme_tokens_story() -> StoryExample {

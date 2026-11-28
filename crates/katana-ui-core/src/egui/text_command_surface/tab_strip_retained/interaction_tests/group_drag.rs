@@ -51,14 +51,11 @@ fn group_drag_skips_when_another_drag_is_active_and_cancels_without_destination(
         1,
         TabStripCorrelation::from_opaque_bytes(b"corr"),
     ));
-    state.drag = Some(TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source: TabStripTabTarget::from_opaque_bytes(b"tab-drag"),
-        origin: None,
-        label: TabStripText::new("tab"),
-        pointer: egui::Pos2::ZERO,
-    });
+    state.drag = Some(retained_tab_drag(
+        TabStripTabTarget::from_opaque_bytes(b"tab-drag"),
+        "tab",
+        egui::Pos2::ZERO,
+    ));
     let context = egui::Context::default();
     let mut frame = context.run_ui(egui::RawInput::default(), |ui| {
         state
@@ -93,6 +90,13 @@ fn group_drag_skips_when_another_drag_is_active_and_cancels_without_destination(
             .expect("group release without destination should cancel");
     });
     frame.textures_delta.clear();
+    assert_group_drag_cancelled(&operations, &state);
+}
+
+fn assert_group_drag_cancelled(
+    operations: &std::rc::Rc<RefCell<Vec<TabStripProposalOperationClass>>>,
+    state: &TabStripRetainedState,
+) {
     assert_eq!(
         operations.borrow().last().copied(),
         Some(TabStripProposalOperationClass::CancelDrag)

@@ -41,11 +41,19 @@ pub(super) fn output_with_timeout(mut command: Command, timeout: Duration) -> io
         terminate(&mut child);
         return Err(error);
     }
+    wait_for_output(&mut child, receiver, deadline)
+}
+
+fn wait_for_output(
+    child: &mut Child,
+    receiver: mpsc::Receiver<io::Result<Vec<u8>>>,
+    deadline: Instant,
+) -> io::Result<Output> {
     loop {
         let status = match child.try_wait() {
             Ok(status) => status,
             Err(error) => {
-                terminate(&mut child);
+                terminate(child);
                 return Err(error);
             }
         };
@@ -69,7 +77,7 @@ pub(super) fn output_with_timeout(mut command: Command, timeout: Duration) -> io
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            terminate(&mut child);
+            terminate(child);
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 "input method lookup timed out",

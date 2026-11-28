@@ -20,6 +20,8 @@ pub(super) struct EditorViewportLayout {
 #[derive(Debug)]
 pub(crate) struct EditorPreviewRootOutput {
     pub(super) paint_plan: TextSurfacePaintPlan,
+    pub(super) scroll_offset: f32,
+    pub(super) back_to_top_visible: bool,
 }
 
 pub(super) fn layout(
@@ -38,8 +40,7 @@ pub(super) fn layout(
         ui.make_persistent_id("kuc.generic-editor-split"),
         egui::Sense::click_and_drag(),
     );
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, "Editor split"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Editor split"));
     if response.drag_started() || response.clicked() {
         response.request_focus();
     }
@@ -85,9 +86,59 @@ pub(super) fn render_preview(
 ) -> EditorPreviewRootOutput {
     let preview = &lease.preview;
     let identity = preview_identity(preview.width, preview.height, &preview.rgba);
+    retain_preview_texture(ui, preview, &identity, texture_slot);
+    let scroll = super::editor_preview_scroll::layout(ui, rect, lease, &identity);
+    let destination = scroll.as_ref().map_or_else(
+        || fitted_rect(rect, preview.width, preview.height, preview.fit),
+        |scroll| scroll.destination,
+    );
+    ui.painter().rect_filled(
+        rect,
+        0.0,
+        egui::Color32::from_rgba_unmultiplied(
+            background_rgba[0],
+            background_rgba[1],
+            background_rgba[2],
+            background_rgba[ALPHA_CHANNEL_INDEX],
+        ),
+    );
+    if let Some((_, texture)) = texture_slot.as_ref() {
+        ui.painter().with_clip_rect(rect).image(
+            *texture,
+            destination,
+            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+            egui::Color32::WHITE,
+        );
+    }
+    let response = ui.interact(
+        rect,
+        ui.make_persistent_id("kuc.generic-editor-preview"),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Image, true, &preview.accessibility_label)
+    });
+    if let Some(scroll) = &scroll {
+        super::editor_preview_scroll::paint_back_to_top(ui, rect, scroll);
+    }
+    EditorPreviewRootOutput {
+        scroll_offset: scroll.as_ref().map_or(0.0, |scroll| scroll.offset),
+        back_to_top_visible: scroll
+            .as_ref()
+            .is_some_and(|scroll| scroll.back_to_top_visible),
+        paint_plan: preview_paint_plan(rect, destination, preview, identity, background_rgba),
+    }
+}
+
+fn retain_preview_texture(
+    ui: &egui::Ui,
+    preview: &crate::render_model::UiImageSurfaceProps,
+    identity: &str,
+    texture_slot: &mut Option<(String, egui::TextureId)>,
+) {
     if texture_slot
         .as_ref()
-        .is_none_or(|(current, _)| current != &identity)
+        .is_none_or(|(current, _)| current != identity)
     {
         if let Some((_, expired)) = texture_slot.take() {
             ui.ctx().tex_manager().write().free(expired);
@@ -101,65 +152,45 @@ pub(super) fn render_preview(
             egui::epaint::ImageData::Color(image.into()),
             egui::TextureOptions::LINEAR,
         );
-        *texture_slot = Some((identity.clone(), texture));
+        *texture_slot = Some((identity.to_owned(), texture));
     }
-    let destination = fitted_rect(rect, preview.width, preview.height, preview.fit);
-    ui.painter().rect_filled(
-        rect,
-        0.0,
-        egui::Color32::from_rgba_unmultiplied(
-            background_rgba[0],
-            background_rgba[1],
-            background_rgba[2],
-            background_rgba[ALPHA_CHANNEL_INDEX],
-        ),
-    );
-    if let Some((_, texture)) = texture_slot.as_ref() {
-        ui.painter().image(
-            *texture,
-            destination,
-            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-            egui::Color32::WHITE,
-        );
-    }
-    let response = ui.interact(
-        rect,
-        ui.make_persistent_id("kuc.generic-editor-preview"),
-        egui::Sense::hover(),
-    );
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Image, true, &preview.accessibility_label)
-    });
+}
+
+fn preview_paint_plan(
+    rect: egui::Rect,
+    destination: egui::Rect,
+    preview: &crate::render_model::UiImageSurfaceProps,
+    identity: String,
+    background_rgba: [u8; RGBA_CHANNEL_COUNT],
+) -> TextSurfacePaintPlan {
     let surface_bounds = ui_rect(rect);
     let texture_bounds = ui_rect(destination);
-    EditorPreviewRootOutput {
-        paint_plan: TextSurfacePaintPlan {
-            surface_bounds,
-            viewport_bounds: surface_bounds,
-            operations: vec![
-                TextSurfacePaintOperation {
-                    layer: EguiTextSurfaceDrawLayer::Background,
-                    clip_bounds: surface_bounds,
-                    kind: TextSurfacePaintOperationKind::Fill {
-                        bounds: surface_bounds,
-                        color_rgba: background_rgba,
+    TextSurfacePaintPlan {
+        surface_bounds,
+        viewport_bounds: surface_bounds,
+        operations: vec![
+            TextSurfacePaintOperation {
+                layer: EguiTextSurfaceDrawLayer::Background,
+                clip_bounds: surface_bounds,
+                kind: TextSurfacePaintOperationKind::Fill {
+                    bounds: surface_bounds,
+                    color_rgba: background_rgba,
+                },
+            },
+            TextSurfacePaintOperation {
+                layer: EguiTextSurfaceDrawLayer::TextTexture,
+                clip_bounds: surface_bounds,
+                kind: TextSurfacePaintOperationKind::Texture {
+                    bounds: texture_bounds,
+                    texture: TextSurfacePaintTexture {
+                        identity,
+                        width: preview.width,
+                        height: preview.height,
+                        rgba_pixels: preview.rgba.clone(),
                     },
                 },
-                TextSurfacePaintOperation {
-                    layer: EguiTextSurfaceDrawLayer::TextTexture,
-                    clip_bounds: surface_bounds,
-                    kind: TextSurfacePaintOperationKind::Texture {
-                        bounds: texture_bounds,
-                        texture: TextSurfacePaintTexture {
-                            identity,
-                            width: preview.width,
-                            height: preview.height,
-                            rgba_pixels: preview.rgba.clone(),
-                        },
-                    },
-                },
-            ],
-        },
+            },
+        ],
     }
 }
 

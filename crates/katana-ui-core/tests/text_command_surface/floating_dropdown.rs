@@ -112,6 +112,8 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
                 state_id: fixtures::search_presentation_state_id(),
                 label: "検索と置換".to_string(),
                 value: fixtures::search_presentation(),
+                navigation_focus_scope: Default::default(),
+                query_focus_request: None,
             }),
             context_menu: None,
         })
@@ -290,7 +292,19 @@ pub(crate) fn last_item_run() -> Result<(), Box<dyn std::error::Error>> {
             .is_some_and(|update| update
                 .nodes
                 .iter()
-                .any(|(_, node)| node.label() == Some("候補 17 ⭐️")))
+                .any(|(_, node)| node.label() == Some("候補 17 ⭐️"))),
+        "AccessKit labels: {:?}",
+        opened_full
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .map(|update| {
+                update
+                    .nodes
+                    .iter()
+                    .map(|(_, node)| (node.role(), node.label()))
+                    .collect::<Vec<_>>()
+            })
     );
     let last_point = center(last.bounds);
 

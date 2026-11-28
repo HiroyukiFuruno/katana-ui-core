@@ -22,6 +22,7 @@ pub(super) struct FakeFfmpegSpec {
     pub encode_status: i32,
     pub frame_status: i32,
     pub late_output: Option<String>,
+    pub remove_encoded_sibling: Option<String>,
 }
 
 impl Default for FakeFfmpegSpec {
@@ -39,6 +40,7 @@ impl Default for FakeFfmpegSpec {
             encode_status: 0,
             frame_status: 0,
             late_output: None,
+            remove_encoded_sibling: None,
         }
     }
 }
@@ -77,6 +79,10 @@ fn encode_spec(spec: &FakeFfmpegSpec) -> String {
         (
             "late_output",
             spec.late_output.as_deref().unwrap_or_default(),
+        ),
+        (
+            "remove_encoded_sibling",
+            spec.remove_encoded_sibling.as_deref().unwrap_or_default(),
         ),
     ]
     .into_iter()
@@ -146,6 +152,12 @@ fn main() {
         finish(values["muxer_status"]);
     }
     if args.iter().any(|arg| arg == "framemd5") {
+        if !args.iter().any(|arg| arg == "-start_number") && !values["remove_encoded_sibling"].is_empty() {
+            let input = args.windows(2).find(|pair| pair[0] == "-i").expect("decode input");
+            let sibling = std::path::Path::new(&input[1]).parent().expect("input parent")
+                .join(values["remove_encoded_sibling"]);
+            std::fs::remove_file(sibling).expect("encoded sibling should exist");
+        }
         if !args.iter().any(|arg| arg == "-start_number") && !values["late_output"].is_empty() {
             std::fs::write(values["late_output"], b"late public output")
                 .expect("late output should write");

@@ -3,9 +3,19 @@ use crate::molecule::{
     ProgressMeterShape, ProgressMeterSpec, StatusBar, StatusBarAction, StatusBarEvent,
     StatusBarMode, StatusBarPopoverSpec, StatusBarSegment,
 };
-use crate::render_model::UiTone;
+use crate::render_model::{RGBA_CHANNEL_COUNT, UiTone};
 
-use crate::egui::status_bar::StatusBarPaintOperationKind;
+use crate::egui::status_bar::{
+    StatusBarPaintOperation, StatusBarPaintOperationKind, StatusBarPaintTexture,
+};
+
+const LINEAR_PROGRESS_PERCENT: u8 = 50;
+const RING_PROGRESS_PERCENT: u8 = 75;
+const PIE_PROGRESS_PERCENT: u8 = 40;
+const PROGRESS_FILL_HEIGHT_PX: u32 = 3;
+const PROGRESS_BACKGROUND_RGBA: [u8; RGBA_CHANNEL_COUNT] = [80, 80, 80, 255];
+const SUCCESS_PROGRESS_RGBA: [u8; RGBA_CHANNEL_COUNT] = [100, 210, 145, 255];
+const WARNING_PROGRESS_RGBA: [u8; RGBA_CHANNEL_COUNT] = [240, 190, 75, 255];
 
 #[test]
 fn unit_adapter_renders_single_message_and_closes_an_open_popover_from_escape() {
@@ -33,28 +43,12 @@ fn unit_adapter_renders_single_message_and_closes_an_open_popover_from_escape() 
             StatusBarSegment::new("details", "Details")
                 .popover(StatusBarPopoverSpec::new("Status detail", "Current status")),
         );
-    let opened = with_popover.apply_action(&StatusBarAction::PressSegment {
-        id: "details".to_owned(),
-    });
-    assert!(opened.contains(&StatusBarEvent::SegmentPopoverOpened {
-        id: "details".to_owned(),
-    }));
+    open_details_popover(&mut with_popover);
 
     let mut escaped_output = None;
-    crate::egui::run_ui_discard(
-        &context,
-        egui::RawInput {
-            events: vec![egui::Event::Key {
-                key: egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| escaped_output = Some(adapter.show(ui, &mut with_popover)),
-    );
+    crate::egui::run_ui_discard(&context, escape_input(), |ui| {
+        escaped_output = Some(adapter.show(ui, &mut with_popover))
+    });
     let escaped = escaped_output
         .expect("escape frame runs")
         .expect("escape frame renders");
@@ -66,6 +60,28 @@ fn unit_adapter_renders_single_message_and_closes_an_open_popover_from_escape() 
             })
     );
     assert!(with_popover.state().open_popover().is_none());
+}
+
+fn open_details_popover(status: &mut StatusBar) {
+    let opened = status.apply_action(&StatusBarAction::PressSegment {
+        id: "details".to_owned(),
+    });
+    assert!(opened.contains(&StatusBarEvent::SegmentPopoverOpened {
+        id: "details".to_owned()
+    }));
+}
+
+fn escape_input() -> egui::RawInput {
+    egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        ..egui::RawInput::default()
+    }
 }
 
 #[test]
@@ -85,39 +101,12 @@ fn unit_adapter_only_activates_interactive_segment_when_it_has_focus() {
                 .interactive(true)
                 .tooltip("B"),
         );
-    let enter_and_space = [
-        egui::Event::Key {
-            key: egui::Key::Enter,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        },
-        egui::Event::Key {
-            key: egui::Key::Space,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        },
-    ];
-    context.memory_mut(|memory| memory.request_focus(egui::Id::new("editor-control")));
+    let enter_and_space = activation_keys();
+    context.memory_mut(|memory| memory.request_focus(egui::Id::unique("editor-control")));
 
     for event in &enter_and_space {
-        let event = event.clone();
-        let mut output = None;
-        crate::egui::run_ui_discard(
-            &context,
-            egui::RawInput {
-                events: vec![event],
-                ..egui::RawInput::default()
-            },
-            |ui| {
-                output = Some(adapter.show(ui, &mut status).expect("status bar renders"));
-            },
-        );
         assert!(
-            output.expect("status-bar frame runs").events().is_empty(),
+            status_events_for_key(&context, &mut adapter, &mut status, event.clone()).is_empty(),
             "global keypress should not activate any segment without focus"
         );
     }
@@ -127,20 +116,8 @@ fn unit_adapter_only_activates_interactive_segment_when_it_has_focus() {
     });
 
     for event in &enter_and_space {
-        let event = event.clone();
-        let mut output = None;
-        crate::egui::run_ui_discard(
-            &context,
-            egui::RawInput {
-                events: vec![event],
-                ..egui::RawInput::default()
-            },
-            |ui| {
-                output = Some(adapter.show(ui, &mut status).expect("status bar renders"));
-            },
-        );
         assert_eq!(
-            output.expect("status-bar frame runs").events(),
+            status_events_for_key(&context, &mut adapter, &mut status, event.clone()),
             &[StatusBarEvent::SegmentPressed {
                 id: "segment-a".to_owned()
             }]
@@ -148,28 +125,40 @@ fn unit_adapter_only_activates_interactive_segment_when_it_has_focus() {
     }
 }
 
+fn activation_keys() -> [egui::Event; 2] {
+    [egui::Key::Enter, egui::Key::Space].map(|key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    })
+}
+
+fn status_events_for_key(
+    context: &egui::Context,
+    adapter: &mut EguiStatusBarAdapter,
+    status: &mut StatusBar,
+    event: egui::Event,
+) -> Vec<StatusBarEvent> {
+    let mut output = None;
+    crate::egui::run_ui_discard(
+        context,
+        egui::RawInput {
+            events: vec![event],
+            ..egui::RawInput::default()
+        },
+        |ui| output = Some(adapter.show(ui, status).expect("status bar renders")),
+    );
+    output.expect("status-bar frame runs").events().to_vec()
+}
+
 #[test]
 fn unit_adapter_records_all_progress_shape_paint_contracts() {
     let context = egui::Context::default();
     let mut adapter = EguiStatusBarAdapter::new("status-bar-progress-shapes")
         .expect("status bar adapter should retain its platform rasterizer");
-    let mut status =
-        StatusBar::new("progress-shapes")
-            .mode(StatusBarMode::MultiSegment)
-            .segment(StatusBarSegment::new("linear", "Linear").progress(
-                ProgressMeterSpec::new(ProgressMeterShape::Linear, 50).tone(UiTone::Accent),
-            ))
-            .segment(StatusBarSegment::new("ring", "Ring").progress(
-                ProgressMeterSpec::new(ProgressMeterShape::Ring, 75).tone(UiTone::Success),
-            ))
-            .segment(
-                StatusBarSegment::new("ring-warning", "Ring warning").progress(
-                    ProgressMeterSpec::new(ProgressMeterShape::Ring, 75).tone(UiTone::Warning),
-                ),
-            )
-            .segment(StatusBarSegment::new("pie", "Pie").progress(
-                ProgressMeterSpec::new(ProgressMeterShape::Pie, 40).tone(UiTone::Warning),
-            ));
+    let mut status = progress_shape_status();
 
     crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
         adapter.show(ui, &mut status).expect("status bar renders");
@@ -179,22 +168,49 @@ fn unit_adapter_records_all_progress_shape_paint_contracts() {
         .artifact_paint_plan()
         .expect("status bar produces a paint plan")
         .operations;
-    let texture = |identity_fragment| {
-        operations
-            .iter()
-            .find_map(|operation| match &operation.kind {
-                StatusBarPaintOperationKind::Texture { texture, .. }
-                    if texture.identity.contains(identity_fragment) =>
-                {
-                    Some(texture)
-                }
-                _ => None,
-            })
-            .expect("shape-specific progress texture is recorded")
-    };
-    let ring = texture("progress:ring:75:14x14:80-80-80-255:100-210-145-255");
-    let ring_warning = texture("progress:ring:75:14x14:80-80-80-255:240-190-75-255");
-    let pie = texture("progress:pie:40");
+    assert_progress_texture_contract(operations);
+    assert_linear_progress_operations(operations);
+}
+
+fn progress_shape_status() -> StatusBar {
+    StatusBar::new("progress-shapes")
+        .mode(StatusBarMode::MultiSegment)
+        .segment(
+            StatusBarSegment::new("linear", "Linear").progress(
+                ProgressMeterSpec::new(ProgressMeterShape::Linear, LINEAR_PROGRESS_PERCENT)
+                    .tone(UiTone::Accent),
+            ),
+        )
+        .segment(
+            StatusBarSegment::new("ring", "Ring").progress(
+                ProgressMeterSpec::new(ProgressMeterShape::Ring, RING_PROGRESS_PERCENT)
+                    .tone(UiTone::Success),
+            ),
+        )
+        .segment(
+            StatusBarSegment::new("ring-warning", "Ring warning").progress(
+                ProgressMeterSpec::new(ProgressMeterShape::Ring, RING_PROGRESS_PERCENT)
+                    .tone(UiTone::Warning),
+            ),
+        )
+        .segment(
+            StatusBarSegment::new("pie", "Pie").progress(
+                ProgressMeterSpec::new(ProgressMeterShape::Pie, PIE_PROGRESS_PERCENT)
+                    .tone(UiTone::Warning),
+            ),
+        )
+}
+
+fn assert_progress_texture_contract(operations: &[StatusBarPaintOperation]) {
+    let ring = progress_texture(
+        operations,
+        "progress:ring:75:14x14:80-80-80-255:100-210-145-255",
+    );
+    let ring_warning = progress_texture(
+        operations,
+        "progress:ring:75:14x14:80-80-80-255:240-190-75-255",
+    );
+    let pie = progress_texture(operations, "progress:pie:40");
     assert_eq!(
         ring.identity,
         "status-bar-progress:ring:75:14x14:80-80-80-255:100-210-145-255"
@@ -204,38 +220,66 @@ fn unit_adapter_records_all_progress_shape_paint_contracts() {
         "status-bar-progress:pie:40:14x14:80-80-80-255:240-190-75-255"
     );
     assert_ne!(ring.identity, ring_warning.identity);
-    let center = |texture: &crate::egui::status_bar::StatusBarPaintTexture| {
-        let pixel = (texture.height / 2 * texture.width + texture.width / 2) as usize;
-        let start = pixel * 4;
-        [
-            texture.rgba_pixels[start],
-            texture.rgba_pixels[start + 1],
-            texture.rgba_pixels[start + 2],
-            texture.rgba_pixels[start + 3],
-        ]
-    };
-    assert_eq!(center(ring), [0, 0, 0, 0]);
-    assert_eq!(center(pie), [240, 190, 75, 255]);
+    assert_eq!(center_pixel(ring), [0; RGBA_CHANNEL_COUNT]);
+    assert_eq!(center_pixel(pie), WARNING_PROGRESS_RGBA);
     for (texture, foreground) in [
-        (ring, [100, 210, 145, 255]),
-        (ring_warning, [240, 190, 75, 255]),
-        (pie, [240, 190, 75, 255]),
+        (ring, SUCCESS_PROGRESS_RGBA),
+        (ring_warning, WARNING_PROGRESS_RGBA),
+        (pie, WARNING_PROGRESS_RGBA),
     ] {
-        let (pixel_chunks, remainder) = texture.rgba_pixels.as_chunks::<4>();
+        let (pixel_chunks, remainder) = texture.rgba_pixels.as_chunks::<RGBA_CHANNEL_COUNT>();
         assert!(remainder.is_empty());
         assert!(pixel_chunks.iter().any(|pixel| pixel == &foreground));
-        assert!(pixel_chunks.iter().any(|pixel| pixel == &[80, 80, 80, 255]));
+        assert!(
+            pixel_chunks
+                .iter()
+                .any(|pixel| pixel == &PROGRESS_BACKGROUND_RGBA)
+        );
     }
-    assert_eq!(
-        operations
-            .iter()
-            .filter(|operation| matches!(
+}
+
+fn progress_texture<'a>(
+    operations: &'a [StatusBarPaintOperation],
+    identity_fragment: &str,
+) -> &'a StatusBarPaintTexture {
+    operations
+        .iter()
+        .find_map(|operation| match &operation.kind {
+            StatusBarPaintOperationKind::Texture { texture, .. }
+                if texture.identity.contains(identity_fragment) =>
+            {
+                Some(texture)
+            }
+            _ => None,
+        })
+        .expect("shape-specific progress texture is recorded")
+}
+
+fn center_pixel(texture: &StatusBarPaintTexture) -> [u8; RGBA_CHANNEL_COUNT] {
+    let pixel = (texture.height / 2 * texture.width + texture.width / 2) as usize;
+    let start = pixel * RGBA_CHANNEL_COUNT;
+    [
+        texture.rgba_pixels[start],
+        texture.rgba_pixels[start + 1],
+        texture.rgba_pixels[start + 2],
+        texture.rgba_pixels[start + RGBA_CHANNEL_COUNT - 1],
+    ]
+}
+
+fn assert_linear_progress_operations(operations: &[StatusBarPaintOperation]) {
+    let progress_fills = operations
+        .iter()
+        .filter(|operation| {
+            matches!(
                 operation.kind,
                 StatusBarPaintOperationKind::Fill { bounds, .. }
-                    if bounds.height == 3 && bounds.width > 3
-            ))
-            .count(),
-        2,
+                    if bounds.height == PROGRESS_FILL_HEIGHT_PX
+                        && bounds.width > PROGRESS_FILL_HEIGHT_PX
+            )
+        })
+        .count();
+    assert_eq!(
+        progress_fills, 2,
         "linear progress records its background and foreground fills"
     );
 }

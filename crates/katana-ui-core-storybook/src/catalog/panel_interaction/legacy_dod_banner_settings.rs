@@ -37,57 +37,59 @@ fn banner_report(option: BannerSettingOption, state_id: &str) -> SettingsMutatio
     }
 }
 
+const BANNER_OPTIONS: &[BannerSettingOption] = &[
+    BannerSettingOption {
+        name: "banner.severity",
+        value_type: "BannerSeverity",
+        before: "Warning",
+        after: "Danger",
+    },
+    BannerSettingOption {
+        name: "banner.density",
+        value_type: "BannerDensity",
+        before: "Compact",
+        after: "Default",
+    },
+    BannerSettingOption {
+        name: "banner.actions",
+        value_type: "BannerActions",
+        before: "2",
+        after: "1",
+    },
+    BannerSettingOption {
+        name: "banner.details",
+        value_type: "BannerDetails",
+        before: "Closed",
+        after: "Open",
+    },
+    BannerSettingOption {
+        name: "banner.dismissible",
+        value_type: "bool",
+        before: "true",
+        after: "false",
+    },
+    BannerSettingOption {
+        name: "banner.title",
+        value_type: "Option<String>",
+        before: "Format result",
+        after: "none",
+    },
+    BannerSettingOption {
+        name: "banner.leading_icon",
+        value_type: "Option<String>",
+        before: "alert-triangle",
+        after: "info",
+    },
+    BannerSettingOption {
+        name: "banner.placement",
+        value_type: "BannerPlacementHint",
+        before: "Sticky",
+        after: "Inline",
+    },
+];
+
 fn banner_options() -> Vec<BannerSettingOption> {
-    vec![
-        BannerSettingOption {
-            name: "banner.severity",
-            value_type: "BannerSeverity",
-            before: "Warning",
-            after: "Danger",
-        },
-        BannerSettingOption {
-            name: "banner.density",
-            value_type: "BannerDensity",
-            before: "Compact",
-            after: "Default",
-        },
-        BannerSettingOption {
-            name: "banner.actions",
-            value_type: "BannerActions",
-            before: "2",
-            after: "1",
-        },
-        BannerSettingOption {
-            name: "banner.details",
-            value_type: "BannerDetails",
-            before: "Closed",
-            after: "Open",
-        },
-        BannerSettingOption {
-            name: "banner.dismissible",
-            value_type: "bool",
-            before: "true",
-            after: "false",
-        },
-        BannerSettingOption {
-            name: "banner.title",
-            value_type: "Option<String>",
-            before: "Format result",
-            after: "none",
-        },
-        BannerSettingOption {
-            name: "banner.leading_icon",
-            value_type: "Option<String>",
-            before: "alert-triangle",
-            after: "info",
-        },
-        BannerSettingOption {
-            name: "banner.placement",
-            value_type: "BannerPlacementHint",
-            before: "Sticky",
-            after: "Inline",
-        },
-    ]
+    BANNER_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

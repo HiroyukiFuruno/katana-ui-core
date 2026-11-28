@@ -6,8 +6,9 @@ use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfaceHostRootFrame,
     EguiTextCommandSurfacePresentation, EguiTextCommandSurfaceRootEventTransport,
     EguiTextCommandSurfaceRootFactory, EguiTextCommandSurfaceSearchPresentation,
-    KucInteractionActionClass, KucInteractionSelector, KucRootEventBatchContext,
-    KucRootEventBatchForwarder, TextCommandSurfaceStyle,
+    KucInteractionActionClass, KucInteractionSelector, KucOrderedHistoryPort,
+    KucOrderedHistoryPortError, KucOrderedHistoryRequest, KucOrderedHistoryResponse,
+    KucRootEventBatchContext, KucRootEventBatchForwarder, TextCommandSurfaceStyle,
 };
 use katana_ui_core::molecule::command_chrome::{
     CommandChromeSearchEvent, CommandChromeSearchPresentation, CommandChromeText,
@@ -20,7 +21,10 @@ use katana_ui_core::render_model::UiStateId;
 use katana_ui_core::text_surface::{
     TextSurface, TextSurfaceEvent, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 #[derive(Default)]
 struct SearchOwner {
@@ -28,6 +32,7 @@ struct SearchOwner {
     active: usize,
     navigations: usize,
     document_changes: usize,
+    replace_changes: usize,
 }
 
 struct Forwarder;
@@ -38,6 +43,18 @@ impl KucRootEventBatchForwarder for Forwarder {
         _: EguiTextCommandSurfaceRootEventTransport,
     ) -> Result<(), ()> {
         Ok(())
+    }
+}
+
+struct HistoryProbe(Rc<Cell<usize>>);
+
+impl KucOrderedHistoryPort for HistoryProbe {
+    fn resolve(
+        &mut self,
+        _: KucOrderedHistoryRequest,
+    ) -> Result<Option<KucOrderedHistoryResponse>, KucOrderedHistoryPortError> {
+        self.0.set(self.0.get().saturating_add(1));
+        Ok(None)
     }
 }
 
@@ -78,6 +95,24 @@ fn lease_with_results(
     result_count: Option<usize>,
     active_index: Option<usize>,
 ) -> EguiTextCommandSurfaceHostProjectionLease {
+    lease_with_navigation_scope(
+        revision,
+        owner,
+        result_count,
+        active_index,
+        katana_ui_core::egui::text_command_surface::SearchNavigationFocusScope::QueryFocused,
+        ReplaceMode::Hidden,
+    )
+}
+
+fn lease_with_navigation_scope(
+    revision: u64,
+    owner: Rc<RefCell<SearchOwner>>,
+    result_count: Option<usize>,
+    active_index: Option<usize>,
+    navigation_focus_scope: katana_ui_core::egui::text_command_surface::SearchNavigationFocusScope,
+    replace_mode: ReplaceMode,
+) -> EguiTextCommandSurfaceHostProjectionLease {
     let text = TextSurface::new(TextSurfaceProps::new(
         TextArea::new("Body").value("日x本x\n⭐️ / ☆\n"),
         Vec::new(),
@@ -101,12 +136,14 @@ fn lease_with_results(
                 },
                 result_count,
                 active_index,
-                replace_mode: ReplaceMode::Hidden,
-                replace_value: String::new(),
+                replace_mode,
+                replace_value: "replacement".to_owned(),
                 strings: strings(),
                 capabilities: Default::default(),
                 icons: SearchControlIcons::default(),
             },
+            navigation_focus_scope,
+            query_focus_request: None,
         }),
     };
     drop(model);
@@ -137,6 +174,9 @@ fn lease_with_results(
                                 };
                             }
                             owner.navigations += 1;
+                        }
+                        SearchControlStripEvent::ReplaceValueChanged(_) => {
+                            owner.replace_changes += 1;
                         }
                         _ => {}
                     }
@@ -182,6 +222,10 @@ fn frame(
 }
 
 fn assert_query_focus(output: &egui::FullOutput) {
+    assert_text_input_focus(output, "Find");
+}
+
+fn assert_text_input_focus(output: &egui::FullOutput, label: &str) {
     let update = output
         .platform_output
         .accesskit_update
@@ -191,10 +235,14 @@ fn assert_query_focus(output: &egui::FullOutput) {
         .nodes
         .iter()
         .find_map(|(id, node)| {
-            (node.label() == Some("Find") && node.role() == egui::accesskit::Role::TextInput)
-                .then_some(*id)
+            (node.label() == Some(label)
+                && matches!(
+                    node.role(),
+                    egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput
+                ))
+            .then_some(*id)
         })
-        .expect("Find node");
+        .unwrap_or_else(|| panic!("{label} text input node"));
     assert_eq!(update.focus, id);
 }
 
@@ -357,5 +405,154 @@ fn full_root_body_focus_does_not_route_search_navigation() {
     ];
     frame(&context, &mut root, body_click);
     frame(&context, &mut root, key(egui::Key::ArrowUp, false));
+    frame(&context, &mut root, key(egui::Key::Enter, false));
     assert_eq!(owner.borrow().navigations, 0);
+}
+
+fn accesskit_text_input_center(output: &egui::FullOutput, label: &str) -> egui::Pos2 {
+    output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .expect("AccessKit")
+        .nodes
+        .iter()
+        .find_map(|(_, node)| {
+            (node.label() == Some(label)
+                && matches!(
+                    node.role(),
+                    egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput
+                ))
+            .then(|| node.bounds())
+            .flatten()
+            .map(|bounds| {
+                egui::pos2(
+                    (bounds.x0 + bounds.x1) as f32 / 2.0,
+                    (bounds.y0 + bounds.y1) as f32 / 2.0,
+                )
+            })
+        })
+        .unwrap_or_else(|| panic!("{label} text input bounds"))
+}
+
+fn focus_text_input(
+    context: &egui::Context,
+    root: &mut EguiTextCommandSurfaceHostRoot,
+    output: &egui::FullOutput,
+    label: &str,
+) -> egui::FullOutput {
+    let point = accesskit_text_input_center(output, label);
+    frame(
+        context,
+        root,
+        [true, false]
+            .map(|pressed| egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            })
+            .to_vec(),
+    );
+    let (_, output) = frame(context, root, Vec::new());
+    output
+}
+
+fn focus_document(
+    context: &egui::Context,
+    root: &mut EguiTextCommandSurfaceHostRoot,
+) -> egui::FullOutput {
+    let (_, output) = frame(context, root, Vec::new());
+    focus_text_input(context, root, &output, "")
+}
+
+#[test]
+fn public_opt_in_routes_enter_once_from_stable_replace_and_document_accesskit_focus() {
+    use katana_ui_core::egui::text_command_surface::SearchNavigationFocusScope;
+
+    for (target, label, shift, expected_active) in [
+        ("search-fixture:replace", "Replace", false, 1),
+        ("document", "", true, 1),
+    ] {
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let owner = Rc::new(RefCell::new(SearchOwner::default()));
+        let mut root = EguiTextCommandSurfaceRootFactory::new()
+            .retain_with_lease(lease_with_navigation_scope(
+                1,
+                Rc::clone(&owner),
+                Some(2),
+                Some(0),
+                SearchNavigationFocusScope::AnyTextInputFocused,
+                ReplaceMode::Visible,
+            ))
+            .expect("root");
+        let history_requests = Rc::new(Cell::new(0));
+        root.synchronize_with_lease(
+            lease_with_navigation_scope(
+                2,
+                Rc::clone(&owner),
+                Some(2),
+                Some(0),
+                SearchNavigationFocusScope::AnyTextInputFocused,
+                ReplaceMode::Visible,
+            )
+            .with_ordered_history_port(Box::new(HistoryProbe(Rc::clone(&history_requests)))),
+        )
+        .expect("history probe lease");
+        let (_, initial) = frame(&context, &mut root, Vec::new());
+        let focused = if target == "document" {
+            focus_document(&context, &mut root)
+        } else {
+            focus_text_input(&context, &mut root, &initial, label)
+        };
+        assert_text_input_focus(&focused, label);
+
+        let before = owner.borrow().query.clone();
+        let (_, after) = frame(&context, &mut root, key(egui::Key::Enter, shift));
+        assert_text_input_focus(&after, label);
+        {
+            let state = owner.borrow();
+            assert_eq!(state.query, before, "Enter must not edit the Find value");
+            assert_eq!(
+                state.document_changes, 0,
+                "Enter must not dirty the document"
+            );
+            assert_eq!(
+                state.replace_changes, 0,
+                "Enter must not edit the Replace value"
+            );
+            assert_eq!(state.navigations, 1, "one RawInput key is delivered once");
+            assert_eq!(state.active, expected_active);
+        }
+        assert_eq!(history_requests.get(), 0, "Enter must not request history");
+
+        for ime in [
+            egui::ImeEvent::Preedit {
+                text: "変換中".to_owned(),
+                active_range_chars: None,
+            },
+            egui::ImeEvent::Commit("確定".to_owned()),
+        ] {
+            frame(
+                &context,
+                &mut root,
+                vec![
+                    egui::Event::Ime(ime),
+                    egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+            assert_eq!(
+                owner.borrow().navigations,
+                1,
+                "an Enter in the same RawInput as IME must not navigate"
+            );
+        }
+    }
 }

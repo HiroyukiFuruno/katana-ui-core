@@ -1,3 +1,5 @@
+use super::super::support::{TabStripOverlayOutcome, TabStripOverlayPanel};
+use super::super::{OVERLAY_BACKGROUND_RGBA, OVERLAY_WIDTH_PX, TabStripPaintOperationKind};
 use super::*;
 use crate::egui::text_command_surface::{
     TabStripContextMenuPresentation, TabStripCorrelation, TabStripMenuEntry, TabStripMenuOperation,
@@ -10,6 +12,7 @@ const OVERLAY_TEST_VIEWPORT_WIDTH_PX: f32 = 480.0;
 const OVERLAY_TEST_VIEWPORT_HEIGHT_PX: f32 = 240.0;
 const SUBMENU_TEST_VIEWPORT_WIDTH_PX: f32 = 200.0;
 const SUBMENU_TEST_VIEWPORT_HEIGHT_PX: f32 = 120.0;
+const OVERLAY_TEST_ANCHOR: egui::Pos2 = egui::pos2(10.0, 10.0);
 
 #[path = "overlay_panel_tests/failures.rs"]
 mod failures;
@@ -80,6 +83,59 @@ fn first_row_center(operations: &[TabStripPaintOperation]) -> egui::Pos2 {
     )
 }
 
+fn render_tree_frame(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    entries: &[TabStripMenuEntry],
+    events: Vec<egui::Event>,
+    path: &str,
+) -> Result<TabStripOverlayOutcome, TabStripRetainedError> {
+    let mut result = None;
+    let mut output = context.run_ui(overlay_input(events), |ui| {
+        result = Some(state.render_overlay_tree(
+            ui,
+            entries,
+            path,
+            OVERLAY_TEST_ANCHOR,
+            Vec::new(),
+            &[],
+        ));
+    });
+    output.textures_delta.clear();
+    result.expect("overlay tree frame should execute")
+}
+
+fn render_panel_frame(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    entries: &[TabStripMenuEntry],
+    events: Vec<egui::Event>,
+    screen_rect: Option<egui::Rect>,
+    path: &str,
+) -> Result<(TabStripOverlayPanel, Vec<TabStripPaintOperation>), TabStripRetainedError> {
+    let mut result = None;
+    let mut input = overlay_input(events);
+    input.screen_rect = screen_rect;
+    let mut output = context.run_ui(input, |ui| {
+        let mut operations = Vec::new();
+        result = Some(
+            state
+                .render_overlay_panel(
+                    ui,
+                    entries,
+                    path,
+                    OVERLAY_TEST_ANCHOR,
+                    0,
+                    None,
+                    &mut operations,
+                )
+                .map(|panel| (panel, operations)),
+        );
+    });
+    output.textures_delta.clear();
+    result.expect("overlay panel frame should execute")
+}
+
 #[test]
 fn overlay_panel_uses_disabled_row_sense() {
     let mut state = build_state();
@@ -102,6 +158,7 @@ fn overlay_panel_uses_disabled_row_sense() {
                 "root",
                 egui::pos2(10.0, 10.0),
                 0,
+                None,
                 &mut operations,
             )
             .expect("disabled row should render");

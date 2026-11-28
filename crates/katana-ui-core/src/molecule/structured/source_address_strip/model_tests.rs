@@ -1,5 +1,6 @@
 use crate::molecule::structured::{
     SourceAddressEntry, SourceAddressEvent, SourceAddressPresentation, SourceAddressStrip,
+    SourceAddressSubmissionPolicy,
 };
 
 fn strip() -> SourceAddressStrip {
@@ -23,6 +24,20 @@ fn set_draft_avoids_event_if_unchanged() {
     ));
     assert!(strip.set_draft("changed".to_owned()).is_none());
     assert_eq!(strip.draft(), "changed");
+}
+
+#[test]
+fn submission_policy_defaults_to_legacy_blank_submission() {
+    assert_eq!(
+        strip().configured_submission_policy(),
+        SourceAddressSubmissionPolicy::AllowBlank
+    );
+    assert_eq!(
+        strip()
+            .submission_policy(SourceAddressSubmissionPolicy::RequireNonBlank)
+            .configured_submission_policy(),
+        SourceAddressSubmissionPolicy::RequireNonBlank
+    );
 }
 
 #[test]

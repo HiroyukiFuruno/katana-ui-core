@@ -3,8 +3,11 @@
 mod types;
 
 pub use types::{
-    ConsumerArtifactEvidence, ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId,
-    ConsumerArtifactPlanError, ConsumerArtifactPlanExecutionError, ConsumerArtifactPlanIssuer,
-    ConsumerArtifactPlanV1, ConsumerArtifactPlanV2, ConsumerArtifactStageBinding,
+    ConsumerArtifactClipboardOperation, ConsumerArtifactClipboardPort,
+    ConsumerArtifactClipboardPortError, ConsumerArtifactClipboardReceipt,
+    ConsumerArtifactClipboardRequest, ConsumerArtifactClipboardResponse, ConsumerArtifactEvidence,
+    ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId, ConsumerArtifactPlanError,
+    ConsumerArtifactPlanExecutionError, ConsumerArtifactPlanIssuer, ConsumerArtifactPlanV1,
+    ConsumerArtifactPlanV2, ConsumerArtifactSearchNavigationKey, ConsumerArtifactStageBinding,
     GenericEffectClass, GenericInteractionClass, IssuedConsumerArtifactPlan,
 };

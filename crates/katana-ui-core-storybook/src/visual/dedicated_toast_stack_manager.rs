@@ -44,7 +44,8 @@ const ACTION_WIDTH: usize = 66;
 const ACTION_HEIGHT: usize = 18;
 pub(super) const LABEL_X_OFFSET: usize = 8;
 pub(super) const LABEL_Y_OFFSET: usize = 6;
-const BLOCK_COUNT: usize = 9;
+const CONTROL_BLOCK_COUNT: usize = 4;
+const TOAST_BLOCK_COUNT: usize = 5;
 
 pub(super) fn toast_stack_manager(
     canvas: &mut Canvas,
@@ -65,7 +66,16 @@ pub(super) fn toast_stack_manager(
     );
 }
 
-fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
+fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Vec<Block> {
+    let mut blocks = control_blocks(palette, scenario).to_vec();
+    blocks.extend(toast_blocks(palette, scenario));
+    blocks
+}
+
+fn control_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; CONTROL_BLOCK_COUNT] {
     [
         Block::outlined(
             POSITION_X,
@@ -95,6 +105,14 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
             STACK_PANEL_HEIGHT,
             stack_panel_fill(palette, scenario),
         ),
+    ]
+}
+
+fn toast_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; TOAST_BLOCK_COUNT] {
+    [
         Block::outlined(
             THIRD_TOAST_X,
             THIRD_TOAST_Y,

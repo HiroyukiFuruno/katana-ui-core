@@ -30,6 +30,10 @@ struct ConsumerArtifactManifest<'a> {
     unicode_evidence_payload_sha256: String,
     unicode_evidence_file: &'a str,
     forwarding_receipt_fingerprint: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clipboard_operation: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clipboard_document_changed: Option<bool>,
 }
 
 type ManifestSerializer =
@@ -75,11 +79,12 @@ pub(super) fn raw_input(class: GenericInteractionClass) -> egui::RawInput {
             delta: egui::vec2(0.0, 24.0),
             modifiers: egui::Modifiers::NONE,
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
         }],
         GenericInteractionClass::Search | GenericInteractionClass::AccessibilityActivation => {
             Vec::new()
         }
-        GenericInteractionClass::ViewportResize => Vec::new(),
+        GenericInteractionClass::ViewportResize | GenericInteractionClass::Clipboard => Vec::new(),
     };
     let size = if matches!(class, GenericInteractionClass::ViewportResize) {
         egui::vec2(RESIZED_STAGE_WIDTH, RESIZED_STAGE_HEIGHT)
@@ -171,6 +176,12 @@ fn write_manifest_with_dependencies(
         unicode_evidence_payload_sha256: sha256(evidence.unicode_evidence_json()),
         unicode_evidence_file: &unicode_evidence_file,
         forwarding_receipt_fingerprint: &evidence.receipt.fingerprint,
+        clipboard_operation: evidence
+            .clipboard_receipt()
+            .map(|receipt| receipt.operation().as_str()),
+        clipboard_document_changed: evidence
+            .clipboard_receipt()
+            .map(|receipt| receipt.document_changed()),
     };
     let bytes = serializer(&manifest)
         .map_err(|error| ConsumerArtifactPlanError::Artifact(error.to_string()))?;

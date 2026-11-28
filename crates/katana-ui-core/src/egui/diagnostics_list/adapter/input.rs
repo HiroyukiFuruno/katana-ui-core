@@ -1,10 +1,15 @@
-//! Keyboard focus and one-shot closure handling for diagnostics.
-
+//! Keyboard dispatch and one-shot closure handling for diagnostics.
 use super::super::accessibility::DiagnosticsAccessibility;
-use super::super::identity::DiagnosticsTargetIdentity;
 use super::super::types::EguiDiagnosticsListOutput;
 use super::EguiDiagnosticsListAdapter;
-use crate::molecule::{DiagnosticKeyboardInput, DiagnosticsList, DiagnosticsListAction};
+use crate::molecule::{DiagnosticsList, DiagnosticsListAction};
+
+#[derive(Clone, Copy)]
+pub(super) struct DiagnosticsKeyboardLayout<'a> {
+    pub heights: &'a [f32],
+    pub viewport: egui::Rect,
+    pub max_scroll_y: f32,
+}
 
 impl EguiDiagnosticsListAdapter {
     pub(super) fn process_keyboard(
@@ -17,157 +22,42 @@ impl EguiDiagnosticsListAdapter {
         diagnostics: &mut DiagnosticsList,
     ) {
         let snapshot = diagnostics.render_snapshot();
-        let stale_focused_scope = self
-            .focused_scope
-            .as_deref()
-            .filter(|focused_scope| {
-                !snapshot
-                    .scopes
-                    .iter()
-                    .any(|scope| scope.key.as_str() == *focused_scope)
-            })
-            .map(str::to_owned);
-        if let Some(stale_focused_scope) = stale_focused_scope {
-            self.focused_scope = None;
-            ui.memory_mut(|memory| {
-                memory.surrender_focus(
-                    self.id
-                        .with(DiagnosticsTargetIdentity::scope(&stale_focused_scope)),
-                );
-            });
+        if snapshot.state.bulk_preview_open {
+            return;
         }
-        let focused_response = ui.memory(|memory| memory.focused());
+        self.clear_stale_focus(ui, &snapshot);
+        let focused = ui.memory(|memory| memory.focused());
         let item_has_focus = self
             .focused_item
             .as_deref()
-            .is_some_and(|id| focused_response == Some(self.id.with(id)));
+            .is_some_and(|id| focused == Some(self.id.with(id)));
         let scope_has_focus = self.focused_scope.as_deref().is_some_and(|scope| {
-            focused_response == Some(self.id.with(DiagnosticsTargetIdentity::scope(scope)))
+            focused
+                == Some(
+                    self.id
+                        .with(super::super::identity::DiagnosticsTargetIdentity::scope(
+                            scope,
+                        )),
+                )
         });
-        let is_diagnostics_focused = item_has_focus || scope_has_focus;
-        let scope_keyboard = scope_has_focus
-            .then(|| {
-                ui.input(|input| {
-                    if input.key_pressed(egui::Key::ArrowRight) {
-                        Some((DiagnosticKeyboardInput::ScopeNext, egui::Key::ArrowRight))
-                    } else if input.key_pressed(egui::Key::ArrowLeft) {
-                        Some((DiagnosticKeyboardInput::ScopePrevious, egui::Key::ArrowLeft))
-                    } else {
-                        None
-                    }
-                })
-            })
-            .flatten();
+        let scope_keyboard = Self::scope_keyboard(ui, scope_has_focus);
         if let Some((keyboard, key)) = scope_keyboard {
-            ui.input_mut(|input| {
-                let modifiers = input.modifiers;
-                input.consume_key(modifiers, key);
-            });
-            ui.memory_mut(|memory| memory.move_focus(egui::FocusDirection::None));
-            output
-                .events
-                .extend(diagnostics.apply_action(DiagnosticsListAction::Keyboard(keyboard)));
-            diagnostics
-                .render_snapshot()
-                .state
-                .selected_scope_key
-                .iter()
-                .for_each(|scope| {
-                    self.focused_item = None;
-                    self.focused_scope = Some(scope.as_str().to_owned());
-                    ui.memory_mut(|memory| {
-                        memory.request_focus(
-                            self.id
-                                .with(DiagnosticsTargetIdentity::scope(scope.as_str())),
-                        );
-                    });
-                });
+            self.apply_scope_keyboard(ui, output, diagnostics, keyboard, key);
         }
-        let keyboard = ui.input(|input| {
-            let list_keyboard = is_diagnostics_focused
-                .then(|| {
-                    [
-                        (egui::Key::ArrowUp, DiagnosticKeyboardInput::ArrowUp),
-                        (egui::Key::ArrowDown, DiagnosticKeyboardInput::ArrowDown),
-                        (egui::Key::ArrowLeft, DiagnosticKeyboardInput::ArrowLeft),
-                        (egui::Key::ArrowRight, DiagnosticKeyboardInput::ArrowRight),
-                        (egui::Key::Enter, DiagnosticKeyboardInput::Enter),
-                        (egui::Key::Space, DiagnosticKeyboardInput::Space),
-                    ]
-                    .into_iter()
-                    .find_map(|(key, action)| input.key_pressed(key).then_some((action, key)))
-                })
-                .flatten();
-            list_keyboard.or_else(|| {
-                input.key_pressed(egui::Key::F8).then_some((
-                    if input.modifiers.shift {
-                        DiagnosticKeyboardInput::ShiftF8
-                    } else {
-                        DiagnosticKeyboardInput::F8
-                    },
-                    egui::Key::F8,
-                ))
-            })
-        });
-        if let Some((keyboard, key)) = keyboard.filter(|_| scope_keyboard.is_none()) {
-            ui.input_mut(|input| {
-                let modifiers = input.modifiers;
-                input.consume_key(modifiers, key);
-            });
-            if matches!(
-                keyboard,
-                DiagnosticKeyboardInput::ArrowUp
-                    | DiagnosticKeyboardInput::ArrowDown
-                    | DiagnosticKeyboardInput::ArrowLeft
-                    | DiagnosticKeyboardInput::ArrowRight
-            ) {
-                ui.memory_mut(|memory| memory.move_focus(egui::FocusDirection::None));
-            }
-            let disclosure_action = self.focused_item.as_deref().and_then(|id| {
-                let item_id = crate::molecule::DiagnosticId::new(id);
-                let expanded = snapshot.state.expanded_ids.contains(&item_id);
-                match keyboard {
-                    DiagnosticKeyboardInput::ArrowRight if !expanded => Some(item_id),
-                    DiagnosticKeyboardInput::ArrowLeft if expanded => Some(item_id),
-                    _ => None,
-                }
-            });
-            if let Some(id) = disclosure_action {
-                output
-                    .events
-                    .extend(diagnostics.apply_action(DiagnosticsListAction::ToggleFixPreview(id)));
-            } else {
-                output
-                    .events
-                    .extend(diagnostics.apply_action(DiagnosticsListAction::Keyboard(keyboard)));
-            }
-            let selected_id = diagnostics.render_snapshot().state.selected_id;
-            if let Some(selected_id) = selected_id.as_ref() {
-                self.focused_scope = None;
-                self.focused_item = Some(selected_id.as_str().to_owned());
-                ui.memory_mut(|memory| {
-                    memory.request_focus(self.id.with(selected_id.as_str()));
-                });
-            }
-            if let Some(selected_id) = selected_id
-                && let Some(index) = snapshot
-                    .visible
-                    .visible_ids
-                    .iter()
-                    .position(|id| id == &selected_id)
-            {
-                let selected_top = row_heights.iter().take(index).sum::<f32>();
-                let selected_bottom = selected_top
-                    + row_heights
-                        .get(index)
-                        .copied()
-                        .unwrap_or(super::super::paint::DIAGNOSTICS_DEFAULT_ROW_HEIGHT);
-                if selected_top < self.scroll_y {
-                    self.scroll_y = selected_top;
-                } else if selected_bottom > self.scroll_y + viewport.height() {
-                    self.scroll_y = (selected_bottom - viewport.height()).min(max_scroll_y);
-                }
-            }
+        if let Some((keyboard, key)) = Self::list_keyboard(ui, item_has_focus || scope_has_focus)
+            .filter(|_| scope_keyboard.is_none())
+        {
+            self.apply_item_keyboard(ui, output, diagnostics, keyboard, key);
+            self.focus_selected_item(
+                ui,
+                diagnostics,
+                &snapshot,
+                DiagnosticsKeyboardLayout {
+                    heights: row_heights,
+                    viewport,
+                    max_scroll_y,
+                },
+            );
         }
     }
 

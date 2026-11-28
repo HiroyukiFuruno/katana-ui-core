@@ -31,15 +31,7 @@ pub(super) fn visual_caret_glyphs<'a>(
         } else {
             (glyph.caret_x_before(), glyph.caret_x_after())
         };
-        positions.push((
-            glyph,
-            UiTextCaretPosition {
-                position: glyph.grapheme_index,
-                x: before_x,
-                line_y: glyph.bounds.y,
-                glyph_index: Some(glyph.grapheme_index),
-            },
-        ));
+        positions.push((glyph, caret_position(glyph, glyph.grapheme_index, before_x)));
         let separator = text.get(glyph.byte_range.clone()).is_some_and(|value| {
             value
                 .chars()
@@ -50,14 +42,18 @@ pub(super) fn visual_caret_glyphs<'a>(
         }
         positions.push((
             glyph,
-            UiTextCaretPosition {
-                position: glyph.grapheme_index.saturating_add(1),
-                x: after_x,
-                line_y: glyph.bounds.y,
-                glyph_index: Some(glyph.grapheme_index),
-            },
+            caret_position(glyph, glyph.grapheme_index.saturating_add(1), after_x),
         ));
     }
     positions.sort_by_key(|(_, candidate)| candidate.x);
     positions
+}
+
+fn caret_position(glyph: &UiTextGlyphBox, position: usize, x: i32) -> UiTextCaretPosition {
+    UiTextCaretPosition {
+        position,
+        x,
+        line_y: glyph.bounds.y,
+        glyph_index: Some(glyph.grapheme_index),
+    }
 }

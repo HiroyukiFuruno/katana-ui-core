@@ -1,7 +1,9 @@
 mod error;
 mod frames;
+mod frames_decode;
 mod output;
 mod semantic;
+mod writer_parts;
 
 pub use error::VariableViewportMotionArtifactError;
 
@@ -43,45 +45,12 @@ impl MotionArtifactWriter {
         sequence: &OpaqueMotionReceiptSequence,
         output_dir: &Path,
     ) -> Result<VariableViewportMotionArtifact, VariableViewportMotionArtifactError> {
-        if output_dir.to_str().is_none() {
-            return Err(MotionArtifactError::InvalidSettings.into());
-        }
-        if sequence.is_empty() {
-            return Err(MotionArtifactError::EmptySequence.into());
-        }
-
-        let loaded = load_receipts(sequence.receipts())?;
-        let semantic_evidence = semantic_evidence(sequence.receipts())?;
-
-        let width = loaded
-            .source_viewports
-            .iter()
-            .map(|viewport| viewport.width)
-            .max()
-            .ok_or(MotionArtifactError::EmptySequence)?;
-        let height = loaded
-            .source_viewports
-            .iter()
-            .map(|viewport| viewport.height)
-            .max()
-            .ok_or(MotionArtifactError::EmptySequence)?;
-        let settings = MotionArtifactSettings {
-            expected_frame_count: loaded.images.len(),
-            width,
-            height,
-            fps_numerator: DEFAULT_FPS_NUMERATOR,
-            fps_denominator: DEFAULT_FPS_DENOMINATOR,
-        };
-        validate_settings(settings)?;
-
-        let output = open_output_directory(output_dir)?;
-        reject_occupied_output_targets(&output, output_dir)?;
-        let temporary_parent = std::env::temp_dir();
-        let scratch = private_scratch_directory(&temporary_parent)?;
+        let (loaded, semantic_evidence, settings) =
+            prepared_variable_viewport(sequence, output_dir)?;
+        let (output, scratch, public_staging) =
+            writer_parts::prepare_output_directories(output_dir)?;
         let scratch_dir = scratch.path();
-        reject_scratch_output_overlap(scratch_dir, output_dir)?;
-        let public_staging = claim_public_staging_directory(&output, output_dir)?;
-        let normalized = normalize_frames(&loaded.images, width, height);
+        let normalized = normalize_frames(&loaded.images, settings.width, settings.height);
         write_staging_frames(&normalized, scratch_dir)?;
 
         let gif_path = output_dir.join(VARIABLE_VIEWPORT_GIF_FILENAME);
@@ -89,90 +58,83 @@ impl MotionArtifactWriter {
         write_gif(&normalized, &scratch_gif_path, settings.fps_denominator).map_err(io_error)?;
         let mp4_path = output_dir.join(VARIABLE_VIEWPORT_MP4_FILENAME);
         let scratch_mp4_path = scratch_dir.join(VARIABLE_VIEWPORT_MP4_FILENAME);
-        let ffmpeg = Ffmpeg::discover()?;
-        if ffmpeg.path.to_str().is_none() {
-            return Err(MotionArtifactError::InvalidSettings.into());
-        }
-        let source_evidence = ffmpeg.source_evidence(scratch_dir, normalized.len(), settings)?;
-        ffmpeg.encode(&scratch_mp4_path, scratch_dir, normalized.len(), settings)?;
-        let decoded_evidence = ffmpeg.decode(&scratch_mp4_path)?;
-        if decoded_evidence.frame_hashes.len() != normalized.len()
-            || decoded_evidence.width != width
-            || decoded_evidence.height != height
-        {
-            return Err(MotionArtifactError::Encoder(format!(
-                "decoded variable viewport evidence mismatch: frames={}, dimensions={}x{}",
-                decoded_evidence.frame_hashes.len(),
-                decoded_evidence.width,
-                decoded_evidence.height
-            ))
-            .into());
-        }
-        if source_evidence.frame_hashes != decoded_evidence.frame_hashes {
-            return Err(MotionArtifactError::Encoder(
-                "decoded frame hashes do not match the normalized PNG frame sequence".into(),
-            )
-            .into());
-        }
+        let (ffmpeg, source_evidence, decoded_evidence) = writer_parts::encode_frames(
+            &scratch_mp4_path,
+            scratch_dir,
+            normalized.len(),
+            settings,
+        )?;
 
         let manifest_path = output_dir.join(VARIABLE_VIEWPORT_MANIFEST_FILENAME);
-        let mut manifest = VariableViewportMotionArtifactManifest {
-            schema: VARIABLE_VIEWPORT_SCHEMA,
-            source_frame_count: normalized.len(),
-            decoded_frame_count: decoded_evidence.frame_hashes.len(),
-            width,
-            height,
-            source_viewports: loaded.source_viewports,
-            source_png_sha256: loaded.source_png_sha256,
-            source_frame_hashes: source_evidence.frame_hashes,
-            decoded_frame_hashes: decoded_evidence.frame_hashes,
-            root_record_hashes: loaded.root_record_hashes,
+        let manifest = writer_parts::build_manifest(
+            loaded,
             semantic_evidence,
-            frame_sequence_sha256: loaded.frame_sequence_sha256,
-            gif_path: gif_path.display().to_string(),
-            gif_sha256: hash_sha256(&std::fs::read(&scratch_gif_path).map_err(io_error)?),
-            mp4_path: mp4_path.display().to_string(),
-            mp4_sha256: hash_sha256(&std::fs::read(&scratch_mp4_path).map_err(io_error)?),
-            ffmpeg_path: ffmpeg.path.display().to_string(),
-            ffmpeg_version: ffmpeg.version,
-            encoder: DEFAULT_ENCODER,
-            muxer: DEFAULT_MUXER,
-            canonical_sha256: String::new(),
-        };
-        manifest.canonical_sha256 =
-            hash_sha256(&serde_json::to_vec(&manifest).map_err(json_error)?);
-        verify_public_output_directories(&output, &public_staging, output_dir)?;
-        let frames =
-            publish_public_frames(scratch_dir, &public_staging, output_dir, normalized.len())?;
-        let gif = publish_scratch_file(
-            &scratch_gif_path,
-            &output,
-            VARIABLE_VIEWPORT_GIF_FILENAME,
-            &gif_path,
+            settings,
+            normalized.len(),
+            ffmpeg,
+            source_evidence,
+            decoded_evidence,
+            (&gif_path, &scratch_gif_path),
+            (&mp4_path, &scratch_mp4_path),
         )?;
-        let mp4 = publish_scratch_file(
-            &scratch_mp4_path,
+        writer_parts::publish_artifacts(
             &output,
-            VARIABLE_VIEWPORT_MP4_FILENAME,
-            &mp4_path,
-        )?;
-        let manifest_file = write_new_output(
-            &output,
-            VARIABLE_VIEWPORT_MANIFEST_FILENAME,
+            &public_staging,
+            output_dir,
+            scratch_dir,
+            (&gif_path, &scratch_gif_path),
+            (&mp4_path, &scratch_mp4_path),
             &manifest_path,
-            &serde_json::to_vec_pretty(&manifest).map_err(json_error)?,
+            &manifest,
+            normalized.len(),
         )?;
-        verify_public_output_directories(&output, &public_staging, output_dir)?;
-        verify_public_artifact_file(&gif, &gif_path)?;
-        verify_public_artifact_file(&mp4, &mp4_path)?;
-        verify_public_artifact_file(&manifest_file, &manifest_path)?;
-        verify_public_frame_files(&frames, output_dir)?;
 
         Ok(VariableViewportMotionArtifact::from_parts(
             manifest,
             manifest_path,
         ))
     }
+}
+
+fn prepared_variable_viewport(
+    sequence: &OpaqueMotionReceiptSequence,
+    output_dir: &Path,
+) -> Result<
+    (
+        frames::LoadedReceipts,
+        crate::egui::VariableViewportSemanticEvidence,
+        MotionArtifactSettings,
+    ),
+    VariableViewportMotionArtifactError,
+> {
+    if output_dir.to_str().is_none() {
+        return Err(MotionArtifactError::InvalidSettings.into());
+    }
+    if sequence.is_empty() {
+        return Err(MotionArtifactError::EmptySequence.into());
+    }
+    let loaded = load_receipts(sequence.receipts())?;
+    let width = loaded
+        .source_viewports
+        .iter()
+        .map(|viewport| viewport.width)
+        .max()
+        .ok_or(MotionArtifactError::EmptySequence)?;
+    let height = loaded
+        .source_viewports
+        .iter()
+        .map(|viewport| viewport.height)
+        .max()
+        .ok_or(MotionArtifactError::EmptySequence)?;
+    let settings = MotionArtifactSettings {
+        expected_frame_count: loaded.images.len(),
+        width,
+        height,
+        fps_numerator: DEFAULT_FPS_NUMERATOR,
+        fps_denominator: DEFAULT_FPS_DENOMINATOR,
+    };
+    validate_settings(settings)?;
+    Ok((loaded, semantic_evidence(sequence.receipts())?, settings))
 }
 
 #[cfg(test)]
@@ -193,6 +155,9 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    #[cfg(unix)]
+    type ReceiptSnapshot = (std::path::PathBuf, Vec<u8>, std::path::PathBuf, Vec<u8>);
 
     #[cfg(unix)]
     #[derive(Clone, Copy)]
@@ -809,6 +774,12 @@ mod tests {
             .write_opaque_variable_viewport(&sequence, &output)
             .expect("variable viewport artifact should write");
         let manifest = artifact.manifest();
+        assert_variable_viewport_manifest(manifest);
+        assert_published_variable_viewport_files(&artifact, &output);
+        assert_normalized_variable_viewport_frame(&output);
+    }
+
+    fn assert_variable_viewport_manifest(manifest: &VariableViewportMotionArtifactManifest) {
         assert_eq!(manifest.schema, VARIABLE_VIEWPORT_SCHEMA);
         assert_eq!(manifest.source_frame_count, 2);
         assert_eq!(manifest.decoded_frame_count, 2);
@@ -844,6 +815,13 @@ mod tests {
             ["record-frame-000", "record-frame-001"]
         );
         assert!(!manifest.canonical_sha256.is_empty());
+    }
+
+    fn assert_published_variable_viewport_files(
+        artifact: &VariableViewportMotionArtifact,
+        output: &Path,
+    ) {
+        let manifest = artifact.manifest();
         assert!(artifact.manifest_path().is_file());
         let staging = output.join(VARIABLE_VIEWPORT_STAGING_DIRECTORY);
         for index in 0..manifest.source_frame_count {
@@ -869,7 +847,10 @@ mod tests {
             ),
             manifest.mp4_sha256
         );
+    }
 
+    fn assert_normalized_variable_viewport_frame(output: &Path) {
+        let staging = output.join(VARIABLE_VIEWPORT_STAGING_DIRECTORY);
         let normalized = image::open(staging.join("frame-000.png"))
             .expect("normalized frame should decode")
             .to_rgba8();
@@ -920,19 +901,7 @@ mod tests {
         let output = root.join("output");
         std::fs::create_dir_all(&source).expect("source directory should create");
         let sequence = variable_sequence(&source);
-        let input = sequence
-            .receipts()
-            .iter()
-            .map(|receipt| {
-                (
-                    receipt.artifact().png_path().to_path_buf(),
-                    std::fs::read(receipt.artifact().png_path()).expect("source PNG should read"),
-                    receipt.artifact().manifest_path().to_path_buf(),
-                    std::fs::read(receipt.artifact().manifest_path())
-                        .expect("source provenance should read"),
-                )
-            })
-            .collect::<Vec<_>>();
+        let input = receipt_snapshot(&sequence);
         let output_capability =
             open_output_directory(&output).expect("output directory should open");
         let staging_capability = claim_public_staging_directory(&output_capability, &output)
@@ -949,28 +918,11 @@ mod tests {
         std::fs::rename(&output, &displaced_output).expect("output directory should rename");
         symlink(&source, &output).expect("replacement output symlink should create");
 
-        write_new_output(
+        assert_displaced_capabilities_retain_writable_handles(
             &output_capability,
-            VARIABLE_VIEWPORT_GIF_FILENAME,
-            &output.join(VARIABLE_VIEWPORT_GIF_FILENAME),
-            b"safe GIF",
-        )
-        .expect("pinned output should write outside replacement symlink");
-        write_new_output(
             &staging_capability,
-            "frame-000.png",
-            &output
-                .join(VARIABLE_VIEWPORT_STAGING_DIRECTORY)
-                .join("frame-000.png"),
-            b"safe frame",
-        )
-        .expect("pinned staging should write outside replacement symlink");
-        assert!(matches!(
-            verify_public_output_directories(&output_capability, &staging_capability, &output),
-            Err(VariableViewportMotionArtifactError::Motion(
-                MotionArtifactError::Io(_)
-            ))
-        ));
+            &output,
+        );
 
         assert_eq!(
             std::fs::read(displaced_output.join(VARIABLE_VIEWPORT_GIF_FILENAME))
@@ -982,14 +934,69 @@ mod tests {
                 .expect("pinned frame should remain in independently displaced staging"),
             b"safe frame"
         );
+        assert_receipt_snapshot_is_preserved(&sequence, &input);
+    }
+
+    #[cfg(unix)]
+    fn assert_displaced_capabilities_retain_writable_handles(
+        output: &cap_std::fs::Dir,
+        staging: &cap_std::fs::Dir,
+        output_path: &Path,
+    ) {
+        write_new_output(
+            output,
+            VARIABLE_VIEWPORT_GIF_FILENAME,
+            &output_path.join(VARIABLE_VIEWPORT_GIF_FILENAME),
+            b"safe GIF",
+        )
+        .expect("pinned output should write outside replacement symlink");
+        write_new_output(
+            staging,
+            "frame-000.png",
+            &output_path
+                .join(VARIABLE_VIEWPORT_STAGING_DIRECTORY)
+                .join("frame-000.png"),
+            b"safe frame",
+        )
+        .expect("pinned staging should write outside replacement symlink");
+        assert!(matches!(
+            verify_public_output_directories(output, staging, output_path),
+            Err(VariableViewportMotionArtifactError::Motion(
+                MotionArtifactError::Io(_)
+            ))
+        ));
+    }
+
+    #[cfg(unix)]
+    fn receipt_snapshot(sequence: &OpaqueMotionReceiptSequence) -> Vec<ReceiptSnapshot> {
+        sequence
+            .receipts()
+            .iter()
+            .map(|receipt| {
+                (
+                    receipt.artifact().png_path().to_path_buf(),
+                    std::fs::read(receipt.artifact().png_path()).expect("source PNG should read"),
+                    receipt.artifact().manifest_path().to_path_buf(),
+                    std::fs::read(receipt.artifact().manifest_path())
+                        .expect("source provenance should read"),
+                )
+            })
+            .collect()
+    }
+
+    #[cfg(unix)]
+    fn assert_receipt_snapshot_is_preserved(
+        sequence: &OpaqueMotionReceiptSequence,
+        input: &[ReceiptSnapshot],
+    ) {
         for (png_path, png, manifest_path, manifest) in input {
             assert_eq!(
                 std::fs::read(png_path).expect("source PNG should remain readable"),
-                png
+                *png
             );
             assert_eq!(
                 std::fs::read(manifest_path).expect("source provenance should remain readable"),
-                manifest
+                *manifest
             );
         }
         assert!(load_receipts(sequence.receipts()).is_ok());
@@ -1084,8 +1091,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn public_artifact_identity_rejects_replaced_entries() {
-        use std::os::unix::fs::symlink;
-
         for filename in [
             VARIABLE_VIEWPORT_GIF_FILENAME,
             VARIABLE_VIEWPORT_MP4_FILENAME,
@@ -1118,29 +1123,7 @@ mod tests {
             for replacement in ReplacementKind::ALL {
                 std::fs::remove_file(&artifact_path)
                     .expect("same-file artifact should remove before replacement");
-                let replacement_path = output.join(format!("{filename}.{}", replacement.label()));
-                match replacement {
-                    ReplacementKind::Regular => {
-                        std::fs::write(&artifact_path, b"unrelated artifact")
-                            .expect("regular replacement should write");
-                    }
-                    ReplacementKind::Hardlink => {
-                        std::fs::write(&replacement_path, b"unrelated artifact")
-                            .expect("hard-link source should write");
-                        std::fs::hard_link(&replacement_path, &artifact_path)
-                            .expect("hard-link replacement should create");
-                    }
-                    ReplacementKind::Symlink => {
-                        std::fs::write(&replacement_path, b"unrelated artifact")
-                            .expect("symlink target should write");
-                        symlink(&replacement_path, &artifact_path)
-                            .expect("symlink replacement should create");
-                    }
-                    ReplacementKind::DanglingSymlink => {
-                        symlink(&replacement_path, &artifact_path)
-                            .expect("dangling symlink replacement should create");
-                    }
-                }
+                replace_pinned_file(&output, &artifact_path, replacement, b"unrelated artifact");
                 assert!(matches!(
                     verify_public_artifact_file(&artifact, &artifact_path),
                     Err(VariableViewportMotionArtifactError::Motion(
@@ -1154,8 +1137,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn public_frame_identity_rejects_replaced_entries_in_an_unchanged_staging_directory() {
-        use std::os::unix::fs::symlink;
-
         for replacement in ReplacementKind::ALL {
             let root = temp_dir(&format!("pinned-frame-identity-{}", replacement.label()));
             let output = root.join("output");
@@ -1180,29 +1161,7 @@ mod tests {
 
             std::fs::remove_file(&frame_path)
                 .expect("public frame should remove before replacement");
-            let replacement_path = output.join(format!("frame-000.{}", replacement.label()));
-            match replacement {
-                ReplacementKind::Regular => {
-                    std::fs::write(&frame_path, b"unrelated frame")
-                        .expect("regular replacement should write");
-                }
-                ReplacementKind::Hardlink => {
-                    std::fs::write(&replacement_path, b"unrelated frame")
-                        .expect("hard-link source should write");
-                    std::fs::hard_link(&replacement_path, &frame_path)
-                        .expect("hard-link replacement should create");
-                }
-                ReplacementKind::Symlink => {
-                    std::fs::write(&replacement_path, b"unrelated frame")
-                        .expect("symlink target should write");
-                    symlink(&replacement_path, &frame_path)
-                        .expect("symlink replacement should create");
-                }
-                ReplacementKind::DanglingSymlink => {
-                    symlink(&replacement_path, &frame_path)
-                        .expect("dangling symlink replacement should create");
-                }
-            }
+            replace_pinned_file(&output, &frame_path, replacement, b"unrelated frame");
 
             verify_public_output_directories(&output_capability, &staging_capability, &output)
                 .expect("staging directory identity should remain unchanged");
@@ -1212,6 +1171,36 @@ mod tests {
                     MotionArtifactError::Io(_)
                 ))
             ));
+        }
+    }
+
+    #[cfg(unix)]
+    fn replace_pinned_file(
+        output: &Path,
+        target: &Path,
+        replacement: ReplacementKind,
+        bytes: &[u8],
+    ) {
+        use std::os::unix::fs::symlink;
+
+        let replacement_path = output.join(format!("replacement.{}", replacement.label()));
+        match replacement {
+            ReplacementKind::Regular => {
+                std::fs::write(target, bytes).expect("regular replacement should write")
+            }
+            ReplacementKind::Hardlink => {
+                std::fs::write(&replacement_path, bytes).expect("hard-link source should write");
+                std::fs::hard_link(&replacement_path, target)
+                    .expect("hard-link replacement should create");
+            }
+            ReplacementKind::Symlink => {
+                std::fs::write(&replacement_path, bytes).expect("symlink target should write");
+                symlink(&replacement_path, target).expect("symlink replacement should create");
+            }
+            ReplacementKind::DanglingSymlink => {
+                symlink(&replacement_path, target)
+                    .expect("dangling symlink replacement should create");
+            }
         }
     }
 
@@ -1257,8 +1246,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn pinned_directories_reject_late_output_entries_without_changing_receipts() {
-        use std::os::unix::fs::symlink;
-
         for target_name in [
             VARIABLE_VIEWPORT_GIF_FILENAME,
             VARIABLE_VIEWPORT_MP4_FILENAME,
@@ -1271,20 +1258,7 @@ mod tests {
                 std::fs::create_dir_all(&source).expect("source directory should create");
                 std::fs::create_dir_all(&output).expect("output directory should create");
                 let sequence = variable_sequence(&source);
-                let input = sequence
-                    .receipts()
-                    .iter()
-                    .map(|receipt| {
-                        (
-                            receipt.artifact().png_path().to_path_buf(),
-                            std::fs::read(receipt.artifact().png_path())
-                                .expect("source PNG should read"),
-                            receipt.artifact().manifest_path().to_path_buf(),
-                            std::fs::read(receipt.artifact().manifest_path())
-                                .expect("source provenance should read"),
-                        )
-                    })
-                    .collect::<Vec<_>>();
+                let input = receipt_snapshot(&sequence);
                 let output_capability =
                     open_output_directory(&output).expect("output directory should open");
                 claim_public_staging_directory(&output_capability, &output)
@@ -1295,23 +1269,7 @@ mod tests {
                 std::fs::write(&staged, b"staged output").expect("staged output should write");
                 let target = output.join(target_name);
 
-                match entry_kind {
-                    ReplacementKind::Regular => {
-                        std::fs::write(&target, b"existing output")
-                            .expect("late regular output should write");
-                    }
-                    ReplacementKind::Hardlink => {
-                        std::fs::hard_link(&input[0].0, &target)
-                            .expect("late hard link should create");
-                    }
-                    ReplacementKind::Symlink => {
-                        symlink(&input[0].0, &target).expect("late symlink should create");
-                    }
-                    ReplacementKind::DanglingSymlink => {
-                        symlink(source.join("missing-output"), &target)
-                            .expect("late dangling symlink should create");
-                    }
-                }
+                install_late_output_entry(entry_kind, &source, &target, &input);
 
                 let original_target_bytes = std::fs::read(&target).ok();
                 let original_link = std::fs::read_link(&target).ok();
@@ -1327,19 +1285,31 @@ mod tests {
                     std::fs::read(&staged).expect("staged output should remain readable"),
                     b"staged output"
                 );
-                for (png_path, png, manifest_path, manifest) in input {
-                    assert_eq!(
-                        std::fs::read(png_path).expect("source PNG should remain readable"),
-                        png
-                    );
-                    assert_eq!(
-                        std::fs::read(manifest_path)
-                            .expect("source provenance should remain readable"),
-                        manifest
-                    );
-                }
-                assert!(load_receipts(sequence.receipts()).is_ok());
+                assert_receipt_snapshot_is_preserved(&sequence, &input);
             }
+        }
+    }
+
+    #[cfg(unix)]
+    fn install_late_output_entry(
+        entry_kind: ReplacementKind,
+        source: &Path,
+        target: &Path,
+        input: &[ReceiptSnapshot],
+    ) {
+        use std::os::unix::fs::symlink;
+
+        match entry_kind {
+            ReplacementKind::Regular => std::fs::write(target, b"existing output")
+                .expect("late regular output should write"),
+            ReplacementKind::Hardlink => {
+                std::fs::hard_link(&input[0].0, target).expect("late hard link should create")
+            }
+            ReplacementKind::Symlink => {
+                symlink(&input[0].0, target).expect("late symlink should create");
+            }
+            ReplacementKind::DanglingSymlink => symlink(source.join("missing-output"), target)
+                .expect("late dangling symlink should create"),
         }
     }
 
@@ -1348,45 +1318,9 @@ mod tests {
         let output = temp_dir("concurrent-final-publish");
         let output_capability =
             open_output_directory(&output).expect("output directory should open");
-        let first_capability = output_capability
-            .try_clone()
-            .expect("output directory should clone");
-        let second_capability = output_capability
-            .try_clone()
-            .expect("output directory should clone");
         let scratch = temp_dir("concurrent-final-publish-scratch");
-        let first = scratch.join("first-output");
-        let second = scratch.join("second-output");
-        std::fs::write(&first, b"first").expect("first staged output should write");
-        std::fs::write(&second, b"second").expect("second staged output should write");
         let target = output.join(VARIABLE_VIEWPORT_GIF_FILENAME);
-        let barrier = std::sync::Barrier::new(2);
-        let results = std::thread::scope(|scope| {
-            let first_worker = scope.spawn(|| {
-                barrier.wait();
-                publish_scratch_file(
-                    &first,
-                    &first_capability,
-                    VARIABLE_VIEWPORT_GIF_FILENAME,
-                    &target,
-                )
-            });
-            let second_worker = scope.spawn(|| {
-                barrier.wait();
-                publish_scratch_file(
-                    &second,
-                    &second_capability,
-                    VARIABLE_VIEWPORT_GIF_FILENAME,
-                    &target,
-                )
-            });
-            [
-                first_worker.join().expect("first publisher should finish"),
-                second_worker
-                    .join()
-                    .expect("second publisher should finish"),
-            ]
-        });
+        let results = concurrent_final_publish(&output_capability, &scratch, &target);
         assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
         assert_eq!(
             results
@@ -1399,6 +1333,46 @@ mod tests {
         );
         let published = std::fs::read(&target).expect("one output should publish");
         assert!(published == b"first" || published == b"second");
+    }
+
+    fn concurrent_final_publish(
+        output: &cap_std::fs::Dir,
+        scratch: &Path,
+        target: &Path,
+    ) -> [Result<same_file::Handle, VariableViewportMotionArtifactError>; 2] {
+        let first = scratch.join("first-output");
+        let second = scratch.join("second-output");
+        std::fs::write(&first, b"first").expect("first staged output should write");
+        std::fs::write(&second, b"second").expect("second staged output should write");
+        let first_output = output.try_clone().expect("output directory should clone");
+        let second_output = output.try_clone().expect("output directory should clone");
+        let barrier = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            let first_worker = scope.spawn(|| {
+                barrier.wait();
+                publish_scratch_file(
+                    &first,
+                    &first_output,
+                    VARIABLE_VIEWPORT_GIF_FILENAME,
+                    target,
+                )
+            });
+            let second_worker = scope.spawn(|| {
+                barrier.wait();
+                publish_scratch_file(
+                    &second,
+                    &second_output,
+                    VARIABLE_VIEWPORT_GIF_FILENAME,
+                    target,
+                )
+            });
+            [
+                first_worker.join().expect("first publisher should finish"),
+                second_worker
+                    .join()
+                    .expect("second publisher should finish"),
+            ]
+        })
     }
 
     #[test]
@@ -1691,20 +1665,7 @@ mod tests {
             std::fs::create_dir_all(&source).expect("source directory should create");
             std::fs::create_dir_all(&output).expect("output directory should create");
             let sequence = variable_sequence(&source);
-            let input = sequence
-                .receipts()
-                .iter()
-                .map(|receipt| {
-                    (
-                        receipt.artifact().png_path().to_path_buf(),
-                        std::fs::read(receipt.artifact().png_path())
-                            .expect("source PNG should read"),
-                        receipt.artifact().manifest_path().to_path_buf(),
-                        std::fs::read(receipt.artifact().manifest_path())
-                            .expect("source provenance should read"),
-                    )
-                })
-                .collect::<Vec<_>>();
+            let input = receipt_snapshot(&sequence);
             let occupied = output.join(occupied_target.target());
 
             match occupied_target {
@@ -1737,20 +1698,7 @@ mod tests {
                     path: occupied.clone(),
                 }
             );
-            for (png_path, png, manifest_path, manifest) in input {
-                assert_eq!(
-                    std::fs::read(png_path).expect("source PNG should remain readable"),
-                    png
-                );
-                assert_eq!(
-                    std::fs::read(manifest_path).expect("source provenance should remain readable"),
-                    manifest
-                );
-            }
-            assert!(
-                load_receipts(sequence.receipts()).is_ok(),
-                "all receipts must remain valid after the rejected export"
-            );
+            assert_receipt_snapshot_is_preserved(&sequence, &input);
         }
     }
 
@@ -1784,33 +1732,44 @@ mod tests {
             summary.root_record_hashes,
             ["record-frame-000", "record-frame-001"]
         );
+        let mut unrelated = valid_motion_semantics("record-unrelated", true, true);
+        assert_missing_and_unrelated_semantics(&unrelated);
+        unrelated.root_record_hash = "record-frame-000".into();
+        assert_invalid_star_semantics(&unrelated);
+        assert_invalid_accesskit_semantics(&unrelated);
+        let complete = metadata_receipt_with_semantics("frame-000", 1, 1, Some(unrelated));
+        let single_root =
+            semantic_evidence(&[complete]).expect("one frame may carry all semantic facts");
+        assert_eq!(single_root.root_record_hashes, ["record-frame-000"]);
+        assert_semantic_serializer_rejects_non_string_keys();
+    }
 
+    fn assert_missing_and_unrelated_semantics(unrelated: &MotionFrameSemanticEvidence) {
         let missing = metadata_receipt("frame-000", 1, 1);
         assert!(matches!(
             semantic_evidence(&[missing]),
             Err(VariableViewportMotionArtifactError::InvalidSemanticEvidence(_))
         ));
-
-        let mut unrelated = valid_motion_semantics("record-unrelated", true, true);
         let receipt = metadata_receipt_with_semantics("frame-000", 1, 1, Some(unrelated.clone()));
         assert!(matches!(
             semantic_evidence(&[receipt]),
             Err(VariableViewportMotionArtifactError::UnrelatedSemanticEvidence { .. })
         ));
+    }
 
-        unrelated.root_record_hash = "record-frame-000".into();
+    fn assert_invalid_star_semantics(base: &MotionFrameSemanticEvidence) {
         for invalid in [
             MotionFrameSemanticEvidence {
                 star_scalar_sequence: vec![0x2b50],
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 star_chromatic_pixel_count: 0,
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 star_hit_test_seen: false,
-                ..unrelated.clone()
+                ..base.clone()
             },
         ] {
             let receipt = metadata_receipt_with_semantics("frame-000", 1, 1, Some(invalid));
@@ -1819,111 +1778,134 @@ mod tests {
                 Err(VariableViewportMotionArtifactError::InvalidSemanticEvidence(_))
             ));
         }
+    }
 
-        for invalid in [
+    fn assert_invalid_accesskit_semantics(base: &MotionFrameSemanticEvidence) {
+        assert_invalid_accesskit_presence(base);
+        assert_invalid_accesskit_node_shape(base);
+        assert_invalid_accesskit_values(base);
+        assert_invalid_accesskit_bounds(base);
+    }
+
+    fn assert_invalid_accesskit_presence(base: &MotionFrameSemanticEvidence) {
+        assert_invalid_semantic_cases([
             MotionFrameSemanticEvidence {
                 ime_preedit_event_seen: false,
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 ime_commit_event_seen: false,
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_snapshot_hash: String::new(),
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: Vec::new(),
-                ..unrelated.clone()
+                ..base.clone()
             },
+        ]);
+    }
+
+    fn assert_invalid_accesskit_node_shape(base: &MotionFrameSemanticEvidence) {
+        let valid = valid_accesskit_text_input_node();
+        assert_invalid_semantic_cases([
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     value: None,
-                    ..valid_accesskit_text_input_node()
+                    ..valid.clone()
                 }],
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     bounds: None,
-                    ..valid_accesskit_text_input_node()
+                    ..valid.clone()
                 }],
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     role: AccessKitTextInputRole::Other,
-                    ..valid_accesskit_text_input_node()
+                    ..valid.clone()
                 }],
-                ..unrelated.clone()
+                ..base.clone()
             },
+            MotionFrameSemanticEvidence {
+                accesskit_text_input_nodes: vec![valid.clone(), valid.clone()],
+                ..base.clone()
+            },
+        ]);
+    }
+
+    fn assert_invalid_accesskit_values(base: &MotionFrameSemanticEvidence) {
+        let valid = valid_accesskit_text_input_node();
+        assert_invalid_semantic_cases([
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     scalar_sequence: vec![0x2b50],
-                    ..valid_accesskit_text_input_node()
+                    ..valid.clone()
                 }],
-                ..unrelated.clone()
-            },
-            MotionFrameSemanticEvidence {
-                accesskit_text_input_nodes: vec![AccessKitTextInputNode {
-                    bounds: Some(AccessKitTextInputBounds {
-                        x1_bits: 0.0_f64.to_bits(),
-                        ..valid_accesskit_text_input_node()
-                            .bounds
-                            .expect("valid node should define bounds")
-                    }),
-                    ..valid_accesskit_text_input_node()
-                }],
-                ..unrelated.clone()
-            },
-            MotionFrameSemanticEvidence {
-                accesskit_text_input_nodes: vec![
-                    valid_accesskit_text_input_node(),
-                    valid_accesskit_text_input_node(),
-                ],
-                ..unrelated.clone()
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     value: Some("別の入力".to_owned()),
                     scalar_sequence: "別の入力".chars().map(u32::from).collect(),
-                    ..valid_accesskit_text_input_node()
+                    ..valid.clone()
                 }],
-                ..unrelated.clone()
+                ..base.clone()
+            },
+        ]);
+    }
+
+    fn assert_invalid_accesskit_bounds(base: &MotionFrameSemanticEvidence) {
+        let valid = valid_accesskit_text_input_node();
+        assert_invalid_semantic_cases([
+            MotionFrameSemanticEvidence {
+                accesskit_text_input_nodes: vec![AccessKitTextInputNode {
+                    bounds: Some(AccessKitTextInputBounds {
+                        x1_bits: 0.0_f64.to_bits(),
+                        ..valid.bounds.expect("valid node should define bounds")
+                    }),
+                    ..valid.clone()
+                }],
+                ..base.clone()
             },
             MotionFrameSemanticEvidence {
                 accesskit_text_input_nodes: vec![AccessKitTextInputNode {
                     bounds: Some(AccessKitTextInputBounds {
                         x0_bits: f64::NAN.to_bits(),
-                        ..valid_accesskit_text_input_node()
-                            .bounds
-                            .expect("valid node should define bounds")
+                        ..valid.bounds.expect("valid node should define bounds")
                     }),
-                    ..valid_accesskit_text_input_node()
+                    ..valid
                 }],
-                ..unrelated.clone()
+                ..base.clone()
             },
-        ] {
+        ]);
+    }
+
+    fn assert_invalid_semantic_cases(
+        invalids: impl IntoIterator<Item = MotionFrameSemanticEvidence>,
+    ) {
+        for invalid in invalids {
             let receipt = metadata_receipt_with_semantics("frame-000", 1, 1, Some(invalid));
             assert!(matches!(
                 semantic_evidence(&[receipt]),
                 Err(VariableViewportMotionArtifactError::InvalidSemanticEvidence(_))
             ));
         }
+    }
 
-        let complete = metadata_receipt_with_semantics("frame-000", 1, 1, Some(unrelated));
-        let single_root =
-            semantic_evidence(&[complete]).expect("one frame may carry all semantic facts");
-        assert_eq!(single_root.root_record_hashes, ["record-frame-000"]);
-
-        let serializer_error = serde_json::to_vec(&std::collections::BTreeMap::from([(
+    fn assert_semantic_serializer_rejects_non_string_keys() {
+        let error = serde_json::to_vec(&std::collections::BTreeMap::from([(
             vec![1_u8, 2],
             "value",
         )]))
         .expect_err("byte-array JSON keys should be rejected");
         assert!(matches!(
-            semantic::semantic_serialization_error(serializer_error),
+            semantic::semantic_serialization_error(error),
             VariableViewportMotionArtifactError::InvalidSemanticEvidence(_)
         ));
     }
@@ -1986,6 +1968,41 @@ mod tests {
     }
 
     #[test]
+    fn variable_viewport_writer_propagates_a_missing_staged_gif_before_publication() {
+        let _lock = super::super::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let root = temp_dir("missing-staged-gif");
+        let source = root.join("source");
+        let output = root.join("output");
+        let ffmpeg = root.join("bin");
+        std::fs::create_dir_all(&source).expect("source directory should create");
+        install(
+            &ffmpeg,
+            &FakeFfmpegSpec {
+                dimensions: Some("#dimensions 0:2x2".to_owned()),
+                remove_encoded_sibling: Some(VARIABLE_VIEWPORT_GIF_FILENAME.to_owned()),
+                ..FakeFfmpegSpec::default()
+            },
+        );
+        let _path = PathEnvGuard::prepend(&ffmpeg);
+        let sequence = variable_sequence(&source);
+        assert!(matches!(
+            MotionArtifactWriter::new().write_opaque_variable_viewport(&sequence, &output),
+            Err(VariableViewportMotionArtifactError::Motion(MotionArtifactError::Io(message)))
+                if message.contains("No such file") || message.contains("not find")
+        ));
+        for target in [
+            VARIABLE_VIEWPORT_GIF_FILENAME,
+            VARIABLE_VIEWPORT_MP4_FILENAME,
+            VARIABLE_VIEWPORT_MANIFEST_FILENAME,
+        ] {
+            assert!(std::fs::symlink_metadata(output.join(target)).is_err());
+        }
+        assert!(load_receipts(sequence.receipts()).is_ok());
+    }
+
+    #[test]
     fn variable_viewport_writer_rejects_decoded_hash_mismatch() {
         let _lock = super::super::TEST_ENV_LOCK
             .lock()
@@ -2026,7 +2043,6 @@ mod tests {
 
     #[test]
     fn full_motion_contract_links_resize_ime_unicode_hit_test_and_accesskit() {
-        use crate::egui::OpaqueRootArtifactReceiptWriter;
         use crate::egui::text_command_surface::{
             EguiTextCommandSurfaceRootFactory, FullTextCommandSurfaceMotionPlan,
             FullTextCommandSurfaceScenarioFactory, FullTextCommandSurfaceScenarioId,
@@ -2048,6 +2064,18 @@ mod tests {
             .expect("resize scenario root should retain");
         let context = egui::Context::default();
         let artifact_root = temp_dir("full-motion-semantic-receipts");
+        let sequence = capture_resize_motion_sequence(&plan, &mut root, &context, &artifact_root);
+        assert_real_motion_semantics(&sequence);
+    }
+
+    fn capture_resize_motion_sequence(
+        plan: &crate::egui::text_command_surface::FullTextCommandSurfaceMotionPlan,
+        root: &mut crate::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+        context: &egui::Context,
+        artifact_root: &Path,
+    ) -> OpaqueMotionReceiptSequence {
+        use crate::egui::OpaqueRootArtifactReceiptWriter;
+        use crate::egui::text_command_surface::FullTextCommandSurfaceScenarioId;
         let mut sequence = OpaqueMotionReceiptSequence::new();
         let mut continuation = None;
         for (index, motion_frame) in plan
@@ -2063,7 +2091,7 @@ mod tests {
                 .apply_to(&mut input, &mut continuation)
                 .expect("resize/IME stage should apply without an opaque continuation");
             let mut captured = None;
-            crate::egui::run_ui_discard(&context, input, |ui| {
+            crate::egui::run_ui_discard(context, input, |ui| {
                 captured = Some(root.show(ui));
             });
             let frame = captured
@@ -2074,13 +2102,16 @@ mod tests {
                 .expect("resize stages should not require a continuation");
             let stage = format!("frame-{index:03}");
             let receipt = OpaqueRootArtifactReceiptWriter::new()
-                .write(&frame, &artifact_root, &stage)
+                .write(&frame, artifact_root, &stage)
                 .expect("same-frame receipt and semantic evidence should write");
             sequence
                 .push(&stage, receipt)
                 .expect("motion receipt should append in order");
         }
+        sequence
+    }
 
+    fn assert_real_motion_semantics(sequence: &OpaqueMotionReceiptSequence) {
         let viewports = sequence
             .receipts()
             .iter()

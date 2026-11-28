@@ -25,30 +25,7 @@ fn materialized_floating_toolbar_accepts_a_new_opaque_family_after_a_real_frame(
         CommandChromeToolbar::new(),
         FloatingCommandToolbarVisibility::Visible,
     );
-    let mut adapter = EguiTextCommandSurfaceAdapter::with_text_raster_config(
-        crate::text_raster::PlatformTextRasterConfig::default(),
-    )
-    .expect("adapter");
-    let style = TextCommandSurfaceStyle::standard().expect("style");
-    let context = egui::Context::default();
-    let mut output = None;
-    crate::egui::run_ui_discard(
-        &context,
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(320.0, 180.0),
-            )),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            output =
-                Some(adapter.show_with_tab_strip(ui, &mut surface, &style, None, None, None, None));
-        },
-    );
-    output
-        .expect("real frame ran")
-        .expect("real frame materialized the floating toolbar");
+    materialize_floating_toolbar(&mut surface);
     assert!(surface.floating_toolbar().is_some());
 
     let family = CommandChromeFamilyId::new("host-floating-family-next");
@@ -64,4 +41,33 @@ fn materialized_floating_toolbar_accepts_a_new_opaque_family_after_a_real_frame(
             .command_family_id(),
         &family
     );
+}
+
+const FLOATING_TEST_VIEWPORT: egui::Vec2 = egui::vec2(320.0, 180.0);
+fn materialize_floating_toolbar(surface: &mut EguiTextCommandSurface) {
+    let mut adapter = EguiTextCommandSurfaceAdapter::with_text_raster_config(
+        crate::text_raster::PlatformTextRasterConfig::default(),
+    )
+    .expect("adapter");
+    let style = TextCommandSurfaceStyle::standard().expect("style");
+    let context = egui::Context::default();
+    let mut output = None;
+    crate::egui::run_ui_discard(
+        &context,
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                FLOATING_TEST_VIEWPORT,
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            output = Some(
+                adapter.show_with_tab_strip(ui, surface, &style, None, None, None, None, None),
+            );
+        },
+    );
+    output
+        .expect("real frame ran")
+        .expect("real frame materialized the floating toolbar");
 }

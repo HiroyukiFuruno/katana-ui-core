@@ -6,9 +6,7 @@ use super::types::{
     StatusBarPaintOperationKind, StatusBarPaintPlan, StatusBarPaintTexture, StatusBarRenderStyle,
 };
 use crate::egui::raster_extent::LogicalRasterExtent;
-use crate::molecule::{
-    ProgressMeterShape, StatusBar, StatusBarAction, StatusBarSegment, StatusBarSegmentAlignment,
-};
+use crate::molecule::{ProgressMeterShape, StatusBar, StatusBarSegment, StatusBarSegmentAlignment};
 use crate::render_model::{UiTextSpan, UiTextSpanStyle, UiTone};
 use crate::text_raster::PlatformTextRasterRequest;
 use sha2::{Digest, Sha256};
@@ -21,13 +19,13 @@ pub(super) const STATUS_ALIGNMENTS: [StatusBarSegmentAlignment; 3] = [
 ];
 
 pub(super) struct SegmentSnapshot {
-    id: String,
+    pub(super) id: String,
     label: String,
     accessibility: String,
     tone: UiTone,
-    interactive: bool,
+    pub(super) interactive: bool,
     icon: Option<String>,
-    tooltip: Option<String>,
+    pub(super) tooltip: Option<String>,
     progress: Option<ProgressSnapshot>,
 }
 struct ProgressSnapshot {
@@ -36,12 +34,12 @@ struct ProgressSnapshot {
     tone: UiTone,
 }
 impl SegmentSnapshot {
-    pub(super) fn single_message(message: String, accessibility: &str) -> Self {
+    pub(super) fn single_message(message: String, accessibility: &str, tone: UiTone) -> Self {
         Self {
             id: "single-message".into(),
             label: message,
             accessibility: accessibility.into(),
-            tone: UiTone::Neutral,
+            tone,
             interactive: false,
             icon: None,
             tooltip: None,
@@ -134,15 +132,7 @@ impl EguiStatusBarAdapter {
         status: &mut StatusBar,
     ) -> Result<(), EguiStatusBarError> {
         let label = self.elide_label(&segment.display_label(), style, bounds.width())?;
-        let response = ui.interact(
-            bounds,
-            self.id.with(&segment.id),
-            if segment.interactive {
-                egui::Sense::click()
-            } else {
-                egui::Sense::hover()
-            },
-        );
+        let response = self.interact_with_segment(ui, bounds, segment);
         self.segment_bounds
             .insert(segment.id.clone(), response.rect);
         publish_accessibility(
@@ -153,44 +143,8 @@ impl EguiStatusBarAdapter {
             &segment.id,
             segment.interactive,
         );
-        if segment.interactive {
-            let response_has_focus = response.has_focus();
-            let (pointer_within_bounds, accesskit_activation, keyboard_activation) =
-                ui.input(|input| {
-                    (
-                        input
-                            .pointer
-                            .interact_pos()
-                            .is_some_and(|position| bounds.contains(position)),
-                        input.has_accesskit_action_request(
-                            response.id,
-                            egui::accesskit::Action::Click,
-                        ),
-                        response_has_focus
-                            && (input.key_pressed(egui::Key::Enter)
-                                || input.key_pressed(egui::Key::Space)),
-                    )
-                });
-            if (response.clicked() && pointer_within_bounds)
-                || accesskit_activation
-                || keyboard_activation
-            {
-                out.events
-                    .extend(status.apply_action(&StatusBarAction::PressSegment {
-                        id: segment.id.clone(),
-                    }));
-            }
-        }
-        if let Some(tooltip) = segment.tooltip.as_deref() {
-            response.clone().on_hover_text(tooltip);
-            if response.hovered() && self.last_tooltip_segment.as_deref() != Some(&segment.id) {
-                out.events
-                    .extend(status.apply_action(&StatusBarAction::ShowTooltip {
-                        id: segment.id.clone(),
-                    }));
-                self.last_tooltip_segment = Some(segment.id.clone());
-            }
-        }
+        self.dispatch_segment_activation(ui, bounds, segment, &response, status, out);
+        self.track_segment_tooltip(segment, &response, status, out);
         if let Some(progress) = segment.progress.as_ref() {
             self.paint_progress(
                 ui,
@@ -202,11 +156,23 @@ impl EguiStatusBarAdapter {
                 paint_plan,
             );
         }
+        self.append_label_texture(ui, bounds, segment.tone, style, label, paint_plan)
+    }
+
+    fn append_label_texture(
+        &mut self,
+        ui: &egui::Ui,
+        bounds: egui::Rect,
+        tone: UiTone,
+        style: &StatusBarRenderStyle,
+        label: String,
+        paint_plan: &mut StatusBarPaintPlan,
+    ) -> Result<(), EguiStatusBarError> {
         if label.is_empty() {
             return Ok(());
         }
         let scale = ui.ctx().pixels_per_point();
-        let tone = StatusBarPaint::tone_color(segment.tone, style.neutral_text_rgba);
+        let tone = StatusBarPaint::tone_color(tone, style.neutral_text_rgba);
         let raster = self.text_rasterizer.rasterize(&PlatformTextRasterRequest {
             spans: UiTextSpan::emoji_marked_spans(
                 &label,

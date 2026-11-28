@@ -76,37 +76,7 @@ fn show_with_router_failure_returns_opaque_host_effect_error() {
 
 #[test]
 fn retain_with_lease_attaches_auxiliary_projection_lease_slots() {
-    let style = TextCommandSurfaceStyle::standard().expect("standard style");
-    let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
-        1,
-        b"aux-lease-target",
-        presentation(),
-        style,
-    )
-    .expect("token");
-    let status_bar = StatusBar::new("status for tests")
-        .segment(StatusBarSegment::new("seg-a", "single message"));
-    let diagnostics = DiagnosticsList::new("diagnostics for tests");
-
-    let mut root = EguiTextCommandSurfaceRootFactory::new()
-        .retain_with_lease(
-            EguiTextCommandSurfaceHostProjectionLease::new(token, |_context| Ok(None))
-                .with_status_diagnostics(
-                    StatusDiagnosticsProjectionLease::new()
-                        .with_status_bar(status_bar)
-                        .with_diagnostics_list(diagnostics),
-                )
-                .with_editor_viewport(
-                    EditorViewportProjectionLease::new(
-                        UiImageSurfaceProps::new("preview", 1, 1, vec![1, 2, 3, 255])
-                            .expect("preview"),
-                    )
-                    .with_split_ratio_percent(50)
-                    .expect("split ratio"),
-                ),
-        )
-        .expect("retain with aux leases");
-
+    let mut root = auxiliary_projection_root();
     let context = egui::Context::default();
     let mut output = None;
     let mut frame = None;
@@ -152,4 +122,39 @@ fn retain_with_lease_attaches_auxiliary_projection_lease_slots() {
         EguiTextCommandSurfaceRootFactoryError::from(attach_error),
         EguiTextCommandSurfaceRootFactoryError::OpaqueHostEffectRejected
     ));
+}
+
+const AUXILIARY_PREVIEW_RGBA: [u8; 4] = [1, 2, 3, 255];
+const AUXILIARY_SPLIT_RATIO: u8 = 50;
+fn auxiliary_projection_root() -> EguiTextCommandSurfaceHostRoot {
+    let style = TextCommandSurfaceStyle::standard().expect("standard style");
+    let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
+        1,
+        b"aux-lease-target",
+        presentation(),
+        style,
+    )
+    .expect("token");
+    let status_bar = StatusBar::new("status for tests")
+        .segment(StatusBarSegment::new("seg-a", "single message"));
+    let diagnostics = DiagnosticsList::new("diagnostics for tests");
+
+    EguiTextCommandSurfaceRootFactory::new()
+        .retain_with_lease(
+            EguiTextCommandSurfaceHostProjectionLease::new(token, |_context| Ok(None))
+                .with_status_diagnostics(
+                    StatusDiagnosticsProjectionLease::new()
+                        .with_status_bar(status_bar)
+                        .with_diagnostics_list(diagnostics),
+                )
+                .with_editor_viewport(
+                    EditorViewportProjectionLease::new(
+                        UiImageSurfaceProps::new("preview", 1, 1, AUXILIARY_PREVIEW_RGBA.to_vec())
+                            .expect("preview"),
+                    )
+                    .with_split_ratio_percent(AUXILIARY_SPLIT_RATIO)
+                    .expect("split ratio"),
+                ),
+        )
+        .expect("retain with aux leases")
 }

@@ -4,10 +4,12 @@ use super::super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::super::ui_tree_canvas_text_metrics::UiTreeTextMetrics;
 use super::super::ui_tree_canvas_text_role::UiTreeTextRoleRenderer;
 use super::super::ui_tree_canvas_types::UiTreeRenderArea;
-use katana_ui_core::render_model::{UiNode, UiTextSpan};
+use katana_ui_core::render_model::UiNode;
 
 #[path = "ui_tree_canvas_text_lines_decoration.rs"]
 mod line_decoration;
+#[path = "ui_tree_canvas_text_line_spans.rs"]
+mod span_draw;
 #[path = "ui_tree_canvas_text_span_style.rs"]
 mod span_style;
 #[path = "ui_tree_canvas_text_wrap.rs"]
@@ -16,12 +18,10 @@ mod text_wrap;
 mod wrap_state;
 
 use crate::visual::ui_tree_canvas_text_line_width::{
-    SpanTextRenderers, preserves_whitespace, span_line_width, span_part_width,
-    span_rich_text_style, span_visible_part_bounds,
+    SpanTextRenderers, preserves_whitespace, span_rich_text_style, span_visible_part_bounds,
 };
 pub(super) use line_decoration::underline_y_offset;
-use line_decoration::{TextDecorationLine, underline_part_bounds};
-use span_style::{draw_span_background, should_strikethrough, should_underline, span_color};
+use span_draw::draw_span_line;
 use text_wrap::UiTreeTextWrap;
 
 const STRIKETHROUGH_LINE_THICKNESS: usize = 1;
@@ -108,87 +108,16 @@ impl UiTreeTextLines {
             else {
                 continue;
             };
-            let line_bold = UiTreeTextRoleRenderer::line_bold(context.node, line_index);
-            let bold_line_storage;
-            let render_line = if line_bold {
-                bold_line_storage = line
-                    .iter()
-                    .cloned()
-                    .map(force_span_bold)
-                    .collect::<Vec<_>>();
-                bold_line_storage.as_slice()
-            } else {
-                line.as_slice()
-            };
-            let line_width =
-                span_line_width(renderers, render_line, context.metrics, preserve_whitespace);
-            let line_x = UiTreeTextRoleRenderer::line_x(
-                context.node,
+            draw_span_line(
+                canvas,
+                context,
+                renderers,
+                line,
                 x,
-                x,
-                context.area,
-                line_width,
                 line_index,
+                cursor_y,
+                preserve_whitespace,
             );
-            let mut cursor_x = line_x;
-            let mut rich_line = Vec::with_capacity(render_line.len());
-            let mut decorations = Vec::new();
-            for span in render_line {
-                let width = span_part_width(renderers, span, context.metrics, preserve_whitespace);
-                if let Some(background_x) = canvas_x(cursor_x) {
-                    draw_span_background(
-                        canvas,
-                        background_x,
-                        cursor_y,
-                        width,
-                        span.style,
-                        context.palette,
-                        context.metrics,
-                    );
-                }
-                let color = span_color(span, context.palette);
-                rich_line.push(rich_line_span(context, renderers, span, color));
-                if should_underline(span) {
-                    let (decoration_x, decoration_width) = underline_part_bounds(
-                        renderers,
-                        span,
-                        context.metrics,
-                        preserve_whitespace,
-                        context.node,
-                        width,
-                    );
-                    decorations.push(TextDecorationLine {
-                        x: cursor_x.saturating_add(decoration_x as isize),
-                        y: cursor_y
-                            .saturating_add(underline_y_offset(context.metrics, context.node)),
-                        width: decoration_width,
-                        color,
-                        thickness: underline_line_thickness(),
-                    });
-                }
-                if should_strikethrough(span) {
-                    let (decoration_x, decoration_width) = span_visible_part_bounds(
-                        renderers,
-                        span,
-                        context.metrics,
-                        preserve_whitespace,
-                    );
-                    decorations.push(TextDecorationLine {
-                        x: cursor_x.saturating_add(decoration_x as isize),
-                        y: cursor_y.saturating_add(context.metrics.strikethrough_offset),
-                        width: decoration_width,
-                        color,
-                        thickness: STRIKETHROUGH_LINE_THICKNESS,
-                    });
-                }
-                cursor_x += width as isize;
-            }
-            context
-                .renderer
-                .draw_rich_line_signed(canvas, &rich_line, line_x, cursor_y);
-            for decoration in decorations {
-                decoration.draw(canvas);
-            }
         }
     }
 
@@ -215,11 +144,6 @@ impl UiTreeTextLines {
         .len()
         .max(1)
     }
-}
-
-fn force_span_bold(mut span: UiTextSpan) -> UiTextSpan {
-    span.style.bold = true;
-    span
 }
 
 fn canvas_x(x: isize) -> Option<usize> {

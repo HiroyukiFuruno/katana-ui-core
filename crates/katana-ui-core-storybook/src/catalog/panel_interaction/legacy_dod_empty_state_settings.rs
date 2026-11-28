@@ -37,57 +37,59 @@ fn empty_state_report(option: EmptyStateSettingOption, state_id: &str) -> Settin
     }
 }
 
+const EMPTY_STATE_OPTIONS: &[EmptyStateSettingOption] = &[
+    EmptyStateSettingOption {
+        name: "empty_state.heading",
+        value_type: "String",
+        before: "No diagnostics",
+        after: "Empty project",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.body",
+        value_type: "String",
+        before: "mixed text",
+        after: "create a file",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.icon",
+        value_type: "String",
+        before: "none",
+        after: "search",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.illustration",
+        value_type: "String",
+        before: "none",
+        after: "folder",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.tone",
+        value_type: "EmptyStateTone",
+        before: "Accent",
+        after: "Danger",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.size",
+        value_type: "EmptyStateSize",
+        before: "Default",
+        after: "Large",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.alignment",
+        value_type: "EmptyStateAlignment",
+        before: "Center",
+        after: "Leading",
+    },
+    EmptyStateSettingOption {
+        name: "empty_state.actions",
+        value_type: "EmptyStateActions",
+        before: "Primary",
+        after: "Primary+Secondary",
+    },
+];
+
 fn empty_state_options() -> Vec<EmptyStateSettingOption> {
-    vec![
-        EmptyStateSettingOption {
-            name: "empty_state.heading",
-            value_type: "String",
-            before: "No diagnostics",
-            after: "Empty project",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.body",
-            value_type: "String",
-            before: "mixed text",
-            after: "create a file",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.icon",
-            value_type: "String",
-            before: "none",
-            after: "search",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.illustration",
-            value_type: "String",
-            before: "none",
-            after: "folder",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.tone",
-            value_type: "EmptyStateTone",
-            before: "Accent",
-            after: "Danger",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.size",
-            value_type: "EmptyStateSize",
-            before: "Default",
-            after: "Large",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.alignment",
-            value_type: "EmptyStateAlignment",
-            before: "Center",
-            after: "Leading",
-        },
-        EmptyStateSettingOption {
-            name: "empty_state.actions",
-            value_type: "EmptyStateActions",
-            before: "Primary",
-            after: "Primary+Secondary",
-        },
-    ]
+    EMPTY_STATE_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

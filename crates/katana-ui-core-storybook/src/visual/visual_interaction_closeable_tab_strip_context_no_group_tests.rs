@@ -1,6 +1,6 @@
 use super::dedicated_closeable_tab_strip;
-use super::visual_interaction_closeable_tab_strip_context_tests::{
-    click_open_context_command, closeable_state, open_tab_context_menu,
+use super::visual_interaction_closeable_tab_strip_context_support::{
+    active_tab, click_open_context_command, closeable_state, open_tab_context_menu,
 };
 
 #[test]
@@ -30,6 +30,37 @@ fn closeable_tab_strip_context_menu_without_existing_groups_uses_direct_new_grou
             .group_id
             .as_deref()
     );
+    Ok(())
+}
+
+#[test]
+fn closeable_tab_strip_context_support_reports_missing_tab_and_active_tab() -> Result<(), String> {
+    let mut state = closeable_state();
+    let error = open_tab_context_menu(&mut state, "missing.md")
+        .err()
+        .ok_or_else(|| "missing tab must fail".to_string())?;
+    assert_eq!("tab rect is missing for missing.md", error);
+    assert_eq!(
+        "scratch.md",
+        super::visual_interaction_closeable_tab_strip_context_support::active_tab(&state)?.id
+    );
+    Ok(())
+}
+
+#[test]
+fn closeable_tab_strip_context_support_reports_missing_active_tab_and_menu() -> Result<(), String> {
+    let mut missing_active = closeable_state();
+    missing_active.screen_state.tabs.active_tab_id = "missing".to_string();
+    let active_error = active_tab(&missing_active)
+        .err()
+        .ok_or_else(|| "missing active tab must fail".to_string())?;
+    assert_eq!("active tab is missing", active_error);
+
+    let mut missing_menu = closeable_state();
+    let menu_error = click_open_context_command(&mut missing_menu, 0)
+        .err()
+        .ok_or_else(|| "missing context menu must fail".to_string())?;
+    assert_eq!("context menu rect is missing", menu_error);
     Ok(())
 }
 

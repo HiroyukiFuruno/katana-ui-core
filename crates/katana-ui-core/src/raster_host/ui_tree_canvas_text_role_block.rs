@@ -221,25 +221,23 @@ mod tests {
     fn heading_code_and_quote_cover_border_depth_padding_and_hover_variants() {
         let palette = palette();
         let mut canvas = Canvas::new(WIDTH, HEIGHT, palette.background);
+        assert_heading_border_variants(&mut canvas, palette);
+        assert_code_border_variants(&mut canvas, palette);
+        assert_hovered_quote_variant(&mut canvas, palette);
+    }
+
+    fn assert_heading_border_variants(canvas: &mut Canvas, palette: UiTreeCanvasPalette) {
         let heading = UiNode::new(UiNodeKind::Text, "heading").text(UiTextProps {
             role: "heading".to_owned(),
             ..UiTextProps::default()
         });
         let heading_metrics = UiTreeTextMetrics::for_node(&heading);
-        draw_heading(
-            &mut canvas,
-            &heading,
-            4,
-            4,
-            area(),
-            palette,
-            heading_metrics,
-        );
+        draw_heading(canvas, &heading, 4, 4, area(), palette, heading_metrics);
         assert_eq!(0, canvas.non_background_pixels(palette.background));
 
         let heading = heading.border(UiBorder::solid(1, 0, "heading.border"));
         draw_heading(
-            &mut canvas,
+            canvas,
             &heading,
             4,
             4,
@@ -248,7 +246,9 @@ mod tests {
             UiTreeTextMetrics::for_node(&heading),
         );
         assert!(canvas.pixels().contains(&palette.selection));
+    }
 
+    fn assert_code_border_variants(canvas: &mut Canvas, palette: UiTreeCanvasPalette) {
         for common in [
             UiCommonProps::default(),
             UiCommonProps::default().border(UiBorder::solid(1, 0, "code.border")),
@@ -267,7 +267,7 @@ mod tests {
                 .common(common)
                 .height(UiDimension::Px(56));
             draw_code(
-                &mut canvas,
+                canvas,
                 &code,
                 4,
                 4,
@@ -278,7 +278,9 @@ mod tests {
         }
         assert!(canvas.pixels().contains(&palette.code_background));
         assert!(canvas.pixels().contains(&palette.muted_border));
+    }
 
+    fn assert_hovered_quote_variant(canvas: &mut Canvas, palette: UiTreeCanvasPalette) {
         let quote = UiNode::new(UiNodeKind::Text, "quote")
             .text(UiTextProps {
                 role: "blockquote".to_owned(),
@@ -300,7 +302,7 @@ mod tests {
                 ..UiInteractionState::default()
             });
         draw_quote(
-            &mut canvas,
+            canvas,
             &quote,
             4,
             4,

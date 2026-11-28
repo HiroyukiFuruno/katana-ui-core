@@ -1,6 +1,8 @@
 use super::*;
 use crate::render_model::UiRect;
 
+const OVERLAY_TREE_ANCHOR: egui::Pos2 = egui::pos2(10.0, 10.0);
+
 #[test]
 fn overlay_tree_with_no_entries_returns_empty_closed_surface() {
     let mut state = build_state();
@@ -10,49 +12,16 @@ fn overlay_tree_with_no_entries_returns_empty_closed_surface() {
         TabStripText::new("present"),
         TabStripMenuOperation::RequestClose,
     )];
-    let mut populated = None;
-    let mut output = context.run_ui(overlay_input(Vec::new()), |ui| {
-        populated = Some(
-            state
-                .render_overlay_tree(
-                    ui,
-                    &entries,
-                    "empty-transition",
-                    egui::pos2(10.0, 10.0),
-                    Vec::new(),
-                    &[],
-                )
-                .expect("populated overlay tree should render before removal"),
-        );
-    });
-    output.textures_delta.clear();
-    assert!(
-        populated
-            .expect("populated frame should produce an outcome")
-            .paint_plan
-            .surface_bounds
-            .width
-            > 0
+    let populated = render_tree(
+        &context,
+        &mut state,
+        &entries,
+        Vec::new(),
+        "empty-transition",
     );
+    assert!(populated.paint_plan.surface_bounds.width > 0);
 
-    let mut outcome = None;
-    let mut output = context.run_ui(overlay_input(Vec::new()), |ui| {
-        outcome = Some(
-            state
-                .render_overlay_tree(
-                    ui,
-                    &[],
-                    "empty-transition",
-                    egui::pos2(10.0, 10.0),
-                    Vec::new(),
-                    &[],
-                )
-                .expect("empty overlay tree should remain deterministic"),
-        );
-    });
-    output.textures_delta.clear();
-
-    let outcome = outcome.expect("overlay outcome should be produced");
+    let outcome = render_tree(&context, &mut state, &[], Vec::new(), "empty-transition");
     assert!(outcome.closed);
     assert_eq!(outcome.submenu_path, Vec::<usize>::new());
     assert_eq!(outcome.paint_plan.surface_bounds, UiRect::new(0, 0, 0, 0));
@@ -71,53 +40,21 @@ fn overlay_tree_opens_hovered_submenu_across_real_pointer_frames() {
             )),
     ];
     let context = egui::Context::default();
-    let mut first = None;
-    let mut output = context.run_ui(overlay_input(Vec::new()), |ui| {
-        first = Some(
-            state
-                .render_overlay_tree(
-                    ui,
-                    &entries,
-                    "submenu-tree",
-                    egui::pos2(10.0, 10.0),
-                    Vec::new(),
-                    &[],
-                )
-                .expect("initial submenu frame should render"),
-        );
-    });
-    output.textures_delta.clear();
-    let cursor = first_row_center(
-        &first
-            .expect("initial frame should produce a plan")
-            .paint_plan
-            .operations,
+    let first = render_tree(&context, &mut state, &entries, Vec::new(), "submenu-tree");
+    let cursor = first_row_center(&first.paint_plan.operations);
+    let pointer_moved = render_tree(
+        &context,
+        &mut state,
+        &entries,
+        vec![egui::Event::PointerMoved(cursor)],
+        "submenu-tree",
     );
-
-    let mut pointer_moved = None;
-    let mut output = context.run_ui(
-        overlay_input(vec![egui::Event::PointerMoved(cursor)]),
-        |ui| {
-            pointer_moved = Some(
-                state
-                    .render_overlay_tree(
-                        ui,
-                        &entries,
-                        "submenu-tree",
-                        egui::pos2(10.0, 10.0),
-                        Vec::new(),
-                        &[],
-                    )
-                    .expect("hovered submenu frame should render its child panel"),
-            );
-        },
-    );
-    output.textures_delta.clear();
-    assert!(pointer_moved.is_some());
-
-    let mut hovered = None;
-    let mut output = context.run_ui(
-        overlay_input(vec![
+    assert!(pointer_moved.paint_plan.surface_bounds.width > 0);
+    let hovered = render_tree(
+        &context,
+        &mut state,
+        &entries,
+        vec![
             egui::Event::PointerMoved(cursor),
             egui::Event::PointerButton {
                 pos: cursor,
@@ -131,25 +68,28 @@ fn overlay_tree_opens_hovered_submenu_across_real_pointer_frames() {
                 pressed: false,
                 modifiers: egui::Modifiers::NONE,
             },
-        ]),
-        |ui| {
-            hovered = Some(
-                state
-                    .render_overlay_tree(
-                        ui,
-                        &entries,
-                        "submenu-tree",
-                        egui::pos2(10.0, 10.0),
-                        Vec::new(),
-                        &[],
-                    )
-                    .expect("settled hover frame should render its child panel"),
-            );
-        },
+        ],
+        "submenu-tree",
     );
-    output.textures_delta.clear();
-
-    let hovered = hovered.expect("hover frame should produce a plan");
     assert_eq!(hovered.submenu_path, vec![0]);
     assert!(hovered.paint_plan.surface_bounds.width > OVERLAY_WIDTH_PX.round() as u32);
+}
+
+fn render_tree(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    entries: &[TabStripMenuEntry],
+    events: Vec<egui::Event>,
+    path: &str,
+) -> TabStripOverlayOutcome {
+    let mut outcome = None;
+    let mut output = context.run_ui(overlay_input(events), |ui| {
+        outcome = Some(
+            state
+                .render_overlay_tree(ui, entries, path, OVERLAY_TREE_ANCHOR, Vec::new(), &[])
+                .expect("overlay tree frame should render"),
+        );
+    });
+    output.textures_delta.clear();
+    outcome.expect("overlay tree frame should produce an outcome")
 }

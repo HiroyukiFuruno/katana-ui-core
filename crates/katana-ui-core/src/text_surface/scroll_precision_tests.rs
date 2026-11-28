@@ -13,6 +13,7 @@ const LINE_HEIGHT: u32 = 20;
 const LINE_ADVANCE: i32 = LINE_HEIGHT as i32;
 const CONTENT_COLUMNS: u32 = 5;
 const CONTENT_ROWS: u32 = 3;
+const FRACTIONAL_SCROLL_DELTA: f32 = 20.6;
 
 #[test]
 fn logical_pixel_json_round_trips_finite_and_nonfinite_bit_patterns()
@@ -53,7 +54,15 @@ fn relative_pixel_precision_nonfinite_rejection_and_visible_rows_are_kuc_facts()
     let viewport = UiRect::new(0, LINE_ADVANCE / 2, GRAPHEME_WIDTH * 2, LINE_HEIGHT);
     let mut surface = precision_surface(text);
     surface.synchronize_scroll_bounds(layout.content_bounds, viewport);
+    assert_visible_rows_are_stable(&mut surface, &layout, viewport);
+    assert_relative_scroll_requests_preserve_precision(&mut surface, &layout, viewport);
+}
 
+fn assert_visible_rows_are_stable(
+    surface: &mut TextSurface,
+    layout: &TextSurfaceLayout,
+    viewport: UiRect,
+) {
     let empty_surface = TextSurface::new(TextSurfaceProps::new(
         TextArea::new("empty-visible-rows"),
         Vec::new(),
@@ -72,7 +81,7 @@ fn relative_pixel_precision_nonfinite_rejection_and_visible_rows_are_kuc_facts()
         vec![0, 1],
         surface
             .frame_with_bounds(
-                &layout,
+                layout,
                 UiRect::new(0, 0, GRAPHEME_WIDTH * 2, LINE_HEIGHT),
                 viewport,
             )
@@ -86,17 +95,23 @@ fn relative_pixel_precision_nonfinite_rejection_and_visible_rows_are_kuc_facts()
         vec![0, 1],
         surface
             .frame_with_bounds(
-                &layout,
+                layout,
                 UiRect::new(0, 0, GRAPHEME_WIDTH * 2, LINE_HEIGHT),
                 viewport,
             )
             .visible_logical_rows
     );
+}
 
+fn assert_relative_scroll_requests_preserve_precision(
+    surface: &mut TextSurface,
+    layout: &TextSurfaceLayout,
+    viewport: UiRect,
+) {
     let mut presentation = TextSurfacePresentation::from_props(surface.props());
     presentation.scroll_request = Some(TextSurfaceScrollRequest::new(
         TextSurfaceScrollRequestToken::new("fractional"),
-        TextSurfaceScrollTarget::relative_pixels(0.0, 20.6),
+        TextSurfaceScrollTarget::relative_pixels(0.0, FRACTIONAL_SCROLL_DELTA),
         TextSurfaceScrollAlignment::Nearest,
     ));
     assert!(surface.synchronize_presentation(presentation));
@@ -109,7 +124,7 @@ fn relative_pixel_precision_nonfinite_rejection_and_visible_rows_are_kuc_facts()
                 scroll_y: 21,
             }
         )),
-        surface.resolve_controlled_scroll_request_with_scale(&layout, viewport, 2.0)
+        surface.resolve_controlled_scroll_request_with_scale(layout, viewport, 2.0)
     );
 
     let before = (surface.state().scroll_x, surface.state().scroll_y);
@@ -125,7 +140,7 @@ fn relative_pixel_precision_nonfinite_rejection_and_visible_rows_are_kuc_facts()
             token: TextSurfaceScrollRequestToken::new("nonfinite"),
             reason: TextSurfaceScrollRequestRejection::NonFiniteRelativePixels,
         }),
-        surface.resolve_controlled_scroll_request(&layout, viewport)
+        surface.resolve_controlled_scroll_request(layout, viewport)
     );
     assert_eq!(before, (surface.state().scroll_x, surface.state().scroll_y));
 }

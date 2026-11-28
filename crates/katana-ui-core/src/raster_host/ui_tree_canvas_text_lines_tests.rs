@@ -19,6 +19,10 @@ const STRIKE_COLOR: u32 = 0xcc6633;
 const RED_SHIFT: u32 = 16;
 const GREEN_SHIFT: u32 = 8;
 const CHANNEL_MASK: u32 = 0xff;
+const TEST_CANVAS_WIDTH: usize = 320;
+const TEST_CANVAS_HEIGHT: usize = 120;
+const TEST_START_Y: usize = 8;
+const TEST_SPAN_LOGICAL_Y: f32 = 48.0;
 
 #[path = "ui_tree_canvas_text_lines_bidi_decoration_tests.rs"]
 mod bidi_decoration_tests;
@@ -47,7 +51,7 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
     let palette = crate::raster_host::ui_tree_canvas_palette::UiTreeCanvasPalette::from_theme(
         &ThemeSnapshot::dark(),
     );
-    let mut canvas = Canvas::new(320, 120, TEST_BACKGROUND);
+    let mut canvas = Canvas::new(TEST_CANVAS_WIDTH, TEST_CANVAS_HEIGHT, TEST_BACKGROUND);
 
     UiTreeTextLines::draw_spans(
         &mut canvas,
@@ -66,7 +70,7 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
             metrics,
         },
         0,
-        8,
+        TEST_START_Y,
     );
     assert!(
         canvas
@@ -76,17 +80,26 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
         "bold alert span should draw visible pixels"
     );
 
-    let mut clipped = Canvas::new(320, 120, TEST_BACKGROUND);
+    assert_fully_clipped_span_is_not_painted(&renderer, &node, palette, metrics);
+}
+
+fn assert_fully_clipped_span_is_not_painted(
+    renderer: &TextRenderer,
+    node: &UiNode,
+    palette: crate::raster_host::ui_tree_canvas_palette::UiTreeCanvasPalette,
+    metrics: UiTreeTextMetrics,
+) {
+    let mut clipped = Canvas::new(TEST_CANVAS_WIDTH, TEST_CANVAS_HEIGHT, TEST_BACKGROUND);
     UiTreeTextLines::draw_spans(
         &mut clipped,
         UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
+            renderer,
+            code_renderer: renderer,
+            node,
             area: UiTreeRenderArea {
                 x: 0,
                 y: 0,
-                width: 320,
+                width: TEST_CANVAS_WIDTH,
                 height: 1,
                 scroll_y: metrics.line_height as f32,
             },
@@ -94,14 +107,13 @@ fn span_lines_cover_bold_and_clipped_rendering_paths() {
             metrics,
         },
         0,
-        8,
+        TEST_START_Y,
     );
     assert!(
         clipped
             .pixels()
             .iter()
-            .all(|pixel| *pixel == TEST_BACKGROUND),
-        "a fully clipped span line must not draw"
+            .all(|pixel| *pixel == TEST_BACKGROUND)
     );
 }
 
@@ -129,33 +141,7 @@ fn document_baseline_metrics_render_plain_and_spans_with_fractional_line_boxes()
     );
     let mut canvas = Canvas::new(320, 120, TEST_BACKGROUND);
 
-    UiTreeTextLines::draw_plain(
-        &mut canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area,
-            palette,
-            metrics,
-        },
-        0,
-        0,
-        8,
-    );
-    UiTreeTextLines::draw_spans_at_logical_y(
-        &mut canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area,
-            palette,
-            metrics,
-        },
-        0,
-        48.0,
-    );
+    draw_fractional_plain_and_spans(&renderer, &node, area, palette, metrics, &mut canvas);
 
     assert!(
         canvas
@@ -163,6 +149,43 @@ fn document_baseline_metrics_render_plain_and_spans_with_fractional_line_boxes()
             .iter()
             .any(|pixel| *pixel != TEST_BACKGROUND),
         "a fractional document line box must draw plain and span text"
+    );
+}
+
+fn draw_fractional_plain_and_spans(
+    renderer: &TextRenderer,
+    node: &UiNode,
+    area: UiTreeRenderArea,
+    palette: crate::raster_host::ui_tree_canvas_palette::UiTreeCanvasPalette,
+    metrics: UiTreeTextMetrics,
+    canvas: &mut Canvas,
+) {
+    UiTreeTextLines::draw_plain(
+        canvas,
+        UiTreeTextLineContext {
+            renderer,
+            code_renderer: renderer,
+            node,
+            area,
+            palette,
+            metrics,
+        },
+        0,
+        0,
+        TEST_START_Y,
+    );
+    UiTreeTextLines::draw_spans_at_logical_y(
+        canvas,
+        UiTreeTextLineContext {
+            renderer,
+            code_renderer: renderer,
+            node,
+            area,
+            palette,
+            metrics,
+        },
+        0,
+        TEST_SPAN_LOGICAL_Y,
     );
 }
 
@@ -194,19 +217,7 @@ fn fractional_logical_origin_quantizes_at_the_scaled_paint_boundary() {
     };
     let mut canvas = Canvas::new_scaled(160, 120, 2.0, TEST_BACKGROUND);
 
-    UiTreeTextLines::draw_spans_at_logical_y(
-        &mut canvas,
-        UiTreeTextLineContext {
-            renderer: &renderer,
-            code_renderer: &renderer,
-            node: &node,
-            area,
-            palette,
-            metrics,
-        },
-        0,
-        31.5,
-    );
+    fractional_tests::draw_fractional_span(&mut canvas, &renderer, &node, area, palette, metrics);
 
     assert_eq!(
         TEST_BACKGROUND,

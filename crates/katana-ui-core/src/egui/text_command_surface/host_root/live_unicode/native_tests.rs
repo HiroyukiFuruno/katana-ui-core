@@ -161,33 +161,26 @@ fn native_observations_reject_corrupted_private_metadata() {
 
     let mut missing_font = primary.clone();
     missing_font.font_identity.0 = None;
-    assert!(
-        missing_font
-            .native_observations(&control, &receipt, (0, "日本語".len()))
-            .is_err()
-    );
 
     let mut invalid_font = primary.clone();
     invalid_font.font_identity.0 = Some("invalid".into());
-    assert!(
-        invalid_font
-            .native_observations(&control, &receipt, (0, "日本語".len()))
-            .is_err()
-    );
 
     let mut missing_accesskit = primary.clone();
     missing_accesskit.accesskit = None;
-    assert!(
-        missing_accesskit
-            .native_observations(&control, &receipt, (0, "日本語".len()))
-            .is_err()
-    );
 
     let mut missing_node = primary.clone();
     missing_node.accesskit_node_id = None;
-    assert!(
-        missing_node
-            .native_observations(&control, &receipt, (0, "日本語".len()))
-            .is_err()
-    );
+    for (name, corrupted) in [
+        ("missing font", missing_font),
+        ("invalid font", invalid_font),
+        ("missing AccessKit", missing_accesskit),
+        ("missing node", missing_node),
+    ] {
+        assert!(
+            corrupted
+                .native_observations(&control, &receipt, (0, "日本語".len()))
+                .is_err(),
+            "must reject {name}"
+        );
+    }
 }

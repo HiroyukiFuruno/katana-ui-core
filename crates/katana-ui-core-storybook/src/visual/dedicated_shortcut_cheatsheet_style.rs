@@ -23,10 +23,10 @@ pub(super) fn filter_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>
 }
 
 pub(super) fn primary_row_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.shortcut_cheatsheet.hovered {
+    if scenario.screen_state.live.shortcut_cheatsheet.hovered {
         return common::TOKEN;
     }
-    if scenario.screen_state.shortcut_cheatsheet.focused {
+    if scenario.screen_state.live.shortcut_cheatsheet.focused {
         return common::SUCCESS;
     }
     if scenario.screen_state.has_widget_action()
@@ -52,7 +52,7 @@ pub(super) fn secondary_panel_fill(palette: &VisualPalette, scenario: ScenarioCo
 }
 
 pub(super) fn layout_rail_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.shortcut_cheatsheet.scroll_offset > 0 {
+    if scenario.screen_state.live.shortcut_cheatsheet.scroll_offset > 0 {
         return common::TOKEN;
     }
     if scenario.preset_index == ONE_COLUMN_PRESET_INDEX

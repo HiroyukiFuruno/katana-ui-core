@@ -27,6 +27,8 @@ pub struct DiagnosticsListOptions {
     pub sort_by: DiagnosticsSortBy,
     pub severity_filter: BTreeSet<DiagnosticSeverity>,
     pub wrap_error_navigation: bool,
+    #[serde(default)]
+    pub navigate_on_activation: bool,
     pub virtualization: Option<VirtualizationConfig>,
 }
 
@@ -38,6 +40,7 @@ impl Default for DiagnosticsListOptions {
             severity_filter: DiagnosticSeverity::all().into_iter().collect(),
             wrap_error_navigation: true,
             virtualization: None,
+            navigate_on_activation: false,
         }
     }
 }

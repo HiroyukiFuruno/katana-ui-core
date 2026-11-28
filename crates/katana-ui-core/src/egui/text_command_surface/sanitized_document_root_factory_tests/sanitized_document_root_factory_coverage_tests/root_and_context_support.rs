@@ -124,11 +124,7 @@ fn context_input(
         if capability {
             target.with_unit_capability(move || {
                 *calls.borrow_mut() += 1;
-                if reject {
-                    Err(())
-                } else {
-                    Ok(())
-                }
+                if reject { Err(()) } else { Ok(()) }
             })
         } else {
             target
@@ -159,4 +155,50 @@ fn context_input(
         SanitizedContextMenuProjection::default()
     };
     input(revision, b"context-document", "本文 日本語 ⭐️👩‍💻").with_context_projection(projection)
+}
+
+const COVERAGE_CONTEXT_OPEN_X: f32 = 20.0;
+const COVERAGE_CONTEXT_OPEN_Y: f32 = 12.0;
+fn coverage_open_context_menu(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+) -> (egui::FullOutput, super::SanitizedDocumentRootFrame) {
+    let (_, initial) = run_root_frame_events(
+        context,
+        root,
+        vec![egui::Event::PointerMoved(egui::Pos2::ZERO)],
+    );
+    let viewport = initial.output.evidence_text.record.frame.viewport_bounds;
+    let point = egui::pos2(
+        viewport.x as f32 + COVERAGE_CONTEXT_OPEN_X,
+        viewport.y as f32 + COVERAGE_CONTEXT_OPEN_Y,
+    );
+    let _ = run_root_frame_events(context, root, vec![egui::Event::PointerMoved(point)]);
+    let _ = run_root_frame_events(context, root, vec![secondary_button(point, true)]);
+    run_root_frame_events(context, root, vec![secondary_button(point, false)])
+}
+
+fn coverage_discard_root_frame(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    events: Vec<egui::Event>,
+) -> super::SanitizedDocumentRootFrame {
+    let mut frame = None;
+    crate::egui::run_ui_discard(
+        context,
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(SCREEN_WIDTH, SCREEN_HEIGHT),
+            )),
+            events,
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                frame = Some(root.show(ui).expect("root show succeeds"));
+            });
+        },
+    );
+    frame.expect("frame exists")
 }

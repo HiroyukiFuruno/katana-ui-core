@@ -159,13 +159,11 @@ fn compact_heading_2_dark_preview_keeps_readable_ink_origin() -> Result<(), Stri
         20,
     );
 
-    let (top, _) = vertical_non_background_bounds(&canvas, TEST_BACKGROUND)
-        .ok_or_else(|| "heading should draw text ink".to_string())?;
-    assert!(
-        top >= 26,
-        "dark preview heading ink must not be shifted upward into a crushed origin: top={top}"
-    );
-    Ok(())
+    assert_heading_origin(
+        &canvas,
+        TEST_BACKGROUND,
+        "dark preview heading ink must not be shifted upward into a crushed origin",
+    )
 }
 
 #[test]
@@ -213,11 +211,16 @@ fn compact_heading_2_light_preview_keeps_default_ink_origin() -> Result<(), Stri
         20,
     );
 
-    let (top, _) = vertical_non_background_bounds(&canvas, 0xffffff)
+    assert_heading_origin(
+        &canvas,
+        0xffffff,
+        "light preview heading ink must keep the existing KatanA reference origin",
+    )
+}
+
+fn assert_heading_origin(canvas: &Canvas, background: u32, message: &str) -> Result<(), String> {
+    let (top, _) = vertical_non_background_bounds(canvas, background)
         .ok_or_else(|| "heading should draw text ink".to_string())?;
-    assert!(
-        top >= 26,
-        "light preview heading ink must keep the existing KatanA reference origin: top={top}"
-    );
+    assert!(top >= 26, "{message}: top={top}");
     Ok(())
 }

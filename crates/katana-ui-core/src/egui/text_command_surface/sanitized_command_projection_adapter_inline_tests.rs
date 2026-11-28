@@ -42,48 +42,7 @@ fn maps_ordering_capability_and_dropdown_without_host_semantics() {
 
     let toolbar = CommandChromeToolbarPresentation::from(&projection);
 
-    assert_eq!(toolbar.groups.len(), 2);
-    assert_eq!(
-        toolbar
-            .groups
-            .iter()
-            .map(|group| group.label_model().map(String::as_str))
-            .collect::<Vec<_>>(),
-        [Some("first"), Some("second")]
-    );
-    assert_eq!(
-        toolbar
-            .actions
-            .iter()
-            .map(|action| action.label_model())
-            .collect::<Vec<_>>(),
-        ["main", "disabled by group"]
-    );
-    let main = &toolbar.actions[0];
-    assert_eq!(
-        main.tooltip_model().map(String::as_str),
-        Some("main tooltip")
-    );
-    assert_eq!(
-        main.accessibility_label_model().map(String::as_str),
-        Some("main access")
-    );
-    assert!(main.icon_model().is_some());
-    assert!(!main.disabled_model());
-    let dropdown = main.dropdown_model().expect("visible dropdown items map");
-    assert_eq!(
-        dropdown.trigger_model(),
-        CommandChromeDropdownTrigger::SplitSecondary
-    );
-    assert_eq!(
-        dropdown
-            .items()
-            .iter()
-            .map(|item| (item.label_model(), item.disabled_model()))
-            .collect::<Vec<_>>(),
-        [("first option", false), ("later option", true)]
-    );
-    assert!(toolbar.actions[1].disabled_model());
+    assert_mapped_toolbar_contract(&toolbar);
 }
 
 #[test]
@@ -159,4 +118,49 @@ fn unknown_host_command_remains_generic_without_semantic_switch() {
 
 fn target(value: &str) -> SanitizedCommandTarget {
     SanitizedCommandTarget::from_opaque_bytes(value.as_bytes())
+}
+
+fn assert_mapped_toolbar_contract(toolbar: &CommandChromeToolbarPresentation) {
+    assert_eq!(toolbar.groups.len(), 2);
+    assert_eq!(
+        toolbar
+            .groups
+            .iter()
+            .map(|group| group.label_model().map(String::as_str))
+            .collect::<Vec<_>>(),
+        [Some("first"), Some("second")]
+    );
+    assert_eq!(
+        toolbar
+            .actions
+            .iter()
+            .map(|action| action.label_model())
+            .collect::<Vec<_>>(),
+        ["main", "disabled by group"]
+    );
+    let main = &toolbar.actions[0];
+    assert_eq!(
+        main.tooltip_model().map(String::as_str),
+        Some("main tooltip")
+    );
+    assert_eq!(
+        main.accessibility_label_model().map(String::as_str),
+        Some("main access")
+    );
+    assert!(main.icon_model().is_some());
+    assert!(!main.disabled_model());
+    let dropdown = main.dropdown_model().expect("visible dropdown items map");
+    assert_eq!(
+        dropdown.trigger_model(),
+        CommandChromeDropdownTrigger::SplitSecondary
+    );
+    assert_eq!(
+        dropdown
+            .items()
+            .iter()
+            .map(|item| (item.label_model(), item.disabled_model()))
+            .collect::<Vec<_>>(),
+        [("first option", false), ("later option", true)]
+    );
+    assert!(toolbar.actions[1].disabled_model());
 }

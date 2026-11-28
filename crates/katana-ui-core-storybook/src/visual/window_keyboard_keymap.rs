@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn text_entry_keys_cover_letters_digits_symbols_and_commands() {
+    fn text_entry_keys_cover_letters() {
         let letters = [
             (Key::A, 'a'),
             (Key::B, 'b'),
@@ -231,7 +231,10 @@ mod tests {
                 Some(character.to_ascii_uppercase())
             );
         }
+    }
 
+    #[test]
+    fn text_entry_keys_cover_digits() {
         let digits = [
             (Key::Key0, Key::NumPad0, '0', ')'),
             (Key::Key1, Key::NumPad1, '1', '!'),
@@ -250,7 +253,10 @@ mod tests {
             assert_eq!(character_for_key(key, true), Some(shifted));
             assert_eq!(character_for_key(numpad, true), None);
         }
+    }
 
+    #[test]
+    fn text_entry_keys_cover_symbols() {
         let symbols = [
             (Key::Minus, '-', '_'),
             (Key::Equal, '=', '+'),
@@ -271,7 +277,10 @@ mod tests {
         assert_eq!(character_for_key(Key::NumPadDot, false), Some('.'));
         assert_eq!(character_for_key(Key::NumPadSlash, false), Some('/'));
         assert_eq!(character_for_key(Key::F1, false), None);
+    }
 
+    #[test]
+    fn text_entry_keys_cover_commands() {
         assert!(matches!(
             text_area_key(Key::Backspace, false),
             Some(TextAreaKey::Backspace)

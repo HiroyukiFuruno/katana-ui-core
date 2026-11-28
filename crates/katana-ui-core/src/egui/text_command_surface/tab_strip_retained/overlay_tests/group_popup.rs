@@ -1,35 +1,11 @@
 use super::*;
 use crate::egui::text_command_surface::TabStripTabCapabilities;
 
+const GROUP_POPUP_ANCHOR: egui::Pos2 = egui::pos2(10.0, 10.0);
+
 #[test]
 fn render_overlay_group_popup_submits_rename_when_text_is_entered() {
-    let rename_path = Rc::new(std::cell::RefCell::new(Vec::new()));
-    let projection = TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr"))
-        .group(
-            TabStripGroupDescriptor::new(
-                TabStripGroupTarget::from_opaque_bytes(b"group-popup"),
-                TabStripText::new("group"),
-            )
-            .capabilities(
-                TabStripGroupCapabilities::new()
-                    .menu_available(true)
-                    .renamable(true),
-            )
-            .popup(
-                TabStripGroupPopupPresentation::new()
-                    .rename_placeholder(TabStripText::new("rename group")),
-            ),
-        );
-    let mut state = build_state_from_lease(
-        TabStripProjectionLease::new(projection)
-            .with_proposal_port(RecordingPort::new(Rc::clone(&rename_path))),
-    );
-    state.overlay = TabStripOverlayState::GroupPopup {
-        path: "root-group-0".to_string(),
-        anchor: egui::pos2(10.0, 10.0),
-        submenu_path: Vec::new(),
-        rename: Some(Box::new(TabStripRenameDraft::new("before", "rename group"))),
-    };
+    let (mut state, rename_path) = rename_popup_state();
 
     let context = egui::Context::default();
     let mut warm_output = context.run_ui(egui::RawInput::default(), |ui| {
@@ -73,6 +49,40 @@ fn render_overlay_group_popup_submits_rename_when_text_is_entered() {
     assert!(matches!(state.overlay, TabStripOverlayState::Closed));
     let operations = rename_path.borrow();
     assert!(operations.contains(&TabStripProposalOperationClass::RenameGroup));
+}
+
+fn rename_popup_state() -> (
+    TabStripRetainedState,
+    Rc<std::cell::RefCell<Vec<TabStripProposalOperationClass>>>,
+) {
+    let rename_path = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let projection = TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr"))
+        .group(
+            TabStripGroupDescriptor::new(
+                TabStripGroupTarget::from_opaque_bytes(b"group-popup"),
+                TabStripText::new("group"),
+            )
+            .capabilities(
+                TabStripGroupCapabilities::new()
+                    .menu_available(true)
+                    .renamable(true),
+            )
+            .popup(
+                TabStripGroupPopupPresentation::new()
+                    .rename_placeholder(TabStripText::new("rename group")),
+            ),
+        );
+    let mut state = build_state_from_lease(
+        TabStripProjectionLease::new(projection)
+            .with_proposal_port(RecordingPort::new(Rc::clone(&rename_path))),
+    );
+    state.overlay = TabStripOverlayState::GroupPopup {
+        path: "root-group-0".to_string(),
+        anchor: GROUP_POPUP_ANCHOR,
+        submenu_path: Vec::new(),
+        rename: Some(Box::new(TabStripRenameDraft::new("before", "rename group"))),
+    };
+    (state, rename_path)
 }
 
 #[test]
@@ -168,8 +178,10 @@ fn render_overlay_group_popup_with_swatch_entries_renders_prefix_and_menu() {
     };
 
     let context = egui::Context::default();
-    let mut paint_plan = None;
-    let mut platform_output = context.run_ui(
+    let Some(plan) = render_overlay_frame(
+        &context,
+        &mut state,
+        &projection,
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -177,15 +189,8 @@ fn render_overlay_group_popup_with_swatch_entries_renders_prefix_and_menu() {
             )),
             ..Default::default()
         },
-        |ui| {
-            paint_plan = state
-                .render_overlay(ui, &projection)
-                .expect("group popup with swatch should render");
-        },
-    );
-    platform_output.textures_delta.clear();
-
-    let Some(plan) = paint_plan else {
+    )
+    .expect("group popup with swatch should render") else {
         panic!("expected overlay plan");
     };
     assert!(plan.surface_bounds.width > 0);
@@ -194,45 +199,24 @@ fn render_overlay_group_popup_with_swatch_entries_renders_prefix_and_menu() {
 
 #[test]
 fn render_overlay_propagates_real_missing_port_after_pointer_press_and_release() {
-    let entry = || {
-        TabStripMenuEntry::action(
-            TabStripText::new("close"),
-            TabStripText::new("close"),
-            TabStripMenuOperation::RequestClose,
-        )
-    };
-    let projection = || {
-        TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr")).tab(
-            TabStripTabDescriptor::new(
-                TabStripTabTarget::from_opaque_bytes(b"tab-with-missing-port-overlay"),
-                TabStripText::new("tab"),
-            )
-            .capabilities(TabStripTabCapabilities::new().closeable(true))
-            .context_menu(
-                crate::egui::text_command_surface::TabStripContextMenuPresentation::new()
-                    .entry(entry()),
-            ),
-        )
-    };
-    let mut state = build_state_from_lease(TabStripProjectionLease::new(projection()));
-    let projection = projection();
-    state.overlay = TabStripOverlayState::TabMenu {
-        path: "root-tab-0".to_owned(),
-        anchor: egui::pos2(10.0, 10.0),
-        submenu_path: Vec::new(),
-    };
+    let projection = missing_port_overlay_projection();
+    let mut state = build_state_from_lease(TabStripProjectionLease::new(
+        missing_port_overlay_projection(),
+    ));
+    open_missing_port_overlay(&mut state);
 
     let context = egui::Context::default();
-    let mut first = None;
-    let mut output = context.run_ui(overlay_input(Vec::new()), |ui| {
-        first = state
-            .render_overlay(ui, &projection)
-            .expect("initial overlay frame should render");
-    });
-    output.textures_delta.clear();
-    let pointer = first_overlay_row_center(&first.expect("initial overlay should remain open"));
+    let first = render_overlay_frame(&context, &mut state, &projection, overlay_input(Vec::new()))
+        .expect("initial overlay frame should render")
+        .expect("initial overlay should remain open");
+    let pointer = first_overlay_row_center(&first);
 
-    let mut output = context.run_ui(
+    settle_missing_port_overlay(&context, &mut state, &projection, pointer);
+
+    render_overlay_frame(
+        &context,
+        &mut state,
+        &projection,
         overlay_input(vec![
             egui::Event::PointerMoved(pointer),
             egui::Event::PointerButton {
@@ -242,32 +226,69 @@ fn render_overlay_propagates_real_missing_port_after_pointer_press_and_release()
                 modifiers: egui::Modifiers::NONE,
             },
         ]),
-        |ui| {
-            state
-                .render_overlay(ui, &projection)
-                .expect("pointer press should be retained until release")
-                .expect("overlay should remain open after press");
-        },
-    );
-    output.textures_delta.clear();
-
-    let mut observed = None;
-    let mut output = context.run_ui(
-        overlay_input(vec![
-            egui::Event::PointerMoved(pointer),
-            egui::Event::PointerButton {
-                pos: pointer,
-                button: egui::PointerButton::Primary,
-                pressed: false,
-                modifiers: egui::Modifiers::NONE,
-            },
-        ]),
-        |ui| observed = Some(state.render_overlay(ui, &projection)),
-    );
-    output.textures_delta.clear();
+    )
+    .expect("pointer press should be retained until release")
+    .expect("overlay should remain open after press");
 
     assert!(matches!(
-        observed.expect("release frame should execute the overlay"),
+        render_overlay_frame(
+            &context,
+            &mut state,
+            &projection,
+            overlay_input(vec![
+                egui::Event::PointerMoved(pointer),
+                egui::Event::PointerButton {
+                    pos: pointer,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE
+                },
+            ])
+        ),
         Err(TabStripRetainedError::MissingPort)
     ));
+}
+
+fn settle_missing_port_overlay(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    projection: &TabStripProjection,
+    pointer: egui::Pos2,
+) {
+    for _ in 0..2 {
+        render_overlay_frame(context, state, projection, overlay_input(Vec::new()))
+            .expect("overlay should remain open while settling");
+    }
+    assert!(
+        context
+            .layer_id_at(pointer)
+            .is_some_and(|layer| layer.order == egui::Order::Foreground)
+    );
+}
+
+fn missing_port_overlay_projection() -> TabStripProjection {
+    TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"corr")).tab(
+        TabStripTabDescriptor::new(
+            TabStripTabTarget::from_opaque_bytes(b"tab-with-missing-port-overlay"),
+            TabStripText::new("tab"),
+        )
+        .capabilities(TabStripTabCapabilities::new().closeable(true))
+        .context_menu(
+            crate::egui::text_command_surface::TabStripContextMenuPresentation::new().entry(
+                TabStripMenuEntry::action(
+                    TabStripText::new("close"),
+                    TabStripText::new("close"),
+                    TabStripMenuOperation::RequestClose,
+                ),
+            ),
+        ),
+    )
+}
+
+fn open_missing_port_overlay(state: &mut TabStripRetainedState) {
+    state.overlay = TabStripOverlayState::TabMenu {
+        path: "root-tab-0".to_owned(),
+        anchor: GROUP_POPUP_ANCHOR,
+        submenu_path: Vec::new(),
+    };
 }

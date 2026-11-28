@@ -1,8 +1,4 @@
-use super::targets::{
-    TEXT_SURFACE_CONTEXT_TARGET_ID, append_context_menu_targets, append_generic_targets,
-    append_search_targets, append_search_text_input_target, append_text_surface_context_target,
-    append_toolbar_targets, center, overlapping_enabled_bounds,
-};
+use super::targets::{TEXT_SURFACE_CONTEXT_TARGET_ID, center, overlapping_enabled_bounds};
 use super::types::{
     KucInteractionActionClass, KucInteractionLocator, KucInteractionLocatorError,
     KucInteractionRequestError, KucInteractionSelector, KucOpaqueClickContinuation,
@@ -29,60 +25,13 @@ impl KucInteractionLocator {
         output: &EguiTextCommandSurfaceOutput,
         bound_evidence: &BoundAccessKitEvidence,
     ) -> Self {
-        let mut targets = Vec::new();
-        let mut hidden = HashSet::new();
         let evidence = bound_evidence.matching_entries(context, root_identity);
-        if let Some(toolbar) = output.toolbar.as_ref() {
-            append_toolbar_targets(
-                &mut targets,
-                &toolbar.record,
-                KucInteractionActionClass::Toolbar,
-                evidence,
-            );
-            for item_id in &toolbar.record.hidden_item_ids {
-                hidden.insert((item_id.clone(), KucInteractionActionClass::DropdownItem));
-            }
-        }
-        if let Some(floating) = output
-            .floating
-            .as_ref()
-            .and_then(|value| value.record.as_ref())
-        {
-            append_toolbar_targets(
-                &mut targets,
-                &floating.toolbar,
-                KucInteractionActionClass::FloatingToolbar,
-                evidence,
-            );
-        }
+        let (targets, hidden) =
+            super::collection::LocatorTargetCollection::collect(output, evidence);
         let search_visible = output.search.is_some();
         let search_query_focused = output.search.as_ref().is_some_and(|search| {
             search.record.focused_target.as_deref() == Some(search.record.query.hit_target.as_str())
         });
-        if let Some(search) = output.search.as_ref() {
-            append_search_targets(&mut targets, &search.record, evidence);
-            append_search_text_input_target(&mut targets, &search.record, evidence);
-        }
-        if output.context_menu.is_some()
-            && output
-                .context_menu
-                .as_ref()
-                .is_none_or(|value| value.record.is_none())
-        {
-            append_text_surface_context_target(&mut targets, evidence);
-        }
-        if let Some(menu) = output
-            .context_menu
-            .as_ref()
-            .and_then(|value| value.record.as_ref())
-        {
-            append_context_menu_targets(&mut targets, menu, evidence);
-        }
-        append_generic_targets(&mut targets, evidence);
-        /* WHY: A current bound AccessKit target is authoritative over stale hidden metadata. */
-        for target in &targets {
-            hidden.remove(&(target.action_identity.clone(), target.action_class));
-        }
         Self {
             root_identity: root_identity.to_owned(),
             state_revision: context.state_revision(),
@@ -139,6 +88,24 @@ impl KucInteractionLocator {
     pub fn begin_search_trace(
         &self,
     ) -> Result<KucOpaqueSearchTraceContinuation, KucSearchTraceContinuationError> {
+        let request = self
+            .request_search_query_focus()
+            .map_err(|error| match error {
+                KucInteractionLocatorError::Missing => KucSearchTraceContinuationError::Unavailable,
+                other => KucSearchTraceContinuationError::Interaction(other),
+            })?;
+        Ok(KucOpaqueSearchTraceContinuation {
+            root_identity: self.root_identity.clone(),
+            frame_serial: self.frame_serial,
+            phase: SearchTracePhase::Focus(request),
+            applied: false,
+        })
+    }
+
+    /// Requests focus for the current KUC-owned search query input exactly once.
+    pub fn request_search_query_focus(
+        &self,
+    ) -> Result<KucOpaqueInteractionRequest, KucInteractionLocatorError> {
         let query = self
             .targets
             .iter()
@@ -146,20 +113,12 @@ impl KucInteractionLocator {
             .map(|target| target.action_identity.clone())
             .collect::<Vec<_>>();
         let [query] = query.as_slice() else {
-            return Err(KucSearchTraceContinuationError::Unavailable);
+            return Err(KucInteractionLocatorError::Missing);
         };
-        let request = self
-            .request(KucInteractionSelector::new(
-                query.clone(),
-                KucInteractionActionClass::TextInput,
-            ))
-            .map_err(KucSearchTraceContinuationError::Interaction)?;
-        Ok(KucOpaqueSearchTraceContinuation {
-            root_identity: self.root_identity.clone(),
-            frame_serial: self.frame_serial,
-            phase: SearchTracePhase::Focus(request),
-            applied: false,
-        })
+        self.request(KucInteractionSelector::new(
+            query.clone(),
+            KucInteractionActionClass::TextInput,
+        ))
     }
 
     pub fn request(
@@ -194,41 +153,44 @@ impl KucInteractionLocator {
         if target.disabled {
             return Err(KucInteractionLocatorError::Disabled);
         }
-        let point = center(target.evidence.bounds);
-        let modifiers = egui::Modifiers::default();
         Ok(KucOpaqueInteractionRequest {
             root_identity: self.root_identity.clone(),
             state_revision: self.state_revision,
             correlation_fingerprint: self.correlation_fingerprint.clone(),
-            events: vec![
-                egui::Event::PointerMoved(point),
-                egui::Event::PointerButton {
-                    pos: point,
-                    button: if selector.action_class
-                        == KucInteractionActionClass::TextSurfaceContextTarget
-                    {
-                        egui::PointerButton::Secondary
-                    } else {
-                        egui::PointerButton::Primary
-                    },
-                    pressed: true,
-                    modifiers,
-                },
-                egui::Event::PointerButton {
-                    pos: point,
-                    button: if selector.action_class
-                        == KucInteractionActionClass::TextSurfaceContextTarget
-                    {
-                        egui::PointerButton::Secondary
-                    } else {
-                        egui::PointerButton::Primary
-                    },
-                    pressed: false,
-                    modifiers,
-                },
-            ],
+            events: Self::pointer_request_events(selector.action_class, target.evidence.bounds),
             queued: false,
         })
+    }
+
+    fn pointer_request_events(
+        action_class: KucInteractionActionClass,
+        bounds: crate::render_model::UiRect,
+    ) -> Vec<egui::Event> {
+        let point = center(bounds);
+        let modifiers = egui::Modifiers::default();
+        vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::PointerButton {
+                pos: point,
+                button: if action_class == KucInteractionActionClass::TextSurfaceContextTarget {
+                    egui::PointerButton::Secondary
+                } else {
+                    egui::PointerButton::Primary
+                },
+                pressed: true,
+                modifiers,
+            },
+            egui::Event::PointerButton {
+                pos: point,
+                button: if action_class == KucInteractionActionClass::TextSurfaceContextTarget {
+                    egui::PointerButton::Secondary
+                } else {
+                    egui::PointerButton::Primary
+                },
+                pressed: false,
+                modifiers,
+            },
+        ]
     }
 
     pub fn begin_click(

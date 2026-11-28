@@ -27,7 +27,12 @@ fn hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "shortcut_combo_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=true"
-        && state.screen_state.runtime_structured.shortcut_combo.hovered
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .shortcut_combo
+            .hovered
         && body_pixel_diff > 0;
     scenario(
         SHORTCUT_COMBO_PAGE,
@@ -53,7 +58,12 @@ fn focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=true"
         && state.screen_state.is_button_focused()
-        && state.screen_state.runtime_structured.shortcut_combo.focused
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .shortcut_combo
+            .focused
         && body_pixel_diff > 0;
     scenario(
         SHORTCUT_COMBO_PAGE,
@@ -82,6 +92,7 @@ fn keyboard_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.state_label == "combo=Command+K"
         && state
             .screen_state
+            .live
             .runtime_structured
             .shortcut_combo
             .platform_preview_macos

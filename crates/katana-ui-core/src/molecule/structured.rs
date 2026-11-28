@@ -28,10 +28,12 @@ pub use diagnostics_list::{
     BulkFixSkipReason, DiagnosticAction, DiagnosticFixPreview, DiagnosticId, DiagnosticItem,
     DiagnosticKeyboardInput, DiagnosticLocation, DiagnosticSeverity, DiagnosticsGroup,
     DiagnosticsGroupBy, DiagnosticsList, DiagnosticsListAction, DiagnosticsListEvent,
-    DiagnosticsListOptions, DiagnosticsListPlanner, DiagnosticsListState, DiagnosticsSortBy,
-    DiagnosticsVisibleSnapshot,
+    DiagnosticsListOptions, DiagnosticsListPlanner, DiagnosticsListRenderSnapshot,
+    DiagnosticsListState, DiagnosticsSortBy, DiagnosticsVisibleSnapshot,
 };
 pub use dynamic_array_editor::{DynamicArrayEditorAction, DynamicArrayEditorEvent};
+#[cfg(feature = "egui")]
+pub(crate) use file_tree::FileTreeReadOnlyRow;
 pub use file_tree::{
     FileTree, FileTreeAction, FileTreeHitRect, FileTreeHitTarget, FileTreeHitTestInput,
     FileTreeItem, FileTreeState,
@@ -44,7 +46,7 @@ pub use search_control_strip::{
 };
 pub use source_address_strip::{
     SourceAddressAction, SourceAddressEntry, SourceAddressEvent, SourceAddressPresentation,
-    SourceAddressStrip, SourceAddressSubmission,
+    SourceAddressStrip, SourceAddressSubmission, SourceAddressSubmissionPolicy,
 };
 pub use startup_state_panel::{
     StartupState, StartupStatePanel, StartupStatePanelAction, StartupStatePanelEvent,

@@ -94,13 +94,13 @@ fn drag_and_drop_component_source_and_target_use_core_drag_contract() {
     assert_eq!("drag_start", state.screen_state.last_action);
     assert_eq!("drag_start", state.screen_state.last_event);
     assert_eq!("dragging=true", state.screen_state.state_label);
-    assert!(state.screen_state.drag_and_drop.is_dragging());
+    assert!(state.screen_state.live.drag_and_drop.is_dragging());
 
     assert!(apply_click(&mut state, target.x + 1, target.y + 1));
     assert_eq!("drop", state.screen_state.last_action);
     assert_eq!("drag_end(committed=true)", state.screen_state.last_event);
     assert_eq!("committed=true", state.screen_state.state_label);
-    assert!(state.screen_state.drag_and_drop.committed());
+    assert!(state.screen_state.live.drag_and_drop.committed());
 
     let after = render::render_storybook_canvas_with_screen_state(
         state.theme_id,
@@ -121,7 +121,7 @@ fn drag_and_drop_keyboard_cancel_routes_through_keyboard_drag_state() {
     assert_eq!("drag_keyboard_cancel", state.screen_state.last_action);
     assert_eq!("drag_end(committed=false)", state.screen_state.last_event);
     assert_eq!("committed=false", state.screen_state.state_label);
-    assert!(!state.screen_state.drag_and_drop.committed());
+    assert!(!state.screen_state.live.drag_and_drop.committed());
 }
 
 #[test]

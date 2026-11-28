@@ -209,8 +209,19 @@ fn rendered_selection_reports_visible_index_and_missing_selection_fallback() {
     ));
     let selected_tree = UiTree::new(selected);
 
-    let mut missing = DiagnosticsList::new("Diagnostics").item(item_with_fix("error-a"));
-    missing.apply_action(DiagnosticsListAction::Select(id("missing")));
+    let mut missing = DiagnosticsList::new("Diagnostics")
+        .item(item_with_fix("error-a"))
+        .item(item_without_fix("warning-a"));
+    assert!(
+        missing
+            .apply_action(DiagnosticsListAction::Select(id("missing")))
+            .is_empty()
+    );
+    assert!(missing.render_snapshot().state.selected_id.is_none());
+    missing.apply_action(DiagnosticsListAction::Select(id("warning-a")));
+    missing.apply_action(DiagnosticsListAction::SetSeverityFilter(
+        [DiagnosticSeverity::Error].into_iter().collect(),
+    ));
     let missing_tree = UiTree::new(missing);
 
     assert!(selected_tree.root().props().interaction.has_selection);

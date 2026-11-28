@@ -68,78 +68,45 @@ fn split_handle_routes_drag_and_keyboard_updates_through_the_real_egui_frame() {
     let mut lease = lease();
     let handle = egui::pos2(200.0, 50.0);
 
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::PointerMoved(handle)],
-            screen_rect: Some(body),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        Some(body),
+        vec![egui::Event::PointerMoved(handle)],
     );
 
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::PointerButton {
-                pos: handle,
-                button: egui::PointerButton::Primary,
-                pressed: true,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            screen_rect: Some(body),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        Some(body),
+        vec![layout_primary_button(handle, true)],
     );
     let before_drag = lease.split_ratio_percent;
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::PointerMoved(egui::pos2(240.0, 50.0))],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        None,
+        vec![egui::Event::PointerMoved(egui::pos2(240.0, 50.0))],
     );
     assert_ne!(lease.split_ratio_percent, before_drag);
 
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::PointerButton {
-                pos: egui::pos2(240.0, 50.0),
-                button: egui::PointerButton::Primary,
-                pressed: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        None,
+        vec![layout_primary_button(egui::pos2(240.0, 50.0), false)],
     );
     let before_keyboard = lease.split_ratio_percent;
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::Key {
-                key: egui::Key::ArrowLeft,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        None,
+        vec![layout_pressed_key(egui::Key::ArrowLeft)],
     );
     assert_eq!(lease.split_ratio_percent, before_keyboard - 1);
 }
@@ -151,59 +118,31 @@ fn split_handle_arrow_right_from_focused_handle_increments_ratio_in_real_egui_in
     let mut lease = lease();
     let handle = egui::pos2(200.0, 50.0);
 
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![egui::Event::PointerMoved(handle)],
-            screen_rect: Some(body),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        Some(body),
+        vec![egui::Event::PointerMoved(handle)],
     );
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            events: vec![
-                egui::Event::PointerButton {
-                    pos: handle,
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-                egui::Event::PointerButton {
-                    pos: handle,
-                    button: egui::PointerButton::Primary,
-                    pressed: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            screen_rect: Some(body),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        Some(body),
+        vec![
+            layout_primary_button(handle, true),
+            layout_primary_button(handle, false),
+        ],
     );
 
     let before_focus = lease.split_ratio_percent;
-    crate::egui::run_ui_discard(
+    render_layout_events(
         &context,
-        egui::RawInput {
-            screen_rect: Some(body),
-            events: vec![egui::Event::Key {
-                key: egui::Key::ArrowRight,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            let _ = layout(ui, body, &mut lease);
-        },
+        &mut lease,
+        body,
+        Some(body),
+        vec![layout_pressed_key(egui::Key::ArrowRight)],
     );
 
     assert_eq!(lease.split_ratio_percent, before_focus + 1);
@@ -228,4 +167,41 @@ fn preview_texture_is_freed_when_the_real_preview_identity_changes() {
         let _ = render_preview(ui, rect, &first, &mut texture, [0, 0, 0, 255]);
     });
     assert_ne!(texture.as_ref().expect("changed texture").1, old);
+}
+
+fn render_layout_events(
+    context: &egui::Context,
+    lease: &mut EditorViewportProjectionLease,
+    body: egui::Rect,
+    screen_rect: Option<egui::Rect>,
+    events: Vec<egui::Event>,
+) {
+    crate::egui::run_ui_discard(
+        context,
+        egui::RawInput {
+            screen_rect,
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let _ = layout(ui, body, lease);
+        },
+    );
+}
+fn layout_primary_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+fn layout_pressed_key(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
 }

@@ -1,9 +1,19 @@
 use super::*;
+use crate::egui::command_chrome::EguiCommandChromeDropdownItemFrame;
 use crate::molecule::RgbaColor;
 use crate::molecule::command_chrome::{
     CommandChromeDropdown, CommandChromeDropdownItem, CommandChromeDropdownTrigger,
 };
 use crate::theme::{FontFamily, FontToken};
+
+const DROPDOWN_FONT_SIZE_PX: f32 = 16.0;
+const DROPDOWN_FONT_WEIGHT: u16 = 400;
+const DROPDOWN_TEXT_RGBA: [u8; 4] = [230, 230, 230, 255];
+const RGBA_ALPHA_INDEX: usize = 3;
+const DROPDOWN_LINE_HEIGHT_PX: f32 = 24.0;
+const DROPDOWN_ICON_SIZE_PX: u32 = 16;
+const DROPDOWN_TEST_VIEWPORT_WIDTH: f32 = 200.0;
+const DROPDOWN_TEST_VIEWPORT_HEIGHT: f32 = 50.0;
 
 #[test]
 fn outside_pointer_respects_enabled_item_exclusions_and_pressed_state() {
@@ -51,40 +61,9 @@ fn item(bounds: UiRect, disabled: bool) -> EguiCommandChromeDropdownItemFrame {
 fn render_dropdown_items_maps_each_item_to_rendered_output() -> Result<(), String> {
     let context = egui::Context::default();
     let mut adapter = EguiCommandChromeAdapter::default();
-    let style = CommandChromeRasterStyle {
-        font: FontToken {
-            name: "system-ui".to_string(),
-            family: FontFamily::Proportional,
-            size: 16.0,
-            weight: 400,
-        },
-        text_color_rgba: [230, 230, 230, 255],
-        icon_color: RgbaColor::new(230, 230, 230, 255),
-        line_height_px: 24.0,
-        icon_size_px: 16,
-    };
     let dropdown = CommandChromeDropdown::new(CommandChromeDropdownTrigger::Primary)
         .item(CommandChromeDropdownItem::new("label-only", "Label"));
-
-    let mut output = None;
-    let mut frame_output = context.run_ui(
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(200.0, 50.0),
-            )),
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            output = Some(
-                render_dropdown_items(&mut adapter, ui, &dropdown, &style)
-                    .map_err(|error| error.to_string()),
-            );
-        },
-    );
-    frame_output.textures_delta.clear();
-
-    let rendered = output.expect("egui must execute the dropdown render")?;
+    let rendered = render_dropdown(&context, &mut adapter, &dropdown)?;
     assert_eq!(rendered.len(), 1);
     let first = &rendered[0];
     assert_eq!(first.item.id().as_str(), "label-only");
@@ -105,6 +84,51 @@ fn render_dropdown_items_maps_each_item_to_rendered_output() -> Result<(), Strin
     assert!(label.width >= 1);
     assert!(label.height >= 1);
     Ok(())
+}
+
+fn dropdown_render_style() -> CommandChromeRasterStyle {
+    CommandChromeRasterStyle {
+        font: FontToken {
+            name: "system-ui".to_string(),
+            family: FontFamily::Proportional,
+            size: DROPDOWN_FONT_SIZE_PX,
+            weight: DROPDOWN_FONT_WEIGHT,
+        },
+        text_color_rgba: DROPDOWN_TEXT_RGBA,
+        icon_color: RgbaColor::new(
+            DROPDOWN_TEXT_RGBA[0],
+            DROPDOWN_TEXT_RGBA[1],
+            DROPDOWN_TEXT_RGBA[2],
+            DROPDOWN_TEXT_RGBA[RGBA_ALPHA_INDEX],
+        ),
+        line_height_px: DROPDOWN_LINE_HEIGHT_PX,
+        icon_size_px: DROPDOWN_ICON_SIZE_PX,
+    }
+}
+
+fn render_dropdown(
+    context: &egui::Context,
+    adapter: &mut EguiCommandChromeAdapter,
+    dropdown: &CommandChromeDropdown,
+) -> Result<Vec<RenderedDropdownItem>, String> {
+    let mut output = None;
+    let mut frame_output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(DROPDOWN_TEST_VIEWPORT_WIDTH, DROPDOWN_TEST_VIEWPORT_HEIGHT),
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            output = Some(
+                render_dropdown_items(adapter, ui, dropdown, &dropdown_render_style())
+                    .map_err(|error| error.to_string()),
+            );
+        },
+    );
+    frame_output.textures_delta.clear();
+    output.expect("egui must execute the dropdown render")
 }
 
 fn run_pointer_outside(

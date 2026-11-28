@@ -51,15 +51,7 @@ pub(super) fn trace_style() -> TextCommandSurfaceStyle {
     };
     TextCommandSurfaceStyle {
         text_raster: TextSurfaceRasterStyle::new(font.clone(), TRACE_TEXT_COLOR, TRACE_LINE_HEIGHT),
-        text_paint: TextSurfacePaintStyle {
-            background_rgba: TRACE_BACKGROUND,
-            gutter_background_rgba: TRACE_GUTTER_BACKGROUND,
-            gutter_paints: Vec::new(),
-            selection_rgba: TRACE_SELECTION,
-            preedit_rgba: TRACE_PREEDIT,
-            caret_rgba: TRACE_CARET,
-            annotation_paints: Vec::new(),
-        },
+        text_paint: trace_paint(),
         chrome_raster: CommandChromeRasterStyle {
             font,
             text_color_rgba: TRACE_TEXT_COLOR,
@@ -88,21 +80,25 @@ pub(super) fn trace_style() -> TextCommandSurfaceStyle {
                 TRACE_TEXT_COLOR,
                 TRACE_LINE_HEIGHT,
             ),
-            input_paint: TextSurfacePaintStyle {
-                background_rgba: TRACE_BACKGROUND,
-                gutter_background_rgba: TRACE_GUTTER_BACKGROUND,
-                gutter_paints: Vec::new(),
-                selection_rgba: TRACE_SELECTION,
-                preedit_rgba: TRACE_PREEDIT,
-                caret_rgba: TRACE_CARET,
-                annotation_paints: Vec::new(),
-            },
+            input_paint: trace_paint(),
             input_width_px: SEARCH_INPUT_WIDTH_PX,
             input_height_px: SEARCH_INPUT_HEIGHT_PX,
             gap_px: SEARCH_GAP_PX,
             control_padding_px: SEARCH_CONTROL_PADDING_PX,
             active_control_rgba: TRACE_SELECTION,
         },
+    }
+}
+
+fn trace_paint() -> TextSurfacePaintStyle {
+    TextSurfacePaintStyle {
+        background_rgba: TRACE_BACKGROUND,
+        gutter_background_rgba: TRACE_GUTTER_BACKGROUND,
+        gutter_paints: Vec::new(),
+        selection_rgba: TRACE_SELECTION,
+        preedit_rgba: TRACE_PREEDIT,
+        caret_rgba: TRACE_CARET,
+        annotation_paints: Vec::new(),
     }
 }
 

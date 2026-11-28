@@ -15,86 +15,62 @@ pub(super) fn focus_at(state: &mut StorybookWindowState, x: usize, y: usize) -> 
 }
 
 pub(super) fn keyboard_activate(state: &mut StorybookWindowState) -> bool {
-    if state.selected_page == "checkbox" {
-        state
+    activate_basic_controls(state)
+        || activate_overlays_and_navigation(state)
+        || activate_misc_components(state)
+        || structured_operation::keyboard_activate(state)
+        || activate_button(state)
+}
+
+fn activate_basic_controls(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "checkbox" => state
             .screen_state
-            .register_checkbox_keyboard_toggle(state.preset_index == DISABLED_PRESET_INDEX);
-        return true;
-    }
-    if state.selected_page == "radio" {
-        state.screen_state.register_radio_keyboard_select();
-        return true;
-    }
-    if state.selected_page == "toggle" {
-        state
+            .register_checkbox_keyboard_toggle(state.preset_index == DISABLED_PRESET_INDEX),
+        "radio" => state.screen_state.register_radio_keyboard_select(),
+        "toggle" => state
             .screen_state
-            .register_toggle_keyboard_toggle(state.preset_index == DISABLED_PRESET_INDEX);
-        return true;
+            .register_toggle_keyboard_toggle(state.preset_index == DISABLED_PRESET_INDEX),
+        "slide-control" => state.screen_state.register_slide_keyboard_increment(),
+        "card" => state.screen_state.register_card_keyboard_activation(),
+        "list" => state.screen_state.register_list_keyboard_next(),
+        _ => return false,
     }
-    if state.selected_page == "slide-control" {
-        state.screen_state.register_slide_keyboard_increment();
-        return true;
-    }
-    if state.selected_page == "card" {
-        state.screen_state.register_card_keyboard_activation();
-        return true;
-    }
-    if state.selected_page == "list" {
-        state.screen_state.register_list_keyboard_next();
-        return true;
-    }
-    if state.selected_page == "breadcrumb" {
-        state.screen_state.register_breadcrumb_keyboard_next();
-        return true;
-    }
-    if state.selected_page == "context-menu" {
-        state.screen_state.register_context_menu_keyboard_select();
-        return true;
-    }
-    if state.selected_page == "menu" {
-        state.screen_state.register_menu_keyboard_open();
-        return true;
-    }
-    if state.selected_page == "menu-button" {
-        state
+    true
+}
+
+fn activate_overlays_and_navigation(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "breadcrumb" => state.screen_state.register_breadcrumb_keyboard_next(),
+        "context-menu" => state.screen_state.register_context_menu_keyboard_select(),
+        "menu" => state.screen_state.register_menu_keyboard_open(),
+        "menu-button" => state
             .screen_state
-            .register_menu_button_keyboard_open(state.preset_index == DISABLED_PRESET_INDEX);
-        return true;
-    }
-    if state.selected_page == "modal" {
-        return state.screen_state.register_modal_keyboard_escape();
-    }
-    if state.selected_page == "modal-overlay" {
-        state.screen_state.register_modal_overlay_keyboard_escape();
-        return true;
-    }
-    if state.selected_page == "toolbar" {
-        state.screen_state.register_toolbar_keyboard_activation();
-        return true;
-    }
-    if state.selected_page == "chip" {
-        state
+            .register_menu_button_keyboard_open(state.preset_index == DISABLED_PRESET_INDEX),
+        "modal" => return state.screen_state.register_modal_keyboard_escape(),
+        "modal-overlay" => state.screen_state.register_modal_overlay_keyboard_escape(),
+        "toolbar" => state.screen_state.register_toolbar_keyboard_activation(),
+        "chip" => state
             .screen_state
-            .register_chip_keyboard_dismiss(state.preset_index == CHIP_DISABLED_PRESET_INDEX);
-        return true;
+            .register_chip_keyboard_dismiss(state.preset_index == CHIP_DISABLED_PRESET_INDEX),
+        _ => return false,
     }
-    if state.selected_page == "accordion" {
-        state.screen_state.register_accordion_keyboard_toggle();
-        return true;
-    }
-    if state.selected_page == "code-diff" {
-        state.screen_state.register_code_diff_keyboard_expand();
-        return true;
-    }
-    if state.selected_page == "combo-box" {
-        state.screen_state.register_selection_action(
+    true
+}
+
+fn activate_misc_components(state: &mut StorybookWindowState) -> bool {
+    match state.selected_page {
+        "accordion" => state.screen_state.register_accordion_keyboard_toggle(),
+        "code-diff" => state.screen_state.register_code_diff_keyboard_expand(),
+        "combo-box" => state.screen_state.register_selection_action(
             crate::visual::selection_screen_state::SelectionScreenAction::ComboKeyboardSelect,
-        );
-        return true;
+        ),
+        _ => return false,
     }
-    if structured_operation::keyboard_activate(state) {
-        return true;
-    }
+    true
+}
+
+fn activate_button(state: &mut StorybookWindowState) -> bool {
     if !button_options::is_button_page(state.selected_page) {
         return false;
     }

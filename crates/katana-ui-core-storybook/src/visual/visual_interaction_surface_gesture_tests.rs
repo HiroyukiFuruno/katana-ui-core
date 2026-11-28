@@ -5,6 +5,10 @@ use katana_ui_core::interaction::{
 use katana_ui_core::render_model::{UiRect, UiStateId};
 
 const SURFACE: &str = "storybook-generic-surface";
+const NORMAL_SURFACE_X: i32 = 120;
+const NORMAL_SURFACE_Y: i32 = 80;
+const NORMAL_SURFACE_WIDTH: u32 = 640;
+const NORMAL_SURFACE_HEIGHT: u32 = 360;
 
 fn point(x: i32, y: i32) -> UiSurfacePoint {
     UiSurfacePoint::new(x, y)
@@ -12,15 +16,7 @@ fn point(x: i32, y: i32) -> UiSurfacePoint {
 
 #[test]
 fn normal_surface_drag_and_pinch_use_kuc_hit_coordinates_without_scroll_capture() {
-    let capabilities = UiSurfaceGestureCapabilities::default()
-        .pointer_pan(true)
-        .zoom(true);
-    let mut controller = UiSurfaceGestureController::new([UiGestureSurface::new(
-        SURFACE,
-        UiRect::new(120, 80, 640, 360),
-    )
-    .capabilities(capabilities)]);
-
+    let mut controller = normal_surface_controller();
     assert!(
         controller
             .apply(UiSurfaceGestureInput::PointerDown {
@@ -63,6 +59,22 @@ fn normal_surface_drag_and_pinch_use_kuc_hit_coordinates_without_scroll_capture(
             .captured,
         "normal document scrolling remains available unless explicitly captured"
     );
+}
+
+fn normal_surface_controller() -> UiSurfaceGestureController {
+    let capabilities = UiSurfaceGestureCapabilities::default()
+        .pointer_pan(true)
+        .zoom(true);
+    UiSurfaceGestureController::new([UiGestureSurface::new(
+        SURFACE,
+        UiRect::new(
+            NORMAL_SURFACE_X,
+            NORMAL_SURFACE_Y,
+            NORMAL_SURFACE_WIDTH,
+            NORMAL_SURFACE_HEIGHT,
+        ),
+    )
+    .capabilities(capabilities)])
 }
 
 #[test]

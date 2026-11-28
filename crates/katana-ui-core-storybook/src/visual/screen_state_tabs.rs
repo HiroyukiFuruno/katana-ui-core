@@ -340,11 +340,14 @@ mod tests {
             state.apply(TabsScreenAction::MoveActiveRight).event
         );
 
+        assert_scroll_focus_and_group_boundaries(&mut state);
+    }
+
+    fn assert_scroll_focus_and_group_boundaries(state: &mut TabsScreenState) {
         state.scroll_horizontal(1.0);
         assert_eq!(TAB_SCROLL_STEP_PX, state.scroll_x);
         state.scroll_horizontal(-1.0);
         assert_eq!(0, state.scroll_x);
-
         assert_eq!(
             "closeable_tab_focus_missing",
             state.focus_tab("missing").event

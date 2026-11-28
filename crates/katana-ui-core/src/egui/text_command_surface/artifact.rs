@@ -2,6 +2,8 @@
 
 use crate::egui::artifact_compositor::ArtifactPaintPlanRef;
 
+mod required_plans;
+
 use super::types::{EguiTextCommandSurfaceChild, EguiTextCommandSurfaceOutput};
 
 /// Typed rejection for an artifact order that does not match its child outputs.
@@ -111,105 +113,10 @@ impl EguiTextCommandSurfaceOutput {
     pub fn artifact_paint_plans(
         &self,
     ) -> Result<Vec<ArtifactPaintPlanRef<'_>>, EguiTextCommandSurfaceArtifactError> {
-        let mut plans = Vec::with_capacity(self.artifact_order().len());
-        for child in self.artifact_order() {
-            plans.push(match child {
-                EguiTextCommandSurfaceChild::SelectionDialog => ArtifactPaintPlanRef::TextSurface(
-                    &self
-                        .selection_dialog
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingSelectionDialog)?
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::TabStrip => ArtifactPaintPlanRef::TabStrip(
-                    &self
-                        .tab_strip
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingTabStrip)?
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::TabStripOverlay => ArtifactPaintPlanRef::TabStrip(
-                    self.tab_strip
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingTabStrip)?
-                        .overlay_paint_plan
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingTabStripOverlay)?,
-                ),
-                EguiTextCommandSurfaceChild::SourceAddress => ArtifactPaintPlanRef::SourceAddress(
-                    &self
-                        .source_address
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingSourceAddress)?
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::Text => {
-                    ArtifactPaintPlanRef::TextSurface(&self.text.artifact.paint_plan)
-                }
-                EguiTextCommandSurfaceChild::Preview => ArtifactPaintPlanRef::TextSurface(
-                    &self
-                        .preview
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingPreview)?
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::Toolbar => ArtifactPaintPlanRef::CommandChrome(
-                    &self
-                        .toolbar
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingToolbar)?
-                        .artifact
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::Search => ArtifactPaintPlanRef::CommandChrome(
-                    &self
-                        .search
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingSearch)?
-                        .artifact
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::Floating => {
-                    let floating = self
-                        .floating
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingFloating)?;
-                    let artifact = floating
-                        .artifact
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingFloatingPaintPlan)?;
-                    ArtifactPaintPlanRef::CommandChrome(&artifact.paint_plan)
-                }
-                EguiTextCommandSurfaceChild::ContextMenu => {
-                    let context_menu = self
-                        .context_menu
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingContextMenu)?;
-                    let artifact = context_menu
-                        .artifact
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingContextMenuPaintPlan)?;
-                    ArtifactPaintPlanRef::ContextMenu(&artifact.paint_plan)
-                }
-                EguiTextCommandSurfaceChild::StatusBar => ArtifactPaintPlanRef::StatusBar(
-                    &self
-                        .status_bar
-                        .as_ref()
-                        .ok_or(EguiTextCommandSurfaceArtifactError::MissingStatusBar)?
-                        .paint_plan,
-                ),
-                EguiTextCommandSurfaceChild::DiagnosticsList => {
-                    ArtifactPaintPlanRef::DiagnosticsList(
-                        &self
-                            .diagnostics_list
-                            .as_ref()
-                            .ok_or(EguiTextCommandSurfaceArtifactError::MissingDiagnosticsList)?
-                            .paint_plan,
-                    )
-                }
-            });
-        }
-        Ok(plans)
+        self.artifact_order()
+            .iter()
+            .map(|child| self.required_child_plan(child))
+            .collect()
     }
 }
 

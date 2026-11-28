@@ -26,127 +26,137 @@ impl UiSurfaceGestureController {
             UiSurfaceGestureInput::PointerDown {
                 pointer_id,
                 position,
-            } => {
-                let Some(surface) = self.hit_target(position) else {
-                    return UiSurfaceGestureOutcome::unhandled(None);
-                };
-                if self.active_pointer.is_some() {
-                    return UiSurfaceGestureOutcome::unhandled(Some(surface.target.clone()));
-                }
-                let target = surface.target.clone();
-                if !surface.capabilities.pointer_pan {
-                    return UiSurfaceGestureOutcome::unhandled(Some(target));
-                }
-                self.active_pointer = Some(ActivePointer {
-                    pointer_id,
-                    target: target.clone(),
-                    last: position,
-                });
-                handled(
-                    target,
-                    UiSurfaceGestureInput::PointerDown {
-                        pointer_id,
-                        position,
-                    },
-                    None,
-                )
-            }
+            } => self.pointer_down(pointer_id, position),
             UiSurfaceGestureInput::PointerMove {
                 pointer_id,
                 position,
-            } => {
-                let Some(active) = self
-                    .active_pointer
-                    .as_mut()
-                    .filter(|value| value.pointer_id == pointer_id)
-                else {
-                    return UiSurfaceGestureOutcome::unhandled(
-                        self.hit_target(position)
-                            .map(|surface| surface.target.clone()),
-                    );
-                };
-                let delta_x = (position.x - active.last.x) as f32;
-                let delta_y = (position.y - active.last.y) as f32;
-                active.last = position;
-                handled(
-                    active.target.clone(),
-                    UiSurfaceGestureInput::PointerMove {
-                        pointer_id,
-                        position,
-                    },
-                    Some(UiSurfaceGestureCommand::PanBy { delta_x, delta_y }),
-                )
-            }
+            } => self.pointer_move(pointer_id, position),
             UiSurfaceGestureInput::PointerUp {
                 pointer_id,
                 position,
-            } => self
-                .active_pointer
-                .take_if(|value| value.pointer_id == pointer_id)
-                .map_or_else(
-                    || {
-                        let target = self
-                            .hit_target(position)
-                            .map(|surface| surface.target.clone());
-                        UiSurfaceGestureOutcome::unhandled(target)
-                    },
-                    |active| {
-                        handled(
-                            active.target,
-                            UiSurfaceGestureInput::PointerUp {
-                                pointer_id,
-                                position,
-                            },
-                            None,
-                        )
-                    },
-                ),
+            } => self.pointer_up(pointer_id, position),
             UiSurfaceGestureInput::SmoothScroll {
                 position,
                 delta_x,
                 delta_y,
-            } => self
-                .resolve_capability(position, |capabilities| capabilities.smooth_scroll_pan)
-                .map_or_else(
-                    || {
-                        UiSurfaceGestureOutcome::unhandled(
-                            self.hit_target(position)
-                                .map(|surface| surface.target.clone()),
-                        )
-                    },
-                    |target| {
-                        handled(
-                            target,
-                            UiSurfaceGestureInput::SmoothScroll {
-                                position,
-                                delta_x,
-                                delta_y,
-                            },
-                            Some(UiSurfaceGestureCommand::PanBy { delta_x, delta_y }),
-                        )
-                    },
-                ),
-            UiSurfaceGestureInput::Zoom { multiplier, center } => {
-                let valid = multiplier.is_finite() && multiplier > 0.0;
-                self.resolve_capability(center, |capabilities| capabilities.zoom)
-                    .filter(|_| valid)
-                    .map_or_else(
-                        || {
-                            UiSurfaceGestureOutcome::unhandled(
-                                self.hit_target(center)
-                                    .map(|surface| surface.target.clone()),
-                            )
-                        },
-                        |target| {
-                            handled(
-                                target,
-                                UiSurfaceGestureInput::Zoom { multiplier, center },
-                                Some(UiSurfaceGestureCommand::ZoomBy { multiplier, center }),
-                            )
-                        },
-                    )
-            }
+            } => self.smooth_scroll(position, delta_x, delta_y),
+            UiSurfaceGestureInput::Zoom { multiplier, center } => self.zoom(multiplier, center),
         }
+    }
+
+    fn pointer_down(
+        &mut self,
+        pointer_id: u64,
+        position: UiSurfacePoint,
+    ) -> UiSurfaceGestureOutcome {
+        let Some(surface) = self.hit_target(position) else {
+            return UiSurfaceGestureOutcome::unhandled(None);
+        };
+        let target = surface.target.clone();
+        if self.active_pointer.is_some() || !surface.capabilities.pointer_pan {
+            return UiSurfaceGestureOutcome::unhandled(Some(target));
+        }
+        self.active_pointer = Some(ActivePointer {
+            pointer_id,
+            target: target.clone(),
+            last: position,
+        });
+        handled(
+            target,
+            UiSurfaceGestureInput::PointerDown {
+                pointer_id,
+                position,
+            },
+            None,
+        )
+    }
+
+    fn pointer_move(
+        &mut self,
+        pointer_id: u64,
+        position: UiSurfacePoint,
+    ) -> UiSurfaceGestureOutcome {
+        let Some(active) = self
+            .active_pointer
+            .as_mut()
+            .filter(|value| value.pointer_id == pointer_id)
+        else {
+            return self.unhandled_at(position);
+        };
+        let delta_x = (position.x - active.last.x) as f32;
+        let delta_y = (position.y - active.last.y) as f32;
+        active.last = position;
+        handled(
+            active.target.clone(),
+            UiSurfaceGestureInput::PointerMove {
+                pointer_id,
+                position,
+            },
+            Some(UiSurfaceGestureCommand::PanBy { delta_x, delta_y }),
+        )
+    }
+
+    fn pointer_up(&mut self, pointer_id: u64, position: UiSurfacePoint) -> UiSurfaceGestureOutcome {
+        self.active_pointer
+            .take_if(|value| value.pointer_id == pointer_id)
+            .map_or_else(
+                || self.unhandled_at(position),
+                |active| {
+                    handled(
+                        active.target,
+                        UiSurfaceGestureInput::PointerUp {
+                            pointer_id,
+                            position,
+                        },
+                        None,
+                    )
+                },
+            )
+    }
+
+    fn unhandled_at(&self, position: UiSurfacePoint) -> UiSurfaceGestureOutcome {
+        UiSurfaceGestureOutcome::unhandled(
+            self.hit_target(position)
+                .map(|surface| surface.target.clone()),
+        )
+    }
+
+    fn smooth_scroll(
+        &self,
+        position: UiSurfacePoint,
+        delta_x: f32,
+        delta_y: f32,
+    ) -> UiSurfaceGestureOutcome {
+        self.resolve_capability(position, |capabilities| capabilities.smooth_scroll_pan)
+            .map_or_else(
+                || self.unhandled_at(position),
+                |target| {
+                    handled(
+                        target,
+                        UiSurfaceGestureInput::SmoothScroll {
+                            position,
+                            delta_x,
+                            delta_y,
+                        },
+                        Some(UiSurfaceGestureCommand::PanBy { delta_x, delta_y }),
+                    )
+                },
+            )
+    }
+
+    fn zoom(&self, multiplier: f32, center: UiSurfacePoint) -> UiSurfaceGestureOutcome {
+        self.resolve_capability(center, |capabilities| capabilities.zoom)
+            .filter(|_| multiplier.is_finite() && multiplier > 0.0)
+            .map_or_else(
+                || self.unhandled_at(center),
+                |target| {
+                    handled(
+                        target,
+                        UiSurfaceGestureInput::Zoom { multiplier, center },
+                        Some(UiSurfaceGestureCommand::ZoomBy { multiplier, center }),
+                    )
+                },
+            )
     }
 
     pub fn apply_with_override(
@@ -342,20 +352,7 @@ mod tests {
             UiGestureSurface::new("pan", UiRect::new(30, 30, 10, 10))
                 .capabilities(UiSurfaceGestureCapabilities::default().pointer_pan(true)),
         ]);
-
-        let miss = controller.apply(UiSurfaceGestureInput::PointerDown {
-            pointer_id: 1,
-            position: UiSurfacePoint::new(0, 0),
-        });
-        assert_eq!(miss.target, None);
-        assert!(!miss.captured);
-
-        let no_pan = controller.apply(UiSurfaceGestureInput::PointerDown {
-            pointer_id: 2,
-            position: UiSurfacePoint::new(20, 30),
-        });
-        assert_eq!(no_pan.target, Some(UiStateId::new("surface")));
-        assert!(!no_pan.captured);
+        assert_fail_closed_pointer_down(&mut controller);
 
         let down = controller.apply(UiSurfaceGestureInput::PointerDown {
             pointer_id: 3,
@@ -397,6 +394,21 @@ mod tests {
             position: UiSurfacePoint::new(39, 38),
         });
         assert!(released.captured);
+    }
+
+    fn assert_fail_closed_pointer_down(controller: &mut UiSurfaceGestureController) {
+        let miss = controller.apply(UiSurfaceGestureInput::PointerDown {
+            pointer_id: 1,
+            position: UiSurfacePoint::new(0, 0),
+        });
+        assert_eq!(miss.target, None);
+        assert!(!miss.captured);
+        let no_pan = controller.apply(UiSurfaceGestureInput::PointerDown {
+            pointer_id: 2,
+            position: UiSurfacePoint::new(20, 30),
+        });
+        assert_eq!(no_pan.target, Some(UiStateId::new("surface")));
+        assert!(!no_pan.captured);
     }
 
     #[test]
@@ -481,17 +493,7 @@ mod tests {
         );
         assert!(!ignored_move.captured);
 
-        let moved = controller.apply(UiSurfaceGestureInput::PointerMove {
-            pointer_id: 1,
-            position: UiSurfacePoint::new(20, 30),
-        });
-        assert_eq!(
-            moved.command,
-            Some(UiSurfaceGestureCommand::PanBy {
-                delta_x: 0.0,
-                delta_y: 0.0
-            })
-        );
+        assert_zero_delta_move(&mut controller);
 
         let ignored_up = controller.apply_with_override(
             UiSurfaceGestureInput::PointerUp {
@@ -510,6 +512,20 @@ mod tests {
             kept_after_ignored_up.command,
             Some(UiSurfaceGestureCommand::PanBy {
                 delta_x: 20.0,
+                delta_y: 0.0
+            })
+        );
+    }
+
+    fn assert_zero_delta_move(controller: &mut UiSurfaceGestureController) {
+        let moved = controller.apply(UiSurfaceGestureInput::PointerMove {
+            pointer_id: 1,
+            position: UiSurfacePoint::new(20, 30),
+        });
+        assert_eq!(
+            moved.command,
+            Some(UiSurfaceGestureCommand::PanBy {
+                delta_x: 0.0,
                 delta_y: 0.0
             })
         );

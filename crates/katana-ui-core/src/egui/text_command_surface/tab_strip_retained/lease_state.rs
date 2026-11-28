@@ -1,3 +1,5 @@
+mod overlay;
+
 use super::support::{group_for_path, group_path_for_target};
 use super::tab_strip_projection_lease::TabStripGroupPopupPresentation;
 use super::{
@@ -217,13 +219,7 @@ impl TabStripRetainedState {
             }
             _ => None,
         };
-        let overlay_has_rename_editor = matches!(
-            &self.overlay,
-            TabStripOverlayState::GroupPopup {
-                rename: Some(_),
-                ..
-            }
-        );
+        let overlay_has_rename_editor = self.overlay_has_rename_editor();
         let invalid_tab_drag = self.drag.as_ref().is_some_and(|drag| {
             !tab_draggable_for_target(&projection, &drag.source).unwrap_or(false)
         });
@@ -248,27 +244,21 @@ impl TabStripRetainedState {
         self.active_reveal_pending = projection.scroll_presentation.request_active_reveal;
         self.projection = projection;
         self.port = port;
-        if let Some(target) = overlay_tab_target {
-            if let Some(path) = tab_path_for_target(&self.projection, &target) {
-                if let TabStripOverlayState::TabMenu { path: current, .. } = &mut self.overlay {
-                    *current = path;
-                }
-            } else {
-                self.overlay = TabStripOverlayState::Closed;
-            }
-        } else if let Some(target) = overlay_group_target {
-            if let Some(path) = group_path_for_target(&self.projection, &target)
-                && (!overlay_has_rename_editor
-                    || group_rename_presentation_for_target(&self.projection, &target).is_some())
-            {
-                if let TabStripOverlayState::GroupPopup { path: current, .. } = &mut self.overlay {
-                    *current = path;
-                }
-            } else {
-                self.overlay = TabStripOverlayState::Closed;
-            }
-        }
+        self.rebind_overlay(
+            overlay_tab_target,
+            overlay_group_target,
+            overlay_has_rename_editor,
+        );
         Ok(true)
+    }
+    fn overlay_has_rename_editor(&self) -> bool {
+        matches!(
+            &self.overlay,
+            TabStripOverlayState::GroupPopup {
+                rename: Some(_),
+                ..
+            }
+        )
     }
 }
 
@@ -360,15 +350,32 @@ mod tests {
         assert!(tab_draggable_for_target(&projection, &missing).is_none());
         assert!(tab_target_for_path(&projection, "root-group-9-tab-0").is_none());
 
+        assert_fallback_paths(
+            projection,
+            &root_tab,
+            &direct_tab,
+            &grandchild_tab,
+            &missing,
+        );
+
+        assert_collapsed_group_hides_draggable_tab(&direct_tab);
+    }
+    fn assert_fallback_paths(
+        projection: TabStripProjection,
+        root_tab: &TabStripTabTarget,
+        direct_tab: &TabStripTabTarget,
+        grandchild_tab: &TabStripTabTarget,
+        missing: &TabStripTabTarget,
+    ) {
         let mut fallback = projection;
         fallback.root_items.clear();
         assert_eq!(
-            tab_path_for_target(&fallback, &root_tab),
+            tab_path_for_target(&fallback, root_tab),
             Some("root-tab-0".to_owned())
         );
-        assert_eq!(tab_draggable_for_target(&fallback, &root_tab), Some(false));
+        assert_eq!(tab_draggable_for_target(&fallback, root_tab), Some(false));
         assert_eq!(
-            tab_draggable_for_target(&fallback, &grandchild_tab),
+            tab_draggable_for_target(&fallback, grandchild_tab),
             Some(false)
         );
         assert_eq!(
@@ -380,25 +387,26 @@ mod tests {
             Some(direct_tab.clone())
         );
         assert_eq!(
-            tab_path_for_target(&fallback, &direct_tab),
+            tab_path_for_target(&fallback, direct_tab),
             Some("root-group-0-tab-0".to_owned())
         );
-        assert_eq!(tab_draggable_for_target(&fallback, &direct_tab), Some(true));
+        assert_eq!(tab_draggable_for_target(&fallback, direct_tab), Some(true));
         assert_eq!(
-            tab_path_for_target(&fallback, &grandchild_tab),
+            tab_path_for_target(&fallback, grandchild_tab),
             Some("root-group-0-group-0-tab-0".to_owned())
         );
         assert!(tab_target_for_path(&fallback, "root-group-9-tab-0").is_none());
-        assert!(tab_path_for_target(&fallback, &missing).is_none());
-        assert!(tab_draggable_for_target(&fallback, &missing).is_none());
+        assert!(tab_path_for_target(&fallback, missing).is_none());
+        assert!(tab_draggable_for_target(&fallback, missing).is_none());
 
         fallback.root_items = vec![TabStripRootItem::Tab(usize::MAX)];
         assert!(tab_target_for_path(&fallback, "root-tab-0").is_none());
-        assert!(tab_path_for_target(&fallback, &root_tab).is_none());
-        assert!(tab_draggable_for_target(&fallback, &root_tab).is_none());
+        assert!(tab_path_for_target(&fallback, root_tab).is_none());
+        assert!(tab_draggable_for_target(&fallback, root_tab).is_none());
         fallback.root_items = vec![TabStripRootItem::Group(usize::MAX)];
-        assert!(tab_draggable_for_target(&fallback, &direct_tab).is_none());
-
+        assert!(tab_draggable_for_target(&fallback, direct_tab).is_none());
+    }
+    fn assert_collapsed_group_hides_draggable_tab(direct_tab: &TabStripTabTarget) {
         let collapsed =
             TabStripProjection::new(2, TabStripCorrelation::from_opaque_bytes(b"collapsed")).group(
                 TabStripGroupDescriptor::new(
@@ -411,6 +419,6 @@ mod tests {
                         .capabilities(TabStripTabCapabilities::new().draggable(true)),
                 ),
             );
-        assert!(tab_draggable_for_target(&collapsed, &direct_tab).is_none());
+        assert!(tab_draggable_for_target(&collapsed, direct_tab).is_none());
     }
 }

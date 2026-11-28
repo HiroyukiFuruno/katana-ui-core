@@ -4,6 +4,7 @@
 //! texture upload, input conversion, and accessibility projection stay here.
 
 mod closeable_tab_strip_adapter;
+mod measured_area;
 mod raster_extent;
 #[cfg(feature = "storybook-artifacts")]
 mod system;
@@ -14,6 +15,7 @@ pub mod artifact_compositor;
 pub mod command_chrome;
 pub mod context_menu;
 pub mod diagnostics_list;
+pub mod file_tree;
 #[cfg(feature = "storybook-artifacts")]
 mod full_root_artifact_writer;
 #[cfg(feature = "storybook-artifacts")]

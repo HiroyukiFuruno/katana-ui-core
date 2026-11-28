@@ -6,38 +6,43 @@ use crate::egui::text_command_surface::accesskit_evidence::AccessKitTargetClass;
 pub(crate) struct DiagnosticsAccessibility;
 
 impl DiagnosticsAccessibility {
-    pub(crate) fn accesskit_click_requested(ui: &egui::Ui, id: egui::Id) -> bool {
-        ui.input(|input| {
-            input.raw.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::AccessKitActionRequest(request)
-                        if request.target_tree == egui::accesskit::TreeId::ROOT
-                            && request.target_node == id.accesskit_id()
-                            && request.action == egui::accesskit::Action::Click
-                )
+    pub(crate) fn accesskit_click_requested(ui: &egui::Ui, response: &egui::Response) -> bool {
+        ui.is_enabled()
+            && response.enabled()
+            && ui.input(|input| {
+                input.raw.events.iter().any(|event| {
+                    matches!(
+                        event,
+                        egui::Event::AccessKitActionRequest(request)
+                            if request.target_tree == egui::accesskit::TreeId::ROOT
+                                && request.target_node == response.id.accesskit_id()
+                                && request.action == egui::accesskit::Action::Click
+                    )
+                })
             })
-        })
     }
 
     pub(crate) fn pointer_pressed_outside(ui: &egui::Ui, surface: egui::Rect) -> bool {
-        ui.input(|input| {
-            input.raw.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::PointerButton {
-                        button: egui::PointerButton::Primary,
-                        pressed: true,
-                        pos,
-                        ..
-                    } if !surface.contains(*pos)
-                )
+        ui.is_enabled()
+            && ui.input(|input| {
+                input.raw.events.iter().any(|event| {
+                    matches!(
+                        event,
+                        egui::Event::PointerButton {
+                            button: egui::PointerButton::Primary,
+                            pressed: true,
+                            pos,
+                            ..
+                        } if !surface.contains(*pos)
+                    )
+                })
             })
-        })
     }
 
     pub(crate) fn pointer_click_requested(ui: &egui::Ui, response: &egui::Response) -> bool {
-        response.clicked()
+        ui.is_enabled()
+            && response.enabled()
+            && response.clicked()
             && ui.input(|input| {
                 input.raw.events.iter().any(|event| {
                     matches!(
@@ -53,7 +58,7 @@ impl DiagnosticsAccessibility {
 
     pub(crate) fn publish_accessibility(
         ui: &egui::Ui,
-        id: egui::Id,
+        response: &egui::Response,
         rect: egui::Rect,
         label: &str,
         role: egui::accesskit::Role,
@@ -62,13 +67,13 @@ impl DiagnosticsAccessibility {
     ) {
         Self::publish_accessibility_with_enabled(
             ui,
-            id,
+            response.id,
             rect,
             label,
             role,
             target_identity,
             target_class,
-            true,
+            ui.is_enabled() && response.enabled(),
         );
     }
 
@@ -93,6 +98,8 @@ impl DiagnosticsAccessibility {
             });
             if enabled {
                 node.add_action(egui::accesskit::Action::Click);
+            } else {
+                node.set_disabled();
             }
         });
         crate::egui::text_command_surface::accesskit_evidence::record_custom(
@@ -123,6 +130,8 @@ impl DiagnosticsAccessibility {
             if scrollable {
                 node.add_action(egui::accesskit::Action::ScrollUp);
                 node.add_action(egui::accesskit::Action::ScrollDown);
+            } else {
+                node.set_disabled();
             }
         });
     }

@@ -5,6 +5,7 @@ use crate::molecule::{
 
 const NARROW_VIEWPORT_WIDTH: f32 = 120.0;
 const NARROW_VIEWPORT_HEIGHT: f32 = 60.0;
+const ALIGNMENT_TARGET_COUNT: usize = 3;
 
 fn narrow_input(events: Vec<egui::Event>) -> egui::RawInput {
     egui::RawInput {
@@ -57,6 +58,14 @@ fn long_alignment_groups_render_and_hit_test_in_non_overlapping_root_columns() {
             .get(id)
             .unwrap_or_else(|| panic!("{id} segment keeps an interaction target"))
     });
+    assert_non_overlapping_root_bounds(root, bounds);
+    assert_alignment_target_clicks(&context, &mut adapter, &mut status, bounds);
+}
+
+fn assert_non_overlapping_root_bounds(
+    root: crate::render_model::UiRect,
+    bounds: [egui::Rect; ALIGNMENT_TARGET_COUNT],
+) {
     for bounds in bounds {
         assert!(
             bounds.left() >= root.x as f32 && bounds.right() <= root.x as f32 + root.width as f32,
@@ -71,30 +80,23 @@ fn long_alignment_groups_render_and_hit_test_in_non_overlapping_root_columns() {
             );
         }
     }
+}
 
+fn assert_alignment_target_clicks(
+    context: &egui::Context,
+    adapter: &mut EguiStatusBarAdapter,
+    status: &mut StatusBar,
+    bounds: [egui::Rect; ALIGNMENT_TARGET_COUNT],
+) {
     for (id, position) in ["leading", "center", "trailing"]
         .into_iter()
         .zip(bounds.map(|rect| rect.center()))
     {
-        let click = vec![
-            egui::Event::PointerMoved(position),
-            egui::Event::PointerButton {
-                pos: position,
-                button: egui::PointerButton::Primary,
-                pressed: true,
-                modifiers: egui::Modifiers::NONE,
-            },
-            egui::Event::PointerButton {
-                pos: position,
-                button: egui::PointerButton::Primary,
-                pressed: false,
-                modifiers: egui::Modifiers::NONE,
-            },
-        ];
+        let click = pointer_click(position);
         let mut output = None;
-        crate::egui::run_ui_discard(&context, narrow_input(click), |ui| {
+        crate::egui::run_ui_discard(context, narrow_input(click), |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
-                output = Some(adapter.show(ui, &mut status).expect("status bar renders"));
+                output = Some(adapter.show(ui, status).expect("status bar renders"))
             });
         });
         assert_eq!(
@@ -102,6 +104,24 @@ fn long_alignment_groups_render_and_hit_test_in_non_overlapping_root_columns() {
             &[StatusBarEvent::SegmentPressed { id: id.to_owned() }]
         );
     }
+}
+
+fn pointer_click(position: egui::Pos2) -> Vec<egui::Event> {
+    vec![
+        egui::Event::PointerMoved(position),
+        egui::Event::PointerButton {
+            pos: position,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        },
+        egui::Event::PointerButton {
+            pos: position,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]
 }
 
 #[test]

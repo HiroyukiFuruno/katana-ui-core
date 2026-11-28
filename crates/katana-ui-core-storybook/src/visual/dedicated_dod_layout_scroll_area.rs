@@ -62,11 +62,11 @@ pub(super) fn scroll_area(
     y: usize,
 ) {
     let accent = if scenario.screen_state.has_settings_override()
-        || scenario.screen_state.scroll_area.hovered()
-        || scenario.screen_state.scroll_area.focused()
-        || scenario.screen_state.scroll_area.dragging()
-        || scenario.screen_state.scroll_area.resized()
-        || scenario.screen_state.scroll_area.offset_y() > 0
+        || scenario.screen_state.live.scroll_area.hovered()
+        || scenario.screen_state.live.scroll_area.focused()
+        || scenario.screen_state.live.scroll_area.dragging()
+        || scenario.screen_state.live.scroll_area.resized()
+        || scenario.screen_state.live.scroll_area.offset_y() > 0
     {
         common::SUCCESS
     } else {
@@ -222,7 +222,7 @@ fn row_gap_for(scenario: ScenarioContext<'_>) -> usize {
 }
 
 fn scroll_offset_for(scenario: ScenarioContext<'_>) -> usize {
-    let story_offset = scenario.screen_state.scroll_area.offset_y() as usize;
+    let story_offset = scenario.screen_state.live.scroll_area.offset_y() as usize;
     let scenario_offset = story_offset
         + scenario
             .panel_scroll
@@ -240,7 +240,7 @@ fn thumb_y_for(scenario: ScenarioContext<'_>) -> usize {
 }
 
 fn thumb_height_for(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.screen_state.scroll_area.resized() {
+    if scenario.screen_state.live.scroll_area.resized() {
         return m::PX_12;
     }
     if scenario.preset_index == SCROLLBAR_PRESET_INDEX {

@@ -182,7 +182,7 @@ fn source_address_keyboard_activation_ignores_enter_and_space_when_another_contr
         strip.set_history(vec![entry("history")]);
         strip.set_candidates(vec![entry("candidate")]);
         warm(&context, &mut adapter, &mut strip);
-        context.memory_mut(|memory| memory.request_focus(egui::Id::new("other-control")));
+        context.memory_mut(|memory| memory.request_focus(egui::Id::unique("other-control")));
 
         let output = render_with_input(&context, &mut adapter, &mut strip, keyboard_input(key));
 

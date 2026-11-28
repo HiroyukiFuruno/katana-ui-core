@@ -12,6 +12,18 @@ const BORDER_CELL_WIDTH: u32 = 20;
 const STATE_CELL_WIDTH: u32 = 5;
 const TEST_CELL_HEIGHT: u32 = 4;
 const BORDER_ROW_SPACING: usize = 5;
+const CLIPPED_CELL_WIDTH: u32 = 6;
+const CLIPPED_CELL_HEIGHT: u32 = 4;
+const CLIPPED_VIEWPORT_WIDTH: u32 = 10;
+const CLIPPED_VIEWPORT_HEIGHT: u32 = 4;
+const CLIPPED_AREA_WIDTH: usize = 4;
+const CLIPPED_AREA_HEIGHT: usize = 4;
+const NEGATIVE_CELL_WIDTH: u32 = 4;
+const NEGATIVE_CELL_HEIGHT: u32 = 3;
+const NEGATIVE_VIEWPORT_WIDTH: u32 = 8;
+const NEGATIVE_VIEWPORT_HEIGHT: u32 = 6;
+const CLIPPED_CANVAS_WIDTH: usize = 10;
+const CLIPPED_CANVAS_HEIGHT: usize = 10;
 
 #[test]
 fn grid_border_line_styles_keep_visual_weight_and_pattern_contracts() {
@@ -58,17 +70,21 @@ fn grid_border_line_styles_keep_visual_weight_and_pattern_contracts() {
         80,
     );
 
-    for index in 0..styles.len() {
-        assert_eq!(BORDER_COLOR, pixel_at(&canvas, 1, border_row(index)));
+    assert_border_style_rows(&canvas, styles.len());
+}
+
+fn assert_border_style_rows(canvas: &Canvas, style_count: usize) {
+    for index in 0..style_count {
+        assert_eq!(BORDER_COLOR, pixel_at(canvas, 1, border_row(index)));
     }
-    assert_eq!(BACKGROUND, pixel_at(&canvas, 2, border_row(0)));
-    assert_eq!(BACKGROUND, pixel_at(&canvas, 8, border_row(1)));
-    assert_eq!(BACKGROUND, pixel_at(&canvas, 7, border_row(2)));
-    assert_eq!(BACKGROUND, pixel_at(&canvas, 7, border_row(3)));
-    assert_eq!(BORDER_COLOR, pixel_at(&canvas, 1, border_row(10) + 1));
-    assert_eq!(BORDER_COLOR, pixel_at(&canvas, 1, border_row(11) + 2));
-    assert_eq!(BORDER_COLOR, pixel_at(&canvas, 1, border_row(12) + 2));
-    assert_eq!(BACKGROUND, pixel_at(&canvas, 1, border_row(12) + 1));
+    assert_eq!(BACKGROUND, pixel_at(canvas, 2, border_row(0)));
+    assert_eq!(BACKGROUND, pixel_at(canvas, 8, border_row(1)));
+    assert_eq!(BACKGROUND, pixel_at(canvas, 7, border_row(2)));
+    assert_eq!(BACKGROUND, pixel_at(canvas, 7, border_row(3)));
+    assert_eq!(BORDER_COLOR, pixel_at(canvas, 1, border_row(10) + 1));
+    assert_eq!(BORDER_COLOR, pixel_at(canvas, 1, border_row(11) + 2));
+    assert_eq!(BORDER_COLOR, pixel_at(canvas, 1, border_row(12) + 2));
+    assert_eq!(BACKGROUND, pixel_at(canvas, 1, border_row(12) + 1));
 }
 
 #[test]
@@ -101,9 +117,15 @@ fn grid_renderer_uses_viewport_and_color_fallbacks_for_selected_and_active_cells
 
 #[test]
 fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates() {
+    assert_clipped_grid_cell();
+    assert_negative_grid_cell_is_omitted();
+    assert_empty_grid_cell_is_omitted();
+}
+
+fn assert_clipped_grid_cell() {
     let visible = UiGridCell {
-        bounds: UiRect::new(0, 0, 6, 4),
-        clipped_bounds: UiRect::new(0, 0, 6, 4),
+        bounds: UiRect::new(0, 0, CLIPPED_CELL_WIDTH, CLIPPED_CELL_HEIGHT),
+        clipped_bounds: UiRect::new(0, 0, CLIPPED_CELL_WIDTH, CLIPPED_CELL_HEIGHT),
         appearance: UiGridCellAppearance {
             borders: UiGridCellBorders {
                 top: UiGridBorderSide::solid("#AA3311"),
@@ -116,8 +138,8 @@ fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates(
     let clipped = render_grid(
         UiGridProps {
             viewport: UiGridViewport {
-                width: 10,
-                height: 4,
+                width: CLIPPED_VIEWPORT_WIDTH,
+                height: CLIPPED_VIEWPORT_HEIGHT,
                 ..UiGridViewport::default()
             },
             show_grid_lines: false,
@@ -127,19 +149,21 @@ fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates(
         UiTreeRenderArea {
             x: 2,
             y: 2,
-            width: 4,
-            height: 4,
+            width: CLIPPED_AREA_WIDTH,
+            height: CLIPPED_AREA_HEIGHT,
             scroll_y: 0.0,
         },
-        10,
-        10,
+        CLIPPED_CANVAS_WIDTH,
+        CLIPPED_CANVAS_HEIGHT,
     );
     assert_eq!(BORDER_COLOR, pixel_at(&clipped, 5, 2));
     assert_eq!(BACKGROUND, pixel_at(&clipped, 6, 2));
+}
 
+fn assert_negative_grid_cell_is_omitted() {
     let negative = UiGridCell {
-        bounds: UiRect::new(-1, 0, 4, 3),
-        clipped_bounds: UiRect::new(-1, 0, 4, 3),
+        bounds: UiRect::new(-1, 0, NEGATIVE_CELL_WIDTH, NEGATIVE_CELL_HEIGHT),
+        clipped_bounds: UiRect::new(-1, 0, NEGATIVE_CELL_WIDTH, NEGATIVE_CELL_HEIGHT),
         appearance: UiGridCellAppearance {
             borders: UiGridCellBorders {
                 top: UiGridBorderSide::solid("#AA3311"),
@@ -152,8 +176,8 @@ fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates(
     let omitted = render_grid(
         UiGridProps {
             viewport: UiGridViewport {
-                width: 8,
-                height: 6,
+                width: NEGATIVE_VIEWPORT_WIDTH,
+                height: NEGATIVE_VIEWPORT_HEIGHT,
                 ..UiGridViewport::default()
             },
             show_grid_lines: false,
@@ -163,15 +187,17 @@ fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates(
         UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 8,
-            height: 6,
+            width: NEGATIVE_VIEWPORT_WIDTH as usize,
+            height: NEGATIVE_VIEWPORT_HEIGHT as usize,
             scroll_y: 0.0,
         },
-        8,
-        6,
+        NEGATIVE_VIEWPORT_WIDTH as usize,
+        NEGATIVE_VIEWPORT_HEIGHT as usize,
     );
     assert_eq!(0, omitted.non_background_pixels(BACKGROUND));
+}
 
+fn assert_empty_grid_cell_is_omitted() {
     let empty = render_grid(
         UiGridProps {
             show_grid_lines: false,
@@ -181,12 +207,12 @@ fn grid_renderer_clips_the_render_area_and_rejects_negative_clipped_coordinates(
         UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 8,
-            height: 6,
+            width: NEGATIVE_VIEWPORT_WIDTH as usize,
+            height: NEGATIVE_VIEWPORT_HEIGHT as usize,
             scroll_y: 0.0,
         },
-        8,
-        6,
+        NEGATIVE_VIEWPORT_WIDTH as usize,
+        NEGATIVE_VIEWPORT_HEIGHT as usize,
     );
     assert_eq!(0, empty.non_background_pixels(BACKGROUND));
 }

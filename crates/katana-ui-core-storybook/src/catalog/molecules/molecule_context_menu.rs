@@ -29,7 +29,7 @@ fn context_menu_story() -> StoryExample {
         .child(atom::Badge::new("settings: anchor / placement / item kind"))
         .child(atom::KeyCap::new("Cmd+C").platform("macos").combo("Cmd+C"));
     let target = menu.state_id().clone();
-    let logs = context_menu_logs(&mut menu, target);
+    let logs = context_menu_logs(&mut menu, &target);
     StoryCatalog::interactive_story("context-menu", menu, logs)
 }
 
@@ -61,8 +61,20 @@ fn context_menu_items() -> Vec<molecule::ContextMenuItem> {
 
 fn context_menu_logs(
     menu: &mut molecule::ContextMenu,
-    target: katana_ui_core::render_model::UiStateId,
+    target: &katana_ui_core::render_model::UiStateId,
 ) -> Vec<UiCallbackLog> {
+    let actions = context_menu_actions(menu);
+    context_menu_action_logs(target, actions)
+}
+
+fn context_menu_actions(
+    menu: &mut molecule::ContextMenu,
+) -> (
+    molecule::ContextMenuEvent,
+    molecule::ContextMenuEvent,
+    molecule::ContextMenuEvent,
+    molecule::ContextMenuEvent,
+) {
     let opened = menu.apply_context_action(&molecule::ContextMenuAction::Open {
         anchor: context_menu_anchor(),
     });
@@ -72,30 +84,42 @@ fn context_menu_logs(
         menu.apply_context_action(&molecule::ContextMenuAction::OpenSubmenu { path: vec![2] });
     let selected =
         menu.apply_context_action(&molecule::ContextMenuAction::Activate { path: vec![6] });
+    (opened, highlighted, submenu, selected)
+}
+
+fn context_menu_action_logs(
+    target: &katana_ui_core::render_model::UiStateId,
+    (opened, highlighted, submenu, selected): (
+        molecule::ContextMenuEvent,
+        molecule::ContextMenuEvent,
+        molecule::ContextMenuEvent,
+        molecule::ContextMenuEvent,
+    ),
+) -> Vec<UiCallbackLog> {
     vec![
         context_menu_log(
-            &target,
+            target,
             "context_menu_open",
             "open=false anchor=Pointer(192,128)",
             &opened,
             "open=true placement=BelowStart",
         ),
         context_menu_log(
-            &target,
+            target,
             "context_menu_highlight",
             "highlight=[] item_kind=Action",
             &highlighted,
             "highlight=[1]",
         ),
         context_menu_log(
-            &target,
+            target,
             "context_menu_submenu",
             "submenu=closed item_kind=Submenu",
             &submenu,
             "submenu=[2]",
         ),
         context_menu_log(
-            &target,
+            target,
             "context_menu_select",
             "command=pending",
             &selected,
@@ -129,15 +153,20 @@ fn context_menu_log(
 #[cfg(test)]
 mod tests {
     use super::context_menu_story;
-    use crate::catalog::StoryPresetLabels;
+    use crate::catalog::{StoryExample, StoryPresetLabels};
     use katana_ui_core::render_model::{UiContextMenuItemKind, UiNodeKind};
 
     #[test]
     fn context_menu_story_exposes_required_presets_items_and_logs() {
         let story = context_menu_story();
-        let props = story.tree.root().props();
-
         assert_eq!(UiNodeKind::ContextMenu, story.tree.root().kind());
+        assert_context_menu_presets();
+        assert_context_menu_item_kinds(&story);
+        assert_context_menu_item_affordances(&story);
+        assert_context_menu_logs(&story);
+    }
+
+    fn assert_context_menu_presets() {
         assert_eq!(
             &[
                 "編集器右クリック",
@@ -148,6 +177,10 @@ mod tests {
             ],
             StoryPresetLabels::for_page("context-menu")
         );
+    }
+
+    fn assert_context_menu_item_kinds(story: &StoryExample) {
+        let items = &story.tree.root().props().context_menu.items;
         for kind in [
             UiContextMenuItemKind::Action,
             UiContextMenuItemKind::Toggle,
@@ -156,23 +189,18 @@ mod tests {
             UiContextMenuItemKind::Section,
             UiContextMenuItemKind::Divider,
         ] {
-            assert!(props.context_menu.items.iter().any(|it| it.kind == kind));
+            assert!(items.iter().any(|it| it.kind == kind));
         }
-        assert!(
-            props
-                .context_menu
-                .items
-                .iter()
-                .any(|it| !it.leading_icon.is_empty())
-        );
-        assert!(
-            props
-                .context_menu
-                .items
-                .iter()
-                .any(|it| !it.shortcut.is_empty())
-        );
-        assert!(props.context_menu.items.iter().any(|it| it.disabled));
+    }
+
+    fn assert_context_menu_item_affordances(story: &StoryExample) {
+        let items = &story.tree.root().props().context_menu.items;
+        assert!(items.iter().any(|it| !it.leading_icon.is_empty()));
+        assert!(items.iter().any(|it| !it.shortcut.is_empty()));
+        assert!(items.iter().any(|it| it.disabled));
+    }
+
+    fn assert_context_menu_logs(story: &StoryExample) {
         assert!(
             story
                 .callback_logs

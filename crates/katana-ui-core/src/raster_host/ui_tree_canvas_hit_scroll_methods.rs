@@ -8,6 +8,9 @@ use super::{
 use crate::raster_host::ui_tree_canvas_hit_metrics::dimension_px;
 use crate::raster_host::ui_tree_canvas_scroll::auto_hover_text_child;
 
+#[path = "ui_tree_canvas_hit_scroll_collect.rs"]
+mod collect;
+
 impl UiTreeHostActionHitCollector<'_> {
     pub(super) fn scroll_area(&mut self, node: &UiNode, x: usize) {
         let viewport_top = self.y;
@@ -63,7 +66,30 @@ impl UiTreeHostActionHitCollector<'_> {
             height: content_height,
             scroll_y: 0.0,
         };
-        let mut content_collector = UiTreeHostActionHitCollector {
+        let mut content_collector =
+            self.scroll_content_collector(content_area, viewport_height, source_y);
+        content_collector.collect_visible_children(node, 0, source_y);
+        #[cfg(test)]
+        {
+            self.visited_node_count += content_collector.visited_node_count;
+        }
+        self.append_scroll_hits(
+            content_collector,
+            viewport_x,
+            viewport_y,
+            viewport_width,
+            viewport_height,
+            source_y,
+        );
+    }
+
+    fn scroll_content_collector(
+        &self,
+        content_area: UiTreeRenderArea,
+        viewport_height: usize,
+        source_y: f32,
+    ) -> Self {
+        UiTreeHostActionHitCollector {
             area: content_area,
             viewport_left_boundary: content_area.x,
             actions: self.actions.clone(),
@@ -81,52 +107,7 @@ impl UiTreeHostActionHitCollector<'_> {
             height_cache: MeasuredNodeHeightCache::default(),
             #[cfg(test)]
             visited_node_count: 0,
-        };
-        content_collector.collect_visible_children(node, 0, source_y);
-        #[cfg(test)]
-        {
-            self.visited_node_count += content_collector.visited_node_count;
         }
-        self.hits
-            .extend(content_collector.hits.into_iter().filter_map(|hit| {
-                clip_scroll_hit(
-                    hit,
-                    viewport_x,
-                    viewport_y,
-                    viewport_width,
-                    viewport_height,
-                    source_y,
-                )
-            }));
-        self.node_hits.extend(
-            content_collector
-                .node_hits
-                .into_iter()
-                .filter_map(|mut hit| {
-                    let action_hit = UiTreeHostActionHit {
-                        action: UiHostActionPlan::new(
-                            hit.node_id.clone(),
-                            katana_ui_core::render_model::UiHostActionSpec::command(
-                                "node-hit", "Node hit",
-                            ),
-                        ),
-                        rect: hit.rect,
-                        cursor: hit.cursor,
-                    };
-                    clip_scroll_hit(
-                        action_hit,
-                        viewport_x,
-                        viewport_y,
-                        viewport_width,
-                        viewport_height,
-                        source_y,
-                    )
-                    .map(|clipped| {
-                        hit.rect = clipped.rect;
-                        hit
-                    })
-                }),
-        );
     }
 
     fn collect_visible_children(&mut self, node: &UiNode, x: usize, source_y: f32) {

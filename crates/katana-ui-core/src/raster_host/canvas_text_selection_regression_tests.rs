@@ -1,4 +1,6 @@
 use super::Canvas;
+use crate::raster_host::{UiTreeCanvasRenderer, UiTreeRenderArea};
+use crate::theme::ThemeSnapshot;
 
 const BACKGROUND: u32 = 0x000000;
 const SELECTION: u32 = 0xff0000;
@@ -85,11 +87,6 @@ fn canvas_copy_keeps_separator_when_first_logical_fragment_is_unselected_or_clip
 
 #[test]
 fn canvas_copy_preserves_rendered_empty_endpoint_paragraphs_through_viewport_and_blit() {
-    use crate::atom::Text;
-    use crate::raster_host::{CanvasBlitRequest, UiTreeCanvasRenderer, UiTreeRenderArea};
-    use crate::render_model::UiTextSpan;
-    use crate::theme::ThemeSnapshot;
-
     let renderer = UiTreeCanvasRenderer::new(ThemeSnapshot::dark());
     let area = UiTreeRenderArea {
         x: 0,
@@ -98,6 +95,10 @@ fn canvas_copy_preserves_rendered_empty_endpoint_paragraphs_through_viewport_and
         height: 200,
         scroll_y: 0.0,
     };
+    assert_empty_endpoint_copy_contract(&renderer, area);
+}
+
+fn assert_empty_endpoint_copy_contract(renderer: &UiTreeCanvasRenderer, area: UiTreeRenderArea) {
     for separator in ["\r", "\n", "\r\n", "\u{2028}", "\u{2029}"] {
         for text in [
             format!("alpha{separator}"),
@@ -106,35 +107,53 @@ fn canvas_copy_preserves_rendered_empty_endpoint_paragraphs_through_viewport_and
             separator.to_owned(),
         ] {
             for spans in [false, true] {
-                let mut root = Text::new(&text).into();
-                if spans {
-                    root = Text::new(&text)
-                        .text_spans(vec![UiTextSpan::plain(&text)])
-                        .into();
-                }
-                let mut source = Canvas::new(320, 200, BACKGROUND);
-                renderer.render(&mut source, &root, area);
-                let viewport = source.viewport_y(0, 200, BACKGROUND);
-                let mut target = Canvas::new(320, 200, BACKGROUND);
-                target.blit_canvas(
-                    &viewport,
-                    CanvasBlitRequest {
-                        dest_x: 0,
-                        dest_y: 0,
-                        width: 320,
-                        height: 200,
-                        source_y: 0,
-                    },
-                );
-                for canvas in [&source, &viewport, &target] {
-                    assert_eq!(
-                        Some(text.clone()),
-                        canvas.copy_text_in_selection(Some((0, 0)), Some((319, 199))),
-                        "spans={spans}, text={text:?}"
-                    );
-                }
+                assert_empty_endpoint_copy_variant(renderer, area, &text, spans);
             }
         }
+    }
+}
+
+fn assert_empty_endpoint_copy_variant(
+    renderer: &UiTreeCanvasRenderer,
+    area: UiTreeRenderArea,
+    text: &str,
+    spans: bool,
+) {
+    use crate::atom::Text;
+    use crate::raster_host::CanvasBlitRequest;
+    use crate::render_model::UiTextSpan;
+
+    const CANVAS_WIDTH: usize = 320;
+    const CANVAS_HEIGHT: usize = 200;
+    const SELECTION_END_X: usize = 319;
+    const SELECTION_END_Y: usize = 199;
+
+    let mut root = Text::new(text).into();
+    if spans {
+        root = Text::new(text)
+            .text_spans(vec![UiTextSpan::plain(text)])
+            .into();
+    }
+    let mut source = Canvas::new(CANVAS_WIDTH, CANVAS_HEIGHT, BACKGROUND);
+    renderer.render(&mut source, &root, area);
+    let viewport = source.viewport_y(0, CANVAS_HEIGHT, BACKGROUND);
+    let mut target = Canvas::new(CANVAS_WIDTH, CANVAS_HEIGHT, BACKGROUND);
+    target.blit_canvas(
+        &viewport,
+        CanvasBlitRequest {
+            dest_x: 0,
+            dest_y: 0,
+            width: CANVAS_WIDTH,
+            height: CANVAS_HEIGHT,
+            source_y: 0,
+        },
+    );
+    for canvas in [&source, &viewport, &target] {
+        assert_eq!(
+            Some(text.to_owned()),
+            canvas.copy_text_in_selection(Some((0, 0)), Some((SELECTION_END_X, SELECTION_END_Y)),),
+            "spans={spans}, text={text:?}"
+        );
     }
 }
 

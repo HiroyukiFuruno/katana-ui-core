@@ -57,13 +57,25 @@ fn text_on_hidpi_canvas_has_more_anti_aliased_pixels_than_nearest_scaled_1x_canv
     );
 
     let scaled_from_logical = scale_nearest(&logical, 2);
-    let antialias_hidpi = antialias_pixel_count_for_colors(&scaled, HI_DPI_BACKGROUND, HI_DPI_TEXT);
-    let antialias_nearest =
-        antialias_pixel_count_for_colors(&scaled_from_logical, HI_DPI_BACKGROUND, HI_DPI_TEXT);
-    let avg_alpha_hidpi =
-        average_alpha_for_antialias_pixels(&scaled, HI_DPI_BACKGROUND, HI_DPI_TEXT);
+    assert_hidpi_antialias_advantage(
+        &scaled,
+        &scaled_from_logical,
+        HI_DPI_BACKGROUND,
+        HI_DPI_TEXT,
+    );
+}
+
+fn assert_hidpi_antialias_advantage(
+    scaled: &Canvas,
+    scaled_from_logical: &Canvas,
+    background: u32,
+    text: u32,
+) {
+    let antialias_hidpi = antialias_pixel_count_for_colors(scaled, background, text);
+    let antialias_nearest = antialias_pixel_count_for_colors(scaled_from_logical, background, text);
+    let avg_alpha_hidpi = average_alpha_for_antialias_pixels(scaled, background, text);
     let avg_alpha_nearest =
-        average_alpha_for_antialias_pixels(&scaled_from_logical, HI_DPI_BACKGROUND, HI_DPI_TEXT);
+        average_alpha_for_antialias_pixels(scaled_from_logical, background, text);
     let differing_pixels = scaled
         .pixels()
         .iter()
@@ -77,12 +89,8 @@ fn text_on_hidpi_canvas_has_more_anti_aliased_pixels_than_nearest_scaled_1x_canv
         "both render paths should produce anti-aliased pixels"
     );
     assert!(
-        antialias_intensity_levels_count(&scaled, HI_DPI_BACKGROUND, HI_DPI_TEXT)
-            > antialias_intensity_levels_count(
-                &scaled_from_logical,
-                HI_DPI_BACKGROUND,
-                HI_DPI_TEXT,
-            ),
+        antialias_intensity_levels_count(scaled, background, text)
+            > antialias_intensity_levels_count(scaled_from_logical, background, text,),
         "hidpi rendering should expose a finer anti-aliased intensity spread than nearest scaling"
     );
     assert_ne!(

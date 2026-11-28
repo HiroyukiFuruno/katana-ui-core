@@ -4,8 +4,17 @@ use super::{
     StorybookWindowRun,
 };
 
+const EXPECTED_WINDOW_FRAME_COUNT: usize = 3;
+
 #[test]
 fn runtime_and_window_reports_include_every_field() {
+    assert_runtime_and_window_summaries();
+    assert_keyboard_report_contract();
+    assert_mouse_trace_report_contract();
+    assert_dependency_report_contract();
+}
+
+fn assert_runtime_and_window_summaries() {
     let runtime = StorybookRuntimeReport {
         state_reflected: true,
         overlay_rendered: false,
@@ -14,15 +23,21 @@ fn runtime_and_window_reports_include_every_field() {
     };
     assert!(runtime.summary().contains("state_reflected=true"));
     let window = StorybookWindowRun {
-        frames: 3,
+        frames: EXPECTED_WINDOW_FRAME_COUNT,
         modal_window_opened: true,
         same_display: true,
         frontmost: false,
         state_reflected: true,
         overlay_rendered: false,
     };
-    assert!(window.summary().contains("frames=3"));
+    assert!(
+        window
+            .summary()
+            .contains(&format!("frames={EXPECTED_WINDOW_FRAME_COUNT}"))
+    );
+}
 
+fn assert_keyboard_report_contract() {
     for report in [
         StorybookKeyboardRuntimeReport {
             checkbox_focused: false,
@@ -60,7 +75,9 @@ fn runtime_and_window_reports_include_every_field() {
         }
         .passed()
     );
+}
 
+fn assert_mouse_trace_report_contract() {
     for report in [
         StorybookMouseTraceRuntimeReport {
             pointer_values_formatted: false,
@@ -88,7 +105,9 @@ fn runtime_and_window_reports_include_every_field() {
         }
         .passed()
     );
+}
 
+fn assert_dependency_report_contract() {
     for report in [
         StorybookDependencyRuntimeReport {
             missing_tab_group_close_ignored: false,

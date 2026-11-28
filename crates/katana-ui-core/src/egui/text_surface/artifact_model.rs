@@ -177,12 +177,17 @@ pub(super) fn context_target_from_actual_input(
     response: &egui::Response,
     record: &EguiTextSurfaceFrameRecord,
 ) -> (Option<TextSurfaceContextTargetAnchor>, bool) {
+    if !ui.is_enabled() || !response.enabled() {
+        return (None, false);
+    }
+    let pointer_in_response = ui.rect_contains_pointer(response.rect);
     let pointer_target = ui.input(|input| {
         let pointer = &input.pointer;
         let position = pointer.interact_pos().or_else(|| pointer.latest_pos())?;
         ((pointer.secondary_clicked()
             || pointer.secondary_pressed()
             || pointer.secondary_released())
+            && pointer_in_response
             && response.rect.contains(position))
         .then(|| {
             TextSurfaceContextTargetAnchor::pointer(
@@ -194,20 +199,7 @@ pub(super) fn context_target_from_actual_input(
         })
     });
     let pointer_invoked = pointer_target.is_some();
-    let keyboard_or_accesskit = ui.input(|input| {
-        input.events.iter().any(|event| {
-            matches!(
-                event,
-                egui::Event::Key {
-                    key: egui::Key::F10,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } if modifiers.shift
-            )
-        }) || input
-            .has_accesskit_action_request(response.id, egui::accesskit::Action::ShowContextMenu)
-    });
+    let keyboard_or_accesskit = keyboard_or_accesskit_context_requested(ui, response);
     let target = pointer_target.or_else(|| {
         keyboard_or_accesskit.then(|| {
             let selection = &record.frame.selection;
@@ -219,6 +211,26 @@ pub(super) fn context_target_from_actual_input(
         })
     });
     (target, pointer_invoked)
+}
+
+fn keyboard_or_accesskit_context_requested(ui: &egui::Ui, response: &egui::Response) -> bool {
+    let keyboard_has_focus = response.has_focus();
+    ui.input(|input| {
+        (keyboard_has_focus
+            && input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::F10,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.shift
+                )
+            }))
+            || input
+                .has_accesskit_action_request(response.id, egui::accesskit::Action::ShowContextMenu)
+    })
 }
 
 fn egui_rect(bounds: UiRect) -> egui::Rect {

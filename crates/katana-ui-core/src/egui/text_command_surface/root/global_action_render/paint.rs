@@ -42,6 +42,35 @@ pub(super) fn paint_row(
     if !visible.is_positive() {
         return;
     }
+    paint_row_background(ui, operations, canvas, rect, enabled, style);
+    paint_row_texture(
+        ui,
+        cache,
+        operations,
+        canvas,
+        rect,
+        texture,
+        logical_texture_size,
+    );
+    accesskit_evidence::publish_labeled_button_accesskit(
+        ui,
+        response_id,
+        label,
+        !enabled,
+        ui_rect(visible),
+        identity,
+        class,
+    );
+}
+
+fn paint_row_background(
+    ui: &egui::Ui,
+    operations: &mut Vec<TabStripPaintOperation>,
+    canvas: egui::Rect,
+    rect: egui::Rect,
+    enabled: bool,
+    style: &CommandChromePaintStyle,
+) {
     let background = if enabled {
         style.action_rgba
     } else {
@@ -64,6 +93,16 @@ pub(super) fn paint_row(
             color_rgba: background,
         },
     });
+}
+fn paint_row_texture(
+    ui: &egui::Ui,
+    cache: &mut RgbaTextureCache,
+    operations: &mut Vec<TabStripPaintOperation>,
+    canvas: egui::Rect,
+    rect: egui::Rect,
+    texture: TabStripPaintTexture,
+    logical_texture_size: egui::Vec2,
+) {
     let text_rect = egui::Rect::from_min_size(
         egui::pos2(
             rect.min.x + PADDING,
@@ -91,15 +130,6 @@ pub(super) fn paint_row(
             texture,
         },
     });
-    accesskit_evidence::publish_labeled_button_accesskit(
-        ui,
-        response_id,
-        label,
-        !enabled,
-        ui_rect(visible),
-        identity,
-        class,
-    );
 }
 
 pub(in crate::egui::text_command_surface::root) fn ui_rect(rect: egui::Rect) -> UiRect {

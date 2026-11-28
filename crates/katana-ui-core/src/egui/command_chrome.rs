@@ -2,8 +2,12 @@
 mod command_chrome_artifact;
 #[path = "command_chrome_dropdown.rs"]
 mod command_chrome_dropdown;
+#[path = "command_chrome_dropdown_render.rs"]
+mod command_chrome_dropdown_render;
 #[path = "command_chrome_floating.rs"]
 mod command_chrome_floating;
+#[path = "command_chrome_floating_interaction.rs"]
+mod command_chrome_floating_interaction;
 #[path = "command_chrome_floating_paint.rs"]
 mod command_chrome_floating_paint;
 #[path = "command_chrome_interaction.rs"]

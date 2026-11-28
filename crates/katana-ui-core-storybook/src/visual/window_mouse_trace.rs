@@ -72,18 +72,7 @@ fn record_to_optional_path(
     let text_selection_active =
         state.text_selection_start.is_some() && state.text_selection_end.is_some();
     let checkbox_hovered_index = format_optional_index(screen_state.checkbox_hovered_index());
-    let progress_segment = progress_segment_motion_snapshot(ScenarioContext {
-        selected_page: state.selected_page,
-        selected_instance_id: state.selected_instance_id,
-        preset_index: state.preset_index,
-        preset_tab_scroll_x: state.preset_tab_scroll_x,
-        tree_expansion: state.tree_expansion,
-        scrollbar_visible: state.scrollbar_visible,
-        panel_scroll: state.panel_scroll,
-        screen_state,
-        show_navigation_lines: state.show_navigation_lines,
-        show_navigation_text_connectors: state.show_navigation_text_connectors,
-    });
+    let progress_segment = progress_segment_snapshot(state, screen_state);
     let (progress_segment_x, progress_segment_width) = format_progress_segment(progress_segment);
     let _ = writeln!(
         file,
@@ -109,6 +98,24 @@ fn record_to_optional_path(
         screen_state.checkbox_focused_index(),
         checkbox_hovered_index,
     );
+}
+
+fn progress_segment_snapshot(
+    state: &StorybookWindowState,
+    screen_state: &super::screen_state::StorybookScreenState,
+) -> Option<ProgressSegmentMotionSnapshot> {
+    progress_segment_motion_snapshot(ScenarioContext {
+        selected_page: state.selected_page,
+        selected_instance_id: state.selected_instance_id,
+        preset_index: state.preset_index,
+        preset_tab_scroll_x: state.preset_tab_scroll_x,
+        tree_expansion: state.tree_expansion,
+        scrollbar_visible: state.scrollbar_visible,
+        panel_scroll: state.panel_scroll,
+        screen_state,
+        show_navigation_lines: state.show_navigation_lines,
+        show_navigation_text_connectors: state.show_navigation_text_connectors,
+    })
 }
 
 pub(super) fn runtime_report() -> StorybookMouseTraceRuntimeReport {
@@ -201,22 +208,7 @@ mod tests {
             std::process::id()
         ));
         let output_string = output.to_string_lossy().into_owned();
-        let state = StorybookWindowState {
-            selected_page: "progress-bar",
-            preset_index: 1,
-            text_selection_start: Some((1, 2)),
-            text_selection_end: Some((3, 4)),
-            clipboard_text: "a\"b\\c\n".to_string(),
-            screen_state: StorybookScreenState {
-                last_action: "action\"",
-                last_event: "event\\",
-                state_label: "line\nnext",
-                last_setting: "tab\tvalue",
-                last_setting_value: "return\rvalue",
-                ..StorybookScreenState::default()
-            },
-            ..StorybookWindowState::default()
-        };
+        let state = trace_state();
         let present = FakeWindow {
             mouse_pos: Some((12.25, 34.75)),
             size: (800, 600),
@@ -247,6 +239,25 @@ mod tests {
         assert_eq!(records[1]["y"], serde_json::Value::Null);
         fs::remove_file(output)?;
         Ok(())
+    }
+
+    fn trace_state() -> StorybookWindowState {
+        StorybookWindowState {
+            selected_page: "progress-bar",
+            preset_index: 1,
+            text_selection_start: Some((1, 2)),
+            text_selection_end: Some((3, 4)),
+            clipboard_text: "a\"b\\c\n".to_string(),
+            screen_state: StorybookScreenState {
+                last_action: "action\"",
+                last_event: "event\\",
+                state_label: "line\nnext",
+                last_setting: "tab\tvalue",
+                last_setting_value: "return\rvalue",
+                ..StorybookScreenState::default()
+            },
+            ..StorybookWindowState::default()
+        }
     }
 
     #[test]

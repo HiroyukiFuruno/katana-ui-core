@@ -818,6 +818,7 @@ fn run_frame_preserving_textures(
                 &raster_style(),
                 &paint_style(),
                 &search_style(),
+                false,
             ))
         },
     );
@@ -865,6 +866,7 @@ fn run_frame_with_toolbar(
                 &raster_style(),
                 &paint_style(),
                 &search_style(),
+                false,
             ));
         },
     );

@@ -1568,6 +1568,7 @@ class KucGuardrails:
         adapter_synchronization = self.root / "crates/katana-ui-core/src/egui/text_command_surface/synchronization.rs"
         adapter_types = self.root / "crates/katana-ui-core/src/egui/text_command_surface/types.rs"
         floating_adapter = self.root / "crates/katana-ui-core/src/egui/command_chrome_floating.rs"
+        floating_interaction = self.root / "crates/katana-ui-core/src/egui/command_chrome_floating_interaction.rs"
         dropdown_adapter = self.root / "crates/katana-ui-core/src/egui/command_chrome_dropdown.rs"
         storybook = self.root / "crates/katana-ui-core-storybook/src/visual/text_command_surface_integration_tests.rs"
         storybook_facts = self.root / "crates/katana-ui-core-storybook/src/visual/text_command_surface_integration_tests/facts.rs"
@@ -1701,7 +1702,9 @@ class KucGuardrails:
             for token in forbidden_adapter_tokens
             if token in adapter_production_source
         )
-        floating_source = self.read(floating_adapter) if floating_adapter.exists() else ""
+        floating_source = "\n".join(
+            self.read(path) for path in (floating_adapter, floating_interaction) if path.exists()
+        )
         dropdown_source = self.read(dropdown_adapter) if dropdown_adapter.exists() else ""
         required_dropdown_precedence = (
             "outside_dismiss_events",

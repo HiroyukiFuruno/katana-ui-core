@@ -14,8 +14,8 @@ mod transport {
 #[cfg(test)]
 pub(crate) use model::TabStripProposalOperationClass;
 pub use model::{
-    TabStripGroupPlacement, TabStripProposal, TabStripProposalOperation, TabStripProposalOrigin,
-    TabStripTabPlacement,
+    TabStripGroupPlacement, TabStripProposal, TabStripProposalBatch, TabStripProposalOperation,
+    TabStripProposalOrigin, TabStripTabPlacement,
 };
 pub use transport::{
     TabStripInlineRenameStarted, TabStripProposalPort, TabStripProposalPortError,

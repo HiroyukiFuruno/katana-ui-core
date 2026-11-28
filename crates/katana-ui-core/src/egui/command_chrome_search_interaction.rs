@@ -36,8 +36,14 @@ pub(super) fn query_key_events(
     ui: &egui::Ui,
     strip: &mut CommandChromeSearchStrip,
     query_focused: bool,
+    other_text_input_focused: bool,
+    raw_ime_event: bool,
 ) -> Vec<CommandChromeSearchEvent> {
-    if !query_focused {
+    let enter_navigation_only = !query_focused
+        && other_text_input_focused
+        && !raw_ime_event
+        && strip.accepts_non_query_enter_navigation();
+    if !query_focused && !enter_navigation_only {
         return Vec::new();
     }
     let input_events = ui.input(|input| input.events.clone());
@@ -50,10 +56,47 @@ pub(super) fn query_key_events(
             ..
         } = event
         {
-            routed_events.extend(route_pressed_key(strip, key, modifiers));
+            if query_focused {
+                routed_events.extend(route_pressed_key(strip, key, modifiers));
+            } else if is_plain_enter(key, modifiers) {
+                routed_events.extend(navigate(strip, modifiers.shift));
+            }
         }
     }
     routed_events
+}
+
+pub(super) fn raw_input_has_ime_event(ui: &egui::Ui) -> bool {
+    ui.input(|input| {
+        input
+            .events
+            .iter()
+            .any(|event| matches!(event, egui::Event::Ime(_)))
+    })
+}
+
+pub(super) fn raw_input_has_plain_enter(ui: &egui::Ui) -> bool {
+    ui.input(|input| {
+        input.events.iter().any(|event| {
+            matches!(
+                event,
+                egui::Event::Key {
+                    key: egui::Key::Enter,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if is_plain_enter(egui::Key::Enter, *modifiers)
+            )
+        })
+    })
+}
+
+fn is_plain_enter(key: egui::Key, modifiers: egui::Modifiers) -> bool {
+    key == egui::Key::Enter
+        && !modifiers.command
+        && !modifiers.ctrl
+        && !modifiers.alt
+        && !modifiers.mac_cmd
 }
 
 fn route_pressed_key(

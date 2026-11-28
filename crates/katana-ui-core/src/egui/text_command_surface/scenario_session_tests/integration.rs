@@ -11,16 +11,13 @@ fn text_change_forwarding_updates_the_next_session_projection() {
         .expect("session root retains");
     let context = egui::Context::default();
 
-    for stage in scenario.stages().iter().take(2) {
-        let mut input = egui::RawInput::default();
-        stage.apply_to(&mut input);
-        let _ = render_and_forward(
-            &context,
-            &mut root,
-            session.synchronize_lease().expect("current session lease"),
-            input,
-        );
-    }
+    focus_session(
+        &context,
+        &mut root,
+        &session,
+        scenario.stages(),
+        "current session lease",
+    );
 
     let mut input = egui::RawInput::default();
     input
@@ -83,23 +80,18 @@ fn additive_consumer_artifact_session_retains_forwarded_text() {
         .expect("consumer artifact root retains");
     let context = egui::Context::default();
 
-    for stage in scenario.stages().iter().take(2) {
-        let mut input = egui::RawInput::default();
-        stage.apply_to(&mut input);
-        let _ = render_and_forward(
-            &context,
-            &mut root,
-            session
-                .synchronize_lease()
-                .expect("consumer artifact lease synchronizes"),
-            input,
-        );
-    }
+    focus_session(
+        &context,
+        &mut root,
+        &session,
+        scenario.stages(),
+        "consumer artifact lease synchronizes",
+    );
 
     let mut input = egui::RawInput::default();
-    input
-        .events
-        .push(egui::Event::Text(String::from("consumer artifact state ⭐️")));
+    input.events.push(egui::Event::Text(String::from(
+        "consumer artifact state ⭐️",
+    )));
     let _ = render_and_forward(
         &context,
         &mut root,
@@ -194,49 +186,31 @@ fn consumer_artifact_trace_focuses_before_text_and_ime_events() {
         .issue_consumer_artifact()
         .expect("consumer artifact scenario remains issuable");
     let stages = scenario.stages().to_vec();
-    assert_eq!(stages.len(), 10, "the public artifact trace keeps ten stages");
+    assert_eq!(
+        stages.len(),
+        10,
+        "the public artifact trace keeps ten stages"
+    );
 
     let mut root = EguiTextCommandSurfaceRootFactory::new()
         .retain_with_lease(scenario.into_lease().expect("consumer artifact lease"))
         .expect("consumer artifact root retains");
     let context = egui::Context::default();
-    let render_stage = |stage: &crate::egui::text_command_surface::FullTextCommandSurfaceRawInputStage,
-                        root: &mut crate::egui::text_command_surface::EguiTextCommandSurfaceHostRoot| {
-        let mut input = egui::RawInput::default();
-        stage.apply_to(&mut input);
-        render_current_and_forward(&context, root, input)
-    };
-
-    let _ = render_stage(&stages[0], &mut root);
-    let focused = render_stage(&stages[1], &mut root);
+    let _ = render_scenario_stage(&context, &mut root, &stages[0]);
+    let focused = render_scenario_stage(&context, &mut root, &stages[1]);
     assert!(
-        focused.evidence_text.record.frame.accessibility.root.focused,
+        focused
+            .evidence_text
+            .record
+            .frame
+            .accessibility
+            .root
+            .focused,
         "the pointer press focuses the editor before its Text and IME stage"
     );
 
-    let opening = render_stage(&stages[2], &mut root);
-    assert!(opening.evidence_text.events.iter().any(|event| {
-        matches!(
-            event,
-            crate::text_surface::TextSurfaceEvent::TextArea(
-                crate::atom::TextAreaEvent::Change(value)
-            ) if value.contains("consumer artifact input")
-        )
-    }));
-
-    let ime = opening;
-    assert!(ime.evidence_text.events.iter().any(|event| {
-        matches!(
-            event,
-            crate::text_surface::TextSurfaceEvent::TextArea(
-                crate::atom::TextAreaEvent::ImeCommit(value)
-            ) if value == "入力"
-        )
-    }));
-    assert!(
-        ime.evidence_text.record.frame.layout_identity.contains("入力"),
-        "the focused TextAreaState retains the IME commit"
-    );
+    let opening = render_scenario_stage(&context, &mut root, &stages[2]);
+    assert_text_and_ime_stage(&opening);
 }
 
 #[test]
@@ -247,28 +221,11 @@ fn physical_selection_is_retained_by_the_next_scenario_projection() {
         .retain_with_lease(session.retain_lease().expect("initial session lease"))
         .expect("session root retains");
     let context = egui::Context::default();
-    let motion_input = || {
-        let mut input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(1280.0, 720.0),
-            )),
-            ..egui::RawInput::default()
-        };
-        input.viewports.insert(
-            egui::ViewportId::ROOT,
-            egui::ViewportInfo {
-                native_pixels_per_point: Some(1.0),
-                ..egui::ViewportInfo::default()
-            },
-        );
-        input
-    };
     let initial = render_and_forward(
         &context,
         &mut root,
         session.synchronize_lease().expect("initial frame lease"),
-        motion_input(),
+        selection_motion_input(),
     );
     let mut continuation = initial
         .interaction_locator()
@@ -276,7 +233,7 @@ fn physical_selection_is_retained_by_the_next_scenario_projection() {
         .expect("selection continuation");
 
     for _ in 0..5 {
-        let mut input = motion_input();
+        let mut input = selection_motion_input();
         continuation
             .apply_to_raw_input_once(&mut input)
             .expect("selection step applies");
