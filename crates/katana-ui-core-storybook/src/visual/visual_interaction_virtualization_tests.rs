@@ -86,7 +86,13 @@ fn virtualization_light_and_dark_viewport_uses_theme_surface() {
 #[test]
 fn virtualization_live_operations_use_core_virtualized_list_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_virtualization_pointer(target);
+    assert_virtualization_hover(target);
+    assert_virtualization_keyboard(target);
+    assert_virtualization_scroll(target);
+}
 
+fn assert_virtualization_pointer(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = virtualization_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -99,8 +105,10 @@ fn virtualization_live_operations_use_core_virtualized_list_actions() {
         pointer_state.screen_state.last_event
     );
     assert_eq!("rows=visible", pointer_state.screen_state.state_label);
-    assert!(pointer_state.screen_state.virtualization.range.start > 0);
+    assert!(pointer_state.screen_state.live.virtualization.range.start > 0);
+}
 
+fn assert_virtualization_hover(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = virtualization_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -113,7 +121,9 @@ fn virtualization_live_operations_use_core_virtualized_list_actions() {
     assert_eq!("hover_start", hover_state.screen_state.last_event);
     assert_eq!("hover=viewport", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_virtualization_keyboard(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = virtualization_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,
@@ -132,7 +142,9 @@ fn virtualization_live_operations_use_core_virtualized_list_actions() {
         "virtualized_focus_kept",
         keyboard_state.screen_state.last_event
     );
+}
 
+fn assert_virtualization_scroll(target: super::layout_metrics::LayoutRect) {
     let mut scroll_state = virtualization_state();
     assert!(apply_virtualization_scroll_for_audit(
         &mut scroll_state,
@@ -140,7 +152,7 @@ fn virtualization_live_operations_use_core_virtualized_list_actions() {
         target.y + CLICK_OFFSET
     ));
     assert_eq!("virtualized_scroll", scroll_state.screen_state.last_action);
-    assert!(scroll_state.screen_state.virtualization.range.start > 0);
+    assert!(scroll_state.screen_state.live.virtualization.range.start > 0);
 }
 
 fn assert_viewport_token(theme_id: &str, theme: ThemeSnapshot) {

@@ -389,8 +389,12 @@ class WorkspaceTabGuardrails:
             )
         )
         failures.extend(
-            self.missing_token_failures(
-                interaction_path,
+            self.missing_token_failures_in_sources(
+                (
+                    interaction_path,
+                    interaction_path.with_name("window_interaction_1.rs"),
+                    interaction_path.with_name("window_interaction_2.rs"),
+                ),
                 (
                     "tabs_drag::start_at",
                     "tabs_drag::apply_drag_at",
@@ -798,6 +802,22 @@ class WorkspaceTabGuardrails:
         source = self.read(path)
         return [
             f"{self.relative(path)}: {message}; missing token `{token}`"
+            for token in required
+            if token not in source
+        ]
+
+    def missing_token_failures_in_sources(
+        self,
+        paths: tuple[Path, ...],
+        required: tuple[str, ...],
+        message: str,
+    ) -> list[str]:
+        entrypoint, *helpers = paths
+        if not entrypoint.exists():
+            return [f"{self.relative(entrypoint)}: {message}; source is missing"]
+        source = "\n".join(self.read(path) for path in (entrypoint, *helpers) if path.exists())
+        return [
+            f"{self.relative(entrypoint)}: {message}; missing token `{token}`"
             for token in required
             if token not in source
         ]

@@ -206,10 +206,14 @@ mod tests {
             2
         ));
 
-        let mut target_3x = Canvas::new(2, 2, 0);
+        assert_three_x_region_presentation(&source);
+    }
+
+    fn assert_three_x_region_presentation(source: &Canvas) {
+        let mut target = Canvas::new(2, 2, 0);
         assert!(try_present_exact_integer_scale_region_into(
-            &source,
-            &mut target_3x,
+            source,
+            &mut target,
             0,
             0,
             2,

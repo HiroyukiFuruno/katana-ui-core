@@ -8,58 +8,63 @@ use katana_ui_core::molecule::{
 use katana_ui_core::render_model::{UiCursor, UiNode, UiNodeKind};
 use katana_ui_core::theme::MotionTokenSet;
 
+const KEYBOARD_NAV_CASES: &[(ContextMenuKeyboardInput, ContextMenuKeyboardIntent)] = &[
+    (
+        ContextMenuKeyboardInput::ArrowDown,
+        ContextMenuKeyboardIntent::MoveTo(0),
+    ),
+    (
+        ContextMenuKeyboardInput::ArrowUp,
+        ContextMenuKeyboardIntent::MoveTo(1),
+    ),
+    (
+        ContextMenuKeyboardInput::Home,
+        ContextMenuKeyboardIntent::MoveTo(0),
+    ),
+    (
+        ContextMenuKeyboardInput::End,
+        ContextMenuKeyboardIntent::MoveTo(1),
+    ),
+    (
+        ContextMenuKeyboardInput::Enter,
+        ContextMenuKeyboardIntent::Activate,
+    ),
+    (
+        ContextMenuKeyboardInput::Space,
+        ContextMenuKeyboardIntent::Activate,
+    ),
+    (
+        ContextMenuKeyboardInput::Escape,
+        ContextMenuKeyboardIntent::Close,
+    ),
+    (
+        ContextMenuKeyboardInput::ArrowRight,
+        ContextMenuKeyboardIntent::OpenSubmenu,
+    ),
+    (
+        ContextMenuKeyboardInput::ArrowLeft,
+        ContextMenuKeyboardIntent::CloseSubmenu,
+    ),
+];
+
 #[test]
 fn kuc_dependency_edge_contracts_execute_in_the_storybook_runtime() {
     assert_eq!(
         0,
         MotionTokenSet::default().duration(MotionDurationToken::Instant)
     );
+}
 
+#[test]
+fn context_keyboard_navigation_preserves_all_intents() {
     let items = vec![
         ContextMenuItem::action("first", "First"),
         ContextMenuItem::action("second", "Second"),
     ];
-    for (input, expected) in [
-        (
-            ContextMenuKeyboardInput::ArrowDown,
-            ContextMenuKeyboardIntent::MoveTo(0),
-        ),
-        (
-            ContextMenuKeyboardInput::ArrowUp,
-            ContextMenuKeyboardIntent::MoveTo(1),
-        ),
-        (
-            ContextMenuKeyboardInput::Home,
-            ContextMenuKeyboardIntent::MoveTo(0),
-        ),
-        (
-            ContextMenuKeyboardInput::End,
-            ContextMenuKeyboardIntent::MoveTo(1),
-        ),
-        (
-            ContextMenuKeyboardInput::Enter,
-            ContextMenuKeyboardIntent::Activate,
-        ),
-        (
-            ContextMenuKeyboardInput::Space,
-            ContextMenuKeyboardIntent::Activate,
-        ),
-        (
-            ContextMenuKeyboardInput::Escape,
-            ContextMenuKeyboardIntent::Close,
-        ),
-        (
-            ContextMenuKeyboardInput::ArrowRight,
-            ContextMenuKeyboardIntent::OpenSubmenu,
-        ),
-        (
-            ContextMenuKeyboardInput::ArrowLeft,
-            ContextMenuKeyboardIntent::CloseSubmenu,
-        ),
-    ] {
+    for (input, expected) in KEYBOARD_NAV_CASES {
         assert_eq!(
             expected,
-            ContextMenuKeyboardNavigator::intent(&items, None, &input)
+            &ContextMenuKeyboardNavigator::intent(&items, None, input)
         );
     }
     assert_eq!(
@@ -78,10 +83,17 @@ fn kuc_dependency_edge_contracts_execute_in_the_storybook_runtime() {
             &ContextMenuKeyboardInput::ArrowDown,
         )
     );
+}
+
+#[test]
+fn context_typeahead_expires_previous_input() {
     let mut typeahead = ContextMenuTypeAheadBuffer::new(100);
     assert_eq!("f", typeahead.push("f", 10));
     assert_eq!("s", typeahead.push("s", 200));
+}
 
+#[test]
+fn settings_hit_targets_preserve_pointer_and_missing_boundaries() {
     let settings = SettingsList::new("Settings").section(
         SettingsSection::new("general", "General")
             .field(SettingsField::new(
@@ -124,7 +136,10 @@ fn kuc_dependency_edge_contracts_execute_in_the_storybook_runtime() {
         SettingsListHitTestResult::None,
         settings.interaction_for_hit(outside_input, 320).result
     );
+}
 
+#[test]
+fn tab_pin_emits_one_pin_changed_event() {
     let mut tabs = CloseableTabStrip::new("Workspace").tab(CloseableTab::new("tab", "Tab"));
     assert_eq!(
         vec![CloseableTabStripEvent::TabPinChanged {
@@ -135,14 +150,20 @@ fn kuc_dependency_edge_contracts_execute_in_the_storybook_runtime() {
             tab_id: CloseableTabId::new("tab"),
         })
     );
+}
 
+#[test]
+fn orphan_tab_remains_in_the_ui_tree() {
     let node = UiNode::from(
         CloseableTabStrip::new("Workspace")
             .tab(CloseableTab::new("orphan", "Orphan").group_id("missing")),
     );
     assert_eq!(1, node.children().len());
     assert_eq!(UiNodeKind::CloseableTab, node.children()[0].kind());
+}
 
+#[test]
+fn pinning_a_grouped_tab_detaches_its_group() {
     let mut grouped = CloseableTabStrip::new("Workspace")
         .group(CloseableTabGroup::new("docs", "Docs"))
         .tab(
@@ -159,7 +180,10 @@ fn kuc_dependency_edge_contracts_execute_in_the_storybook_runtime() {
             tab_id: CloseableTabId::new("pinned"),
         })
     );
+}
 
+#[test]
+fn dirty_group_close_requests_and_missing_group_are_stable() {
     let mut dirty_group = CloseableTabStrip::new("Workspace")
         .group(CloseableTabGroup::new("drafts", "Drafts"))
         .tab(

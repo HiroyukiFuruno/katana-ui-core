@@ -21,6 +21,15 @@ fn with_text_raster_config_accepts_default_settings() {
 
 #[test]
 fn error_variants_cover_display_conversion_and_debug() {
+    assert_mount_error();
+    assert_missing_theme_errors();
+    assert_invalid_theme_errors();
+    assert_auxiliary_child_errors();
+    assert_input_child_errors();
+    assert_error_conversions();
+}
+
+fn assert_mount_error() {
     let duplicate = EguiTextCommandSurfaceError::DuplicateCommandFamilyMount {
         family: CommandChromeFamilyId::default(),
     };
@@ -29,7 +38,9 @@ fn error_variants_cover_display_conversion_and_debug() {
         "command family is mounted in both primary and floating slots"
     );
     assert!(format!("{duplicate:?}").contains("DuplicateCommandFamilyMount"));
+}
 
+fn assert_missing_theme_errors() {
     let missing_color = EguiTextCommandSurfaceError::MissingThemeColor {
         token: "palette.text",
     };
@@ -54,7 +65,9 @@ fn error_variants_cover_display_conversion_and_debug() {
         "KUC theme is missing required spacing token: spacing.xs"
     );
     assert!(format!("{missing_spacing:?}").contains("MissingThemeSpacing"));
+}
 
+fn assert_invalid_theme_errors() {
     let invalid_font = EguiTextCommandSurfaceError::InvalidThemeFont {
         token: "font.body",
         reason: "invalid weight",
@@ -74,7 +87,9 @@ fn error_variants_cover_display_conversion_and_debug() {
         "KUC theme has invalid spacing token spacing.md: zero value"
     );
     assert!(format!("{invalid_spacing:?}").contains("InvalidThemeSpacing"));
+}
 
+fn assert_auxiliary_child_errors() {
     let source = EguiTextCommandSurfaceError::SourceAddress(
         EguiSourceAddressStripError::PaintPlanNotProduced,
     );
@@ -101,7 +116,9 @@ fn error_variants_cover_display_conversion_and_debug() {
         "text-command status bar failed: status-bar did not produce a paint plan"
     );
     assert!(format!("{status_bar:?}").contains("StatusBar"));
+}
 
+fn assert_input_child_errors() {
     let text = EguiTextCommandSurfaceError::from(EguiTextSurfaceError::FrameNotProduced);
     assert_eq!(
         text.to_string(),
@@ -137,7 +154,9 @@ fn error_variants_cover_display_conversion_and_debug() {
             .starts_with("text-command tab strip failed: tab proposal forwarding failed:")
     );
     assert!(format!("{tab_strip:?}").contains("TabStrip"));
+}
 
+fn assert_error_conversions() {
     let converted_from_source =
         EguiTextCommandSurfaceError::from(EguiTextSurfaceError::FrameNotProduced);
     let converted_from_status =

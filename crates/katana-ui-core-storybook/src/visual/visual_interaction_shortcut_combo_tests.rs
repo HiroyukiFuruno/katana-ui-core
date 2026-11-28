@@ -90,7 +90,14 @@ fn shortcut_combo_live_hover_focus_and_keyboard_use_public_display_api() {
     assert_eq!("shortcut_combo_hover", hover.screen_state.last_action);
     assert_eq!("hover_start", hover.screen_state.last_event);
     assert_eq!("hover=true", hover.screen_state.state_label);
-    assert!(hover.screen_state.runtime_structured.shortcut_combo.hovered);
+    assert!(
+        hover
+            .screen_state
+            .live
+            .runtime_structured
+            .shortcut_combo
+            .hovered
+    );
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
 
     let mut keyboard = state_for();
@@ -114,6 +121,7 @@ fn shortcut_combo_live_hover_focus_and_keyboard_use_public_display_api() {
     assert!(
         keyboard
             .screen_state
+            .live
             .runtime_structured
             .shortcut_combo
             .platform_preview_macos

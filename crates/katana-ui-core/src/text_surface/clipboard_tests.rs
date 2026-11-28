@@ -48,35 +48,54 @@ fn every_clipboard_and_history_operation_uses_typed_requests_and_readonly_rules(
         )));
     }
 
+    assert_writable_clipboard_requests(&mut writable);
+    assert_writable_history_requests(&mut writable);
+    assert_readonly_mutation_requests_are_rejected(&mut readonly);
+    assert!(
+        readonly
+            .apply_action(TextSurfaceAction::ClipboardRequest(
+                TextSurfaceClipboardOperation::Copy,
+            ))
+            .handled
+    );
+}
+
+fn assert_writable_clipboard_requests(surface: &mut TextSurface) {
     for operation in [
         TextSurfaceClipboardOperation::Copy,
         TextSurfaceClipboardOperation::Cut,
         TextSurfaceClipboardOperation::Paste,
     ] {
-        let outcome = writable.apply_action(TextSurfaceAction::ClipboardRequest(operation));
+        let outcome = surface.apply_action(TextSurfaceAction::ClipboardRequest(operation));
         assert!(outcome.handled);
         assert!(matches!(
             outcome.events.as_slice(),
             [TextSurfaceEvent::ClipboardRequested { operation: actual, .. }] if *actual == operation
         ));
     }
+}
+
+fn assert_writable_history_requests(surface: &mut TextSurface) {
     for operation in [
         TextSurfaceHistoryOperation::Undo,
         TextSurfaceHistoryOperation::Redo,
     ] {
-        let outcome = writable.apply_action(TextSurfaceAction::HistoryRequest(operation));
+        let outcome = surface.apply_action(TextSurfaceAction::HistoryRequest(operation));
         assert!(outcome.handled);
         assert!(matches!(
             outcome.events.as_slice(),
             [TextSurfaceEvent::HistoryRequested(actual)] if *actual == operation
         ));
     }
+}
+
+fn assert_readonly_mutation_requests_are_rejected(surface: &mut TextSurface) {
     for operation in [
         TextSurfaceClipboardOperation::Cut,
         TextSurfaceClipboardOperation::Paste,
     ] {
         assert!(
-            !readonly
+            !surface
                 .apply_action(TextSurfaceAction::ClipboardRequest(operation))
                 .handled
         );
@@ -86,18 +105,11 @@ fn every_clipboard_and_history_operation_uses_typed_requests_and_readonly_rules(
         TextSurfaceHistoryOperation::Redo,
     ] {
         assert!(
-            !readonly
+            !surface
                 .apply_action(TextSurfaceAction::HistoryRequest(operation))
                 .handled
         );
     }
-    assert!(
-        readonly
-            .apply_action(TextSurfaceAction::ClipboardRequest(
-                TextSurfaceClipboardOperation::Copy,
-            ))
-            .handled
-    );
 }
 
 #[test]

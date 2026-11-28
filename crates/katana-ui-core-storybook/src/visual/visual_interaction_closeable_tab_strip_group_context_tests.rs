@@ -1,5 +1,5 @@
 use super::dedicated_closeable_tab_strip;
-use super::visual_interaction_closeable_tab_strip_context_tests::{
+use super::visual_interaction_closeable_tab_strip_context_support::{
     click_open_context_command, closeable_state, has_tab, open_group_context_menu,
 };
 
@@ -8,6 +8,18 @@ const GROUP_COLLAPSE_INDEX: usize = 2;
 const GROUP_MOVE_INDEX: usize = 3;
 const GROUP_UNGROUP_INDEX: usize = 4;
 const GROUP_CLOSE_INDEX: usize = 5;
+const REVIEW_GROUP_COLOR: u32 = 0x5aa65a;
+
+#[test]
+fn closeable_tab_strip_group_context_support_reports_missing_group() -> Result<(), String> {
+    let mut state =
+        super::visual_interaction_closeable_tab_strip_context_support::closeable_state();
+    let error = open_group_context_menu(&mut state, "missing-group")
+        .err()
+        .ok_or_else(|| "missing group must fail".to_string())?;
+    assert_eq!("group rect is missing", error);
+    Ok(())
+}
 
 #[test]
 fn closeable_tab_strip_group_header_context_menu_uses_real_core_commands() -> Result<(), String> {
@@ -92,6 +104,13 @@ fn closeable_tab_strip_group_context_menu_applies_color_and_close() -> Result<()
 #[test]
 fn closeable_tab_strip_group_header_context_menu_moves_ungroups_and_uses_rendered_item_ids()
 -> Result<(), String> {
+    assert_group_rename_uses_rendered_id()?;
+    assert_group_move_command()?;
+    assert_group_ungroup_command()?;
+    Ok(())
+}
+
+fn assert_group_rename_uses_rendered_id() -> Result<(), String> {
     let mut id_route_state = closeable_state();
     open_group_context_menu(&mut id_route_state, "docs")?;
     id_route_state
@@ -111,7 +130,10 @@ fn closeable_tab_strip_group_header_context_menu_moves_ungroups_and_uses_rendere
         "closeable_tab_group_renamed",
         id_route_state.screen_state.last_event
     );
+    Ok(())
+}
 
+fn assert_group_move_command() -> Result<(), String> {
     let mut move_state = closeable_state();
     move_state
         .screen_state
@@ -120,7 +142,7 @@ fn closeable_tab_strip_group_header_context_menu_moves_ungroups_and_uses_rendere
         .push(super::screen_state_tabs::TabsScreenGroup {
             id: "review".to_string(),
             title: "Review".to_string(),
-            color: 0x5aa65a,
+            color: REVIEW_GROUP_COLOR,
             collapsed: false,
         });
     open_group_context_menu(&mut move_state, "docs")?;
@@ -140,7 +162,10 @@ fn closeable_tab_strip_group_header_context_menu_moves_ungroups_and_uses_rendere
             .map(|group| group.id.as_str())
             .collect::<Vec<_>>()
     );
+    Ok(())
+}
 
+fn assert_group_ungroup_command() -> Result<(), String> {
     let mut ungroup_state = closeable_state();
     open_group_context_menu(&mut ungroup_state, "docs")?;
     click_open_context_command(&mut ungroup_state, GROUP_UNGROUP_INDEX)?;

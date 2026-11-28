@@ -4,6 +4,12 @@ use super::visual_interaction_test_support::require_some;
 
 #[test]
 fn tabs_context_menu_commands_apply_close_pin_and_group_actions() -> Result<(), String> {
+    assert_tab_close_commands()?;
+    assert_tab_pin_and_group_commands()?;
+    Ok(())
+}
+
+fn assert_tab_close_commands() -> Result<(), String> {
     let mut close_state = tabs_state();
     click_context_command(&mut close_state, "terminal", CLOSE_INDEX)?;
     assert_eq!("tab_context_close", close_state.screen_state.last_action);
@@ -37,7 +43,10 @@ fn tabs_context_menu_commands_apply_close_pin_and_group_actions() -> Result<(), 
     click_context_command(&mut all_state, "scratch.md", CLOSE_ALL_INDEX)?;
     assert_eq!("tab_context_close_all", all_state.screen_state.last_action);
     assert_eq!(vec!["readme.md"], tab_order(&all_state));
+    Ok(())
+}
 
+fn assert_tab_pin_and_group_commands() -> Result<(), String> {
     let mut pin_state = tabs_state();
     click_context_command(&mut pin_state, "scratch.md", PIN_INDEX)?;
     assert_eq!("tab_context_pin", pin_state.screen_state.last_action);

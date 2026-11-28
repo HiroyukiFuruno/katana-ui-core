@@ -1,10 +1,18 @@
 use super::*;
 use crate::raster_host::ui_tree_canvas_text_metrics::UiTreeDocumentTypography;
+use crate::raster_host::ui_tree_canvas_types::UiTreeHostActionHit;
 use crate::raster_host::{
     UiTreeDocumentTypography as UiTreeDocumentTypographyOverrides, UiTreeTextRoleBaselineTypography,
 };
 use crate::test_assert::KucTestExpect;
 use katana_ui_core::render_model::{UiCommonProps, UiDimension, UiTextWrapMode};
+
+const CLIPPED_VIEWPORT_WIDTH: u32 = 120;
+const CLIPPED_VIEWPORT_HEIGHT: u32 = 34;
+const CLIPPED_OFFSET_Y: u32 = 34;
+const CLIPPED_CONTENT_HEIGHT: u32 = 102;
+const CLIPPED_AREA_X: usize = 7;
+const CLIPPED_AREA_Y: usize = 11;
 
 #[test]
 fn paragraph_link_hit_uses_the_wrapped_second_line() {
@@ -85,12 +93,18 @@ fn wrapped_link_segments_keep_their_shared_navigation_action() {
 
 #[test]
 fn wrapped_link_hit_uses_scroll_area_clip_for_the_visible_drawn_line() {
+    let (root, hits) = clipped_wrapped_link_hits();
+    assert_visible_wrapped_link_hit(&hits);
+    assert_visible_wrapped_link_is_drawn(&root, &hits);
+}
+
+fn clipped_wrapped_link_hits() -> (UiNode, Vec<UiTreeHostActionHit>) {
     let root = UiNode::new(UiNodeKind::ScrollArea, "")
         .scroll_area(UiScrollAreaProps {
-            viewport_width: 120,
-            viewport_height: 34,
-            offset_y: 34,
-            content_height: 102,
+            viewport_width: CLIPPED_VIEWPORT_WIDTH,
+            viewport_height: CLIPPED_VIEWPORT_HEIGHT,
+            offset_y: CLIPPED_OFFSET_Y,
+            content_height: CLIPPED_CONTENT_HEIGHT,
             ..UiScrollAreaProps::default()
         })
         .child(UiNode::from(
@@ -107,32 +121,35 @@ fn wrapped_link_hit_uses_scroll_area_clip_for_the_visible_drawn_line() {
     let hits = UiTreeHostActionHitCollector::collect(
         &root,
         UiTreeRenderArea {
-            x: 7,
-            y: 11,
-            width: 120,
-            height: 34,
+            x: CLIPPED_AREA_X,
+            y: CLIPPED_AREA_Y,
+            width: CLIPPED_VIEWPORT_WIDTH as usize,
+            height: CLIPPED_VIEWPORT_HEIGHT as usize,
             scroll_y: 0.0,
         },
     );
 
-    assert_eq!(1, hits.len(), "only the second drawn line is visible");
-    assert_eq!(
-        11, hits[0].rect.y,
-        "scroll clipping maps document y=34 to viewport y=11"
-    );
-    assert_eq!(34, hits[0].rect.height);
+    (root, hits)
+}
 
+fn assert_visible_wrapped_link_is_drawn(root: &UiNode, hits: &[UiTreeHostActionHit]) {
+    const CANVAS_WIDTH: usize = 140;
+    const CANVAS_HEIGHT: usize = 56;
+    const AREA_X: usize = 7;
+    const AREA_Y: usize = 11;
+    const AREA_WIDTH: usize = 120;
+    const AREA_HEIGHT: usize = 34;
     let theme = ThemeSnapshot::dark();
     let palette = UiTreeCanvasPalette::from_theme(&theme);
-    let mut canvas = Canvas::new(140, 56, palette.background);
+    let mut canvas = Canvas::new(CANVAS_WIDTH, CANVAS_HEIGHT, palette.background);
     UiTreeCanvasRenderer::new(theme).render(
         &mut canvas,
-        &root,
+        root,
         UiTreeRenderArea {
-            x: 7,
-            y: 11,
-            width: 120,
-            height: 34,
+            x: AREA_X,
+            y: AREA_Y,
+            width: AREA_WIDTH,
+            height: AREA_HEIGHT,
             scroll_y: 0.0,
         },
     );
@@ -142,6 +159,15 @@ fn wrapped_link_hit_uses_scroll_area_clip_for_the_visible_drawn_line() {
         .position(|row| row.iter().any(|pixel| *pixel != palette.background))
         .kuc_expect("the clipped second line must draw glyph pixels");
     assert!(glyph_top >= hits[0].rect.y && glyph_top < hits[0].rect.y + hits[0].rect.height);
+}
+
+fn assert_visible_wrapped_link_hit(hits: &[UiTreeHostActionHit]) {
+    assert_eq!(1, hits.len(), "only the second drawn line is visible");
+    assert_eq!(
+        11, hits[0].rect.y,
+        "scroll clipping maps document y=34 to viewport y=11"
+    );
+    assert_eq!(34, hits[0].rect.height);
 }
 
 #[test]

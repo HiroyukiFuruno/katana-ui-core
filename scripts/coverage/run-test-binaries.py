@@ -242,14 +242,14 @@ def run_suite(binaries: list[tuple[str, Path, Path]], logs_dir: Path, max_parall
     storybook = [entry for entry in indexed_ordered if is_storybook(entry[1])]
     remaining = [entry for entry in indexed_ordered if not is_storybook(entry[1])]
     # OOM対策のためStorybook binaryは排他phaseで先行し、その後だけ通常parallelを許可する。
-    def run_phase(indexed: list[tuple[int, tuple[str, Path, Path]]], workers: int) -> bool:
+    def run_phase(indexed: list[tuple[int, tuple[str, Path, Path]]], workers: int, threads: int) -> bool:
         cursor = 0
         phase_failed = False
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futures = {}
             while cursor < min(workers, len(indexed)):
                 index, task = indexed[cursor]
-                futures[ex.submit(run_binary, task, run_root, index, test_threads)] = task
+                futures[ex.submit(run_binary, task, run_root, index, threads)] = task
                 cursor += 1
             while futures:
                 future = next(as_completed(tuple(futures)))
@@ -264,12 +264,14 @@ def run_suite(binaries: list[tuple[str, Path, Path]], logs_dir: Path, max_parall
                     phase_failed = True
                 if not phase_failed and cursor < len(indexed):
                     index, task = indexed[cursor]
-                    futures[ex.submit(run_binary, task, run_root, index, test_threads)] = task
+                    futures[ex.submit(run_binary, task, run_root, index, threads)] = task
                     cursor += 1
         return not phase_failed
-    storybook_ok = run_phase(storybook, 1)
+    # WHY: 排他phaseでは他binary用に確保したスレッドも同じ総予算内で使う。
+    isolated_threads = min(12, max_parallel * test_threads)
+    storybook_ok = run_phase(storybook, 1, isolated_threads)
     if storybook_ok:
-        run_phase(remaining, max_parallel)
+        run_phase(remaining, max_parallel, test_threads)
     elapsed = time.monotonic() - start
     if failed:
         print(f"run-test-binaries: failed {len(failed)} binaries after {elapsed:.2f}s", file=sys.stderr)
@@ -278,7 +280,7 @@ def run_suite(binaries: list[tuple[str, Path, Path]], logs_dir: Path, max_parall
     counts = {name: 0 for name in ALLOWED_PACKAGES}
     for package, _e, _c, so, se, _elapsed in results:
         counts[package] += 1
-    manifest = {"total": len(results), "elapsed_sec": round(elapsed, 2), "logs_root": str(run_root), "max_parallel_binaries": max_parallel, "test_threads_per_binary": test_threads, "package_counts": counts, "binaries": [{"package": p, "executable": str(e), "elapsed_sec": round(duration, 2), "stdout": str(so), "stderr": str(se)} for p, e, _c, so, se, duration in results]}
+    manifest = {"total": len(results), "elapsed_sec": round(elapsed, 2), "logs_root": str(run_root), "max_parallel_binaries": max_parallel, "test_threads_per_binary": test_threads, "isolated_test_threads": isolated_threads, "package_counts": counts, "binaries": [{"package": p, "executable": str(e), "elapsed_sec": round(duration, 2), "stdout": str(so), "stderr": str(se)} for p, e, _c, so, se, duration in results]}
     print(json.dumps(manifest))
     return 0
 def write_binary(path: Path, body: str) -> None:
@@ -376,6 +378,11 @@ def self_test() -> int:
         ):
             print("self-test failed: execution status", file=sys.stderr)
             return 1
+        for status in normal_statuses:
+            expected_threads = 2 if status["package"] == "katana-ui-core-storybook" else 1
+            if status["test_threads"] != expected_threads:
+                print("self-test failed: isolated phase thread budget", file=sys.stderr)
+                return 1
         bad_file = root / "bad-json.json"
         bad_file.write_text("{")
         bad = run_case(script, bad_file, md, root / "bad-json", {"LLVM_PROFILE_FILE": "cov-%p-%m.profraw"})

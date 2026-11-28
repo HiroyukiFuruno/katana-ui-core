@@ -8,32 +8,8 @@ use super::super::SelectionDialogRetainedState;
 use super::{controls, file_lease, mode_with_row, search_lease, show_rejects};
 use crate::text_raster::{PlatformTextRasterConfig, PlatformTextRasterResources};
 
-#[test]
-fn empty_dialog_title_propagates_raster_error_without_consuming_projection() {
-    let lease = SelectionDialogProjectionLease::new(
-        1,
-        "",
-        controls(),
-        SelectionDialogProjection::File(FileSelectionProjection {
-            items: Vec::new(),
-            failure: None,
-        }),
-    )
-    .expect("empty title is valid");
-    let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
-    let mut state = SelectionDialogRetainedState::new(lease, &resources);
-    let before = state.lease.projection.clone();
-    let context = egui::Context::default();
-    let style = TextCommandSurfaceStyle::standard().expect("standard style");
-    let mut result = None;
-    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
-        result = Some(state.show(ui.ctx(), &style));
-    });
-    output.textures_delta.clear();
-    assert!(result.expect("dialog was shown").is_err());
-    assert_eq!(state.lease.projection, before);
-    assert!(state.lease.open);
-}
+#[path = "errors/title_error.rs"]
+mod title_error;
 
 #[test]
 fn file_helpers_propagate_empty_label_and_control_errors() {
@@ -88,6 +64,10 @@ fn search_helpers_propagate_empty_option_auxiliary_snippet_and_history_controls(
         controls(),
         mode_with_row(row(None, Some(String::new()))),
     ));
+}
+
+#[test]
+fn empty_search_option_label_propagates_real_paint_errors() {
     show_rejects(search_lease(
         controls(),
         SearchResultMode {
@@ -107,6 +87,10 @@ fn search_helpers_propagate_empty_option_auxiliary_snippet_and_history_controls(
             searched: false,
         },
     ));
+}
+
+#[test]
+fn empty_search_history_controls_propagate_real_paint_errors() {
     let history = SearchResultRow {
         target: KucDialogTarget::from_opaque_bytes(b"history"),
         label: "history".into(),

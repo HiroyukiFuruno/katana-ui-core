@@ -1,6 +1,12 @@
 use super::super::UiTreeSurfaceHost;
 use super::*;
 
+const NESTED_SCROLL_VIEWPORT_WIDTH: u32 = 120;
+const NESTED_SCROLL_VIEWPORT_HEIGHT: u32 = 20;
+const NESTED_SCROLL_CONTENT_HEIGHT: u32 = 40;
+const NESTED_SCROLL_POINTER_X: f32 = 60.0;
+const NESTED_SCROLL_POINTER_Y: f32 = 10.0;
+
 #[test]
 fn fixed_height_incremental_scroll_container_stops_child_hit_collection_at_its_bottom() {
     let root = UiNode::new(UiNodeKind::ScrollArea, "")
@@ -228,39 +234,7 @@ fn nested_viewport_scroll_hit_collection_reports_the_inner_visited_nodes() {
 
 #[test]
 fn outer_scroll_does_not_shift_a_visible_nested_scroll_area() {
-    let inner = UiNode::new(UiNodeKind::ScrollArea, "")
-        .scroll_area(UiScrollAreaProps {
-            viewport_width: 120,
-            viewport_height: 20,
-            content_height: 40,
-            ..UiScrollAreaProps::default()
-        })
-        .child(
-            UiNode::new(UiNodeKind::Column, "")
-                .child(
-                    UiNode::from(Button::new("first"))
-                        .height(UiDimension::px(20))
-                        .host_action(UiHostActionSpec::command("first", "first")),
-                )
-                .child(
-                    UiNode::from(Button::new("second"))
-                        .height(UiDimension::px(20))
-                        .host_action(UiHostActionSpec::command("second", "second")),
-                ),
-        );
-    let root = UiNode::new(UiNodeKind::ScrollArea, "")
-        .scroll_area(UiScrollAreaProps {
-            viewport_width: 120,
-            viewport_height: 20,
-            offset_y: 20,
-            content_height: 40,
-            ..UiScrollAreaProps::default()
-        })
-        .child(
-            UiNode::new(UiNodeKind::Column, "")
-                .child(UiNode::new(UiNodeKind::Text, "spacer").height(UiDimension::px(20)))
-                .child(inner),
-        );
+    let root = nested_scroll_root();
 
     let target = UiTreeSurfaceHost::new(ThemeSnapshot::dark())
         .interaction_target_at(
@@ -268,14 +242,53 @@ fn outer_scroll_does_not_shift_a_visible_nested_scroll_area() {
             UiTreeRenderArea {
                 x: 0,
                 y: 0,
-                width: 120,
-                height: 20,
+                width: NESTED_SCROLL_VIEWPORT_WIDTH as usize,
+                height: NESTED_SCROLL_VIEWPORT_HEIGHT as usize,
                 scroll_y: 0.0,
             },
-            60.0,
-            10.0,
+            NESTED_SCROLL_POINTER_X,
+            NESTED_SCROLL_POINTER_Y,
         )
         .expect("visible nested button interaction target");
 
     assert_eq!("first", target.action.expect("nested action").action_id);
+}
+
+fn nested_scroll_root() -> UiNode {
+    let inner = UiNode::new(UiNodeKind::ScrollArea, "")
+        .scroll_area(UiScrollAreaProps {
+            viewport_width: NESTED_SCROLL_VIEWPORT_WIDTH,
+            viewport_height: NESTED_SCROLL_VIEWPORT_HEIGHT,
+            content_height: NESTED_SCROLL_CONTENT_HEIGHT,
+            ..UiScrollAreaProps::default()
+        })
+        .child(
+            UiNode::new(UiNodeKind::Column, "")
+                .child(
+                    UiNode::from(Button::new("first"))
+                        .height(UiDimension::px(NESTED_SCROLL_VIEWPORT_HEIGHT as u16))
+                        .host_action(UiHostActionSpec::command("first", "first")),
+                )
+                .child(
+                    UiNode::from(Button::new("second"))
+                        .height(UiDimension::px(NESTED_SCROLL_VIEWPORT_HEIGHT as u16))
+                        .host_action(UiHostActionSpec::command("second", "second")),
+                ),
+        );
+    UiNode::new(UiNodeKind::ScrollArea, "")
+        .scroll_area(UiScrollAreaProps {
+            viewport_width: NESTED_SCROLL_VIEWPORT_WIDTH,
+            viewport_height: NESTED_SCROLL_VIEWPORT_HEIGHT,
+            offset_y: NESTED_SCROLL_VIEWPORT_HEIGHT,
+            content_height: NESTED_SCROLL_CONTENT_HEIGHT,
+            ..UiScrollAreaProps::default()
+        })
+        .child(
+            UiNode::new(UiNodeKind::Column, "")
+                .child(
+                    UiNode::new(UiNodeKind::Text, "spacer")
+                        .height(UiDimension::px(NESTED_SCROLL_VIEWPORT_HEIGHT as u16)),
+                )
+                .child(inner),
+        )
 }

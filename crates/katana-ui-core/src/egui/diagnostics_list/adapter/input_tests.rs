@@ -70,13 +70,6 @@ fn process_keyboard_routes_arrow_right_as_scope_next_when_scope_is_focused_from_
             "エラー",
             DiagnosticLocation::new("src/lib.rs", 1, 1),
         ));
-    let mut output = EguiDiagnosticsListOutput {
-        events: Vec::new(),
-        paint_plan: DiagnosticsListPaintPlan {
-            surface_bounds: UiRect::new(0, 0, 200, 40),
-            operations: Vec::new(),
-        },
-    };
     adapter.focused_scope = Some("scope".to_owned());
     context.memory_mut(|memory| {
         memory.request_focus(
@@ -86,29 +79,12 @@ fn process_keyboard_routes_arrow_right_as_scope_next_when_scope_is_focused_from_
         );
     });
 
-    let mut full_output = context.run_ui(
-        egui::RawInput {
-            events: vec![egui::Event::Key {
-                key: egui::Key::ArrowRight,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            adapter.process_keyboard(
-                ui,
-                &mut output,
-                &[20.0],
-                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 40.0)),
-                0.0,
-                &mut diagnostics,
-            );
-        },
+    let output = super::super::keyboard_test_support::keyboard_frame(
+        &context,
+        &mut adapter,
+        &mut diagnostics,
+        egui::Key::ArrowRight,
     );
-    full_output.textures_delta.clear();
 
     assert_eq!(output.events.len(), 1);
 }

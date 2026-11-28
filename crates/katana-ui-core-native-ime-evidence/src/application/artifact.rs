@@ -16,32 +16,7 @@ impl NativeApplication {
             return Ok(());
         }
         self.ensure_before_deadline()?;
-        let artifact = NativeImeEvidenceArtifact {
-            schema_version: katana_ui_core::native_ime_evidence::SCHEMA_VERSION.into(),
-            revision: self.transcript.revision.clone(),
-            platform: self.transcript.platform.clone(),
-            run: NativeRunBinding {
-                run_id: self.transcript.run_id.clone(),
-                challenge: self.transcript.challenge.clone(),
-                producer_id: self.transcript.producer_id.clone(),
-                runner_id: self.transcript.runner_id.clone(),
-                input_method: self.transcript.input_method.clone(),
-                origin: "os-native".into(),
-            },
-            ime: NativeImeTranscript {
-                preedit: self.transcript.preedit.clone(),
-                commit: self.transcript.commit.clone(),
-                preedit_sequence: self.transcript.preedit_sequence,
-                commit_sequence: self.transcript.commit_sequence,
-            },
-            scalar_sequence: katana_ui_core::native_ime_evidence::EXPECTED_SCALARS.to_vec(),
-            rgba_crop: rgba_crop.clone(),
-            observations: hashes.clone(),
-            frame_observations: observations.clone(),
-            artifact_sha256: String::new(),
-        }
-        .seal()
-        .map_err(|e| e.to_string())?;
+        let artifact = self.build_artifact(observations, rgba_crop, hashes)?;
         let expected = NativeImeVerificationExpectations {
             revision: self.transcript.revision.clone(),
             platform: self.transcript.platform.clone(),
@@ -73,5 +48,38 @@ impl NativeApplication {
         std::io::stdout().flush().map_err(|e| e.to_string())?;
         self.artifact_written = true;
         Ok(())
+    }
+    fn build_artifact(
+        &self,
+        observations: &katana_ui_core::native_ime_evidence::NativeFrameObservations,
+        rgba_crop: &RgbaCropObservation,
+        hashes: &NativeObservationHashes,
+    ) -> Result<NativeImeEvidenceArtifact, String> {
+        NativeImeEvidenceArtifact {
+            schema_version: katana_ui_core::native_ime_evidence::SCHEMA_VERSION.into(),
+            revision: self.transcript.revision.clone(),
+            platform: self.transcript.platform.clone(),
+            run: NativeRunBinding {
+                run_id: self.transcript.run_id.clone(),
+                challenge: self.transcript.challenge.clone(),
+                producer_id: self.transcript.producer_id.clone(),
+                runner_id: self.transcript.runner_id.clone(),
+                input_method: self.transcript.input_method.clone(),
+                origin: "os-native".into(),
+            },
+            ime: NativeImeTranscript {
+                preedit: self.transcript.preedit.clone(),
+                commit: self.transcript.commit.clone(),
+                preedit_sequence: self.transcript.preedit_sequence,
+                commit_sequence: self.transcript.commit_sequence,
+            },
+            scalar_sequence: katana_ui_core::native_ime_evidence::EXPECTED_SCALARS.to_vec(),
+            rgba_crop: rgba_crop.clone(),
+            observations: hashes.clone(),
+            frame_observations: observations.clone(),
+            artifact_sha256: String::new(),
+        }
+        .seal()
+        .map_err(|e| e.to_string())
     }
 }

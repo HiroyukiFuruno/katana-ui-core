@@ -182,6 +182,19 @@ mod tests {
     #[test]
     fn wheel_scroll_only_changes_offset_when_hovered_inside_bounds() {
         let context = egui::Context::default();
+        let mut adapter = opened_adapter();
+        let no_hover = wheel_scroll_offset(&context, &mut adapter, Vec::new());
+        assert_eq!(0.0, no_hover);
+
+        let with_hover = wheel_scroll_offset(
+            &context,
+            &mut adapter,
+            vec![egui::Event::PointerMoved(egui::pos2(10.0, 10.0))],
+        );
+        assert!(with_hover > 0.0);
+    }
+
+    fn opened_adapter() -> super::EguiContextMenuAdapter {
         let mut adapter = crate::egui::context_menu::EguiContextMenuAdapter::new(
             crate::text_raster::PlatformTextRasterConfig::default(),
         )
@@ -191,49 +204,34 @@ mod tests {
             menu_size: ContextMenuSize::new(80, 80),
             viewport: ContextMenuViewport::new(100, 40),
         }]);
+        adapter
+    }
 
-        let has_input = |events: Vec<egui::Event>, adapter: &mut super::EguiContextMenuAdapter| {
-            let mut output = context.run_ui(
-                egui::RawInput {
-                    events,
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(100.0, 40.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| {
-                    adapter.apply_wheel_scroll(ui, UiRect::new(0, 0, 80, 40), 300);
-                },
-            );
-            output.textures_delta.clear();
-            adapter.vertical_scroll_offset
-        };
-        let mut adapter = adapter;
-        let no_hover = has_input(
-            vec![egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, 20.0),
-                phase: egui::TouchPhase::Move,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            &mut adapter,
+    fn wheel_scroll_offset(
+        context: &egui::Context,
+        adapter: &mut super::EguiContextMenuAdapter,
+        mut events: Vec<egui::Event>,
+    ) -> f32 {
+        events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 20.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: egui::Modifiers::NONE,
+        });
+        let mut output = context.run_ui(
+            egui::RawInput {
+                events,
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(100.0, 40.0),
+                )),
+                ..Default::default()
+            },
+            |ui| adapter.apply_wheel_scroll(ui, UiRect::new(0, 0, 80, 40), 300),
         );
-        assert_eq!(0.0, no_hover);
-
-        let with_hover = has_input(
-            vec![
-                egui::Event::PointerMoved(egui::pos2(10.0, 10.0)),
-                egui::Event::MouseWheel {
-                    unit: egui::MouseWheelUnit::Point,
-                    delta: egui::vec2(0.0, 20.0),
-                    phase: egui::TouchPhase::Move,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            &mut adapter,
-        );
-        assert!(with_hover > 0.0);
+        output.textures_delta.clear();
+        adapter.vertical_scroll_offset
     }
 
     #[test]

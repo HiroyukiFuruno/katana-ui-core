@@ -174,16 +174,7 @@ fn synchronize_lease_cancels_tab_drag_when_source_is_removed_or_disabled() {
             .capabilities(TabStripTabCapabilities::new().draggable(true)),
     );
     let mut state = build_state_with_projection(initial);
-    state.port = Some(TabStripProposalPortHandle::new(AcceptingPort));
-    state.drag = Some(TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source: source.copy_for_route(),
-        origin: None,
-        label: TabStripText::new("source"),
-        pointer: egui::Pos2::ZERO,
-    });
-    state.drag_release_pending = true;
+    install_tab_drag(&mut state, source.copy_for_route());
     state
         .synchronize_lease(TabStripProjectionLease::new(TabStripProjection::new(
             2,
@@ -199,16 +190,7 @@ fn synchronize_lease_cancels_tab_drag_when_source_is_removed_or_disabled() {
                 .capabilities(TabStripTabCapabilities::new().draggable(true)),
         ),
     );
-    state.port = Some(TabStripProposalPortHandle::new(AcceptingPort));
-    state.drag = Some(TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source,
-        origin: None,
-        label: TabStripText::new("source"),
-        pointer: egui::Pos2::ZERO,
-    });
-    state.drag_release_pending = true;
+    install_tab_drag(&mut state, source);
     state
         .synchronize_lease(TabStripProjectionLease::new(
             TabStripProjection::new(4, TabStripCorrelation::from_opaque_bytes(b"corr")).tab(
@@ -255,4 +237,17 @@ fn synchronize_lease_keeps_old_tab_drag_when_cancel_is_rejected() {
     assert_eq!(state.projection.revision, 1);
     assert_eq!(state.projection.correlation.payload.as_ref(), b"old-corr");
     assert!(state.drag.is_some());
+}
+
+fn install_tab_drag(state: &mut TabStripRetainedState, source: TabStripTabTarget) {
+    state.port = Some(TabStripProposalPortHandle::new(AcceptingPort));
+    state.drag = Some(TabStripDragState {
+        center_offset_x: 0.0,
+        ghost_width: 0.0,
+        source,
+        origin: None,
+        label: TabStripText::new("source"),
+        pointer: egui::Pos2::ZERO,
+    });
+    state.drag_release_pending = true;
 }

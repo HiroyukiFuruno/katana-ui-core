@@ -53,7 +53,16 @@ pub(super) fn banner_story() -> StoryExample {
 }
 
 pub(super) fn toast_stack_manager_story() -> StoryExample {
-    let mut stack = molecule::ToastStackManager::new().options(ToastStackOptions {
+    let mut stack = toast_stack();
+    let target = UiStateId::new("state:ToastStackManager:storybook");
+    let mut logs = toast_enqueue_logs(&mut stack, &target);
+    let story_stack = stack.clone();
+    logs.extend(toast_lifecycle_logs(&mut stack, &target));
+    StoryCatalog::interactive_story("toast-stack-manager", story_stack, logs)
+}
+
+fn toast_stack() -> molecule::ToastStackManager {
+    molecule::ToastStackManager::new().options(ToastStackOptions {
         position: ToastPosition::BottomEnd,
         max_visible: 2,
         dedup_strategy: ToastDedupStrategy::ById,
@@ -64,7 +73,13 @@ pub(super) fn toast_stack_manager_story() -> StoryExample {
         exit_direction: ToastStackDirection::Down,
         replace_resets_duration: false,
         max_queued: 1,
-    });
+    })
+}
+
+fn toast_enqueue_logs(
+    stack: &mut molecule::ToastStackManager,
+    target: &UiStateId,
+) -> Vec<UiCallbackLog> {
     let shown = stack.apply_action(ToastStackAction::Enqueue(toast_payload("save", "Saved")));
     let second = stack.apply_action(ToastStackAction::Enqueue(toast_payload(
         "lint",
@@ -78,17 +93,7 @@ pub(super) fn toast_stack_manager_story() -> StoryExample {
         "docs",
         "Docs ready",
     )));
-    let story_stack = stack.clone();
-    let paused = stack.apply_action(ToastStackAction::PauseHover(true));
-    let tick = stack.apply_action(ToastStackAction::Tick(TOAST_TICK_MS));
-    let dismissed = stack.apply_action(ToastStackAction::ActivateToastAction {
-        toast_id: "save".to_string(),
-        action_id: "undo".to_string(),
-    });
-    let resumed = stack.apply_action(ToastStackAction::Resume);
-    let timed_out = stack.apply_action(ToastStackAction::Tick(TOAST_DURATION_MS));
-    let target = UiStateId::new("state:ToastStackManager:storybook");
-    let logs = vec![
+    vec![
         UiCallbackLog::new(
             target.clone(),
             "toast_enqueue_visible",
@@ -101,6 +106,22 @@ pub(super) fn toast_stack_manager_story() -> StoryExample {
             "visible=2 queued=0",
             format!("second={second:?} queued={queued:?} overflow={overflow:?}"),
         ),
+    ]
+}
+
+fn toast_lifecycle_logs(
+    stack: &mut molecule::ToastStackManager,
+    target: &UiStateId,
+) -> Vec<UiCallbackLog> {
+    let paused = stack.apply_action(ToastStackAction::PauseHover(true));
+    let tick = stack.apply_action(ToastStackAction::Tick(TOAST_TICK_MS));
+    let dismissed = stack.apply_action(ToastStackAction::ActivateToastAction {
+        toast_id: "save".to_string(),
+        action_id: "undo".to_string(),
+    });
+    let resumed = stack.apply_action(ToastStackAction::Resume);
+    let timed_out = stack.apply_action(ToastStackAction::Tick(TOAST_DURATION_MS));
+    vec![
         UiCallbackLog::new(
             target.clone(),
             "toast_pause_hover",
@@ -114,13 +135,12 @@ pub(super) fn toast_stack_manager_story() -> StoryExample {
             format!("events={dismissed:?}"),
         ),
         UiCallbackLog::new(
-            target,
+            target.clone(),
             "toast_timeout",
             "paused=true visible=2",
             format!("resume={resumed:?} timed_out={timed_out:?}"),
         ),
-    ];
-    StoryCatalog::interactive_story("toast-stack-manager", story_stack, logs)
+    ]
 }
 
 fn toast_payload(id: &str, message: &str) -> ToastPayload {

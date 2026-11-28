@@ -25,30 +25,10 @@ impl TabStripRetainedState {
                 bounds.is_positive().then_some((index, *target, bounds))
             })
             .collect();
-        let first = tabs.first()?;
+        tabs.first()?;
         let mut best: Option<(f32, f32, TabStripTabPlacement, egui::Rect)> = None;
         for index in 0..=tabs.len() {
-            let (x, destination, reference) = if index == tabs.len() {
-                let (logical_index, target, bounds) = tabs[index - 1];
-                let destination = if logical_index + 1 == logical_tabs.len() {
-                    TabStripTabPlacement::EndOfStrip
-                } else {
-                    TabStripTabPlacement::After(target.copy_for_route())
-                };
-                (bounds.max.x, destination, bounds)
-            } else {
-                let (_, target, bounds) = tabs[index];
-                let x = if index == 0 {
-                    first.2.min.x
-                } else {
-                    (tabs[index - 1].2.max.x + bounds.min.x) / 2.0
-                };
-                (
-                    x,
-                    TabStripTabPlacement::Before(target.copy_for_route()),
-                    bounds,
-                )
-            };
+            let (x, destination, reference) = candidate_boundary(&tabs, logical_tabs.len(), index);
             let distance = (center_x - x).abs();
             if best
                 .as_ref()
@@ -67,5 +47,33 @@ impl TabStripRetainedState {
                 egui::vec2(2.0, bounds.height()),
             ),
         })
+    }
+}
+
+fn candidate_boundary(
+    tabs: &[(usize, &super::TabStripTabTarget, egui::Rect)],
+    logical_tab_count: usize,
+    index: usize,
+) -> (f32, TabStripTabPlacement, egui::Rect) {
+    if index == tabs.len() {
+        let (logical_index, target, bounds) = tabs[index - 1];
+        let destination = if logical_index + 1 == logical_tab_count {
+            TabStripTabPlacement::EndOfStrip
+        } else {
+            TabStripTabPlacement::After(target.copy_for_route())
+        };
+        (bounds.max.x, destination, bounds)
+    } else {
+        let (_, target, bounds) = tabs[index];
+        let x = if index == 0 {
+            tabs[0].2.min.x
+        } else {
+            (tabs[index - 1].2.max.x + bounds.min.x) / 2.0
+        };
+        (
+            x,
+            TabStripTabPlacement::Before(target.copy_for_route()),
+            bounds,
+        )
     }
 }

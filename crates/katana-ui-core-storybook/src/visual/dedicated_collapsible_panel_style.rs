@@ -47,7 +47,7 @@ pub(super) fn panel_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>)
     if scenario.screen_state.last_action == "collapsible_panel_keyboard_toggle" {
         return common::WARN;
     }
-    if scenario.screen_state.collapsible_panel.focused {
+    if scenario.screen_state.live.collapsible_panel.focused {
         return common::SUCCESS;
     }
     if scenario.screen_state.has_settings_override() {
@@ -57,7 +57,7 @@ pub(super) fn panel_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>)
 }
 
 pub(super) fn rail_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.collapsible_panel.hovered {
+    if scenario.screen_state.live.collapsible_panel.hovered {
         return common::TOKEN;
     }
     if scenario.preset_index == ICON_ONLY_PRESET_INDEX {
@@ -84,7 +84,7 @@ pub(super) fn handle_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>
 }
 
 pub(super) fn pin_fill(scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.collapsible_panel.context_open {
+    if scenario.screen_state.live.collapsible_panel.context_open {
         return common::WARN;
     }
     if scenario.preset_index == FLOATING_PRESET_INDEX {

@@ -44,7 +44,8 @@ const TEXT_X_OFFSET: usize = 8;
 const FIELD_TEXT_Y_OFFSET: usize = 6;
 const STATUS_TEXT_Y_OFFSET: usize = 6;
 const TOKEN_TEXT_Y_OFFSET: usize = 5;
-const BLOCK_COUNT: usize = 10;
+const LAYOUT_BLOCK_COUNT: usize = 5;
+const CONTROL_BLOCK_COUNT: usize = 5;
 const LABEL_COUNT: usize = 7;
 
 pub(super) fn settings_list(
@@ -66,7 +67,16 @@ pub(super) fn settings_list(
     );
 }
 
-fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
+fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Vec<Block> {
+    let mut blocks = layout_blocks(palette, scenario).to_vec();
+    blocks.extend(control_blocks(palette, scenario));
+    blocks
+}
+
+fn layout_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; LAYOUT_BLOCK_COUNT] {
     [
         Block::outlined(
             SETTINGS_X,
@@ -85,6 +95,14 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
         section_block(palette, scenario, m::PX_0),
         section_block(palette, scenario, m::PX_1),
         section_block(palette, scenario, m::PX_2),
+    ]
+}
+
+fn control_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; CONTROL_BLOCK_COUNT] {
+    [
         Block::outlined(
             CONTROL_X,
             CONTROL_Y,
@@ -125,56 +143,84 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
     [
-        TextSpec::new(
-            QUERY_X + TEXT_X_OFFSET,
-            QUERY_Y + FIELD_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "settings query",
-        ),
-        TextSpec::new(
-            SECTION_X + TEXT_X_OFFSET,
-            SECTION_Y + FIELD_TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            section_label(scenario),
-        ),
-        TextSpec::new(
-            FIELD_X,
-            FIELD_Y,
-            m::FONT_7,
-            palette.text,
-            field_label(scenario),
-        ),
-        TextSpec::new(
-            CONTROL_X + TEXT_X_OFFSET,
-            CONTROL_Y + FIELD_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.text,
-            "edit",
-        ),
-        TextSpec::new(
-            SURFACE_TOKEN_X + TEXT_X_OFFSET,
-            SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "surface token",
-        ),
-        TextSpec::new(
-            STATUS_X + TEXT_X_OFFSET,
-            STATUS_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            status_label(scenario),
-        ),
-        TextSpec::new(
-            DIRTY_X + TEXT_X_OFFSET,
-            DIRTY_Y + m::PX_6,
-            m::FONT_7,
-            palette.muted,
-            "dirty / reset contract",
-        ),
+        query_spec(palette),
+        section_spec(palette, scenario),
+        field_spec(palette, scenario),
+        control_spec(palette),
+        surface_token_spec(palette),
+        status_spec(palette, scenario),
+        dirty_contract_spec(palette),
     ]
+}
+
+fn query_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        QUERY_X + TEXT_X_OFFSET,
+        QUERY_Y + FIELD_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "settings query",
+    )
+}
+
+fn section_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        SECTION_X + TEXT_X_OFFSET,
+        SECTION_Y + FIELD_TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        section_label(scenario),
+    )
+}
+
+fn field_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        FIELD_X,
+        FIELD_Y,
+        m::FONT_7,
+        palette.text,
+        field_label(scenario),
+    )
+}
+
+fn control_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        CONTROL_X + TEXT_X_OFFSET,
+        CONTROL_Y + FIELD_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.text,
+        "edit",
+    )
+}
+
+fn surface_token_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SURFACE_TOKEN_X + TEXT_X_OFFSET,
+        SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "surface token",
+    )
+}
+
+fn status_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        STATUS_X + TEXT_X_OFFSET,
+        STATUS_Y + STATUS_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        status_label(scenario),
+    )
+}
+
+fn dirty_contract_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        DIRTY_X + TEXT_X_OFFSET,
+        DIRTY_Y + m::PX_6,
+        m::FONT_7,
+        palette.muted,
+        "dirty / reset contract",
+    )
 }
 
 fn section_block(palette: &VisualPalette, scenario: ScenarioContext<'_>, section: usize) -> Block {

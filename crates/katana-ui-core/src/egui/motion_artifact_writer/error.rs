@@ -78,7 +78,30 @@ mod tests {
 
     #[test]
     fn motion_artifact_error_display_is_covered() {
-        let errors = [
+        let errors = rendered_errors();
+        let expected_fragments = [
+            "empty",
+            "expected 3",
+            "duplicate stage",
+            "stale stage",
+            "missing PNG",
+            "missing root provenance",
+            "invalid PNG",
+            "wrong dimensions",
+            "PNG SHA-256 mismatch",
+            "PNG has no non-empty pixels",
+            "invalid motion artifact settings",
+            "motion encoder failure",
+            "motion artifact I/O failure",
+            "motion manifest failure",
+        ];
+        for (error, expected) in errors.iter().zip(expected_fragments) {
+            assert!(error.contains(expected));
+        }
+    }
+
+    fn rendered_errors() -> [String; 14] {
+        [
             MotionArtifactError::EmptySequence.to_string(),
             MotionArtifactError::FrameCount {
                 expected: 3,
@@ -114,20 +137,6 @@ mod tests {
             MotionArtifactError::Encoder("ffmpeg".to_owned()).to_string(),
             MotionArtifactError::Io("io".to_owned()).to_string(),
             MotionArtifactError::Json("json".to_owned()).to_string(),
-        ];
-        assert!(errors[0].contains("empty"));
-        assert!(errors[1].contains("expected 3"));
-        assert!(errors[2].contains("duplicate stage"));
-        assert!(errors[3].contains("stale stage"));
-        assert!(errors[4].contains("missing PNG"));
-        assert!(errors[5].contains("missing root provenance"));
-        assert!(errors[6].contains("invalid PNG"));
-        assert!(errors[7].contains("wrong dimensions"));
-        assert!(errors[8].contains("PNG SHA-256 mismatch"));
-        assert!(errors[9].contains("PNG has no non-empty pixels"));
-        assert!(errors[10].contains("invalid motion artifact settings"));
-        assert!(errors[11].contains("motion encoder failure"));
-        assert!(errors[12].contains("motion artifact I/O failure"));
-        assert!(errors[13].contains("motion manifest failure"));
+        ]
     }
 }

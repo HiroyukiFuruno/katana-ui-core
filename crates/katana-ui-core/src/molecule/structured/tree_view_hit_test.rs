@@ -309,12 +309,20 @@ mod tests {
 
     #[test]
     fn hit_metrics_unlabelled_rows_and_all_trigger_areas_are_explicit() {
+        assert_hit_constants();
+        assert_unlabelled_row_hits();
+        assert_trigger_area_hits();
+    }
+
+    fn assert_hit_constants() {
         assert_eq!(12, TreeView::indent_width());
         assert_eq!(16, TreeView::disclosure_width());
         assert_eq!(4, TreeView::disclosure_gap());
         assert_eq!(16, TreeView::icon_width());
         assert_eq!(6, TreeView::icon_gap());
+    }
 
+    fn assert_unlabelled_row_hits() {
         let unlabelled = TreeView::new("")
             .toggle_trigger_area(crate::molecule::DisclosureTriggerArea::WholeElement)
             .item(TreeNode::new("root", "root", 0).directory());
@@ -337,7 +345,15 @@ mod tests {
                 scroll_offset_y: 0,
             })
         );
+    }
 
+    fn assert_trigger_area_hits() {
+        assert_icon_hidden_hit();
+        assert_icon_and_text_hit();
+        assert_text_only_hits();
+    }
+
+    fn assert_icon_hidden_hit() {
         let icon_hidden = sample_tree()
             .icons_visible(false)
             .toggle_trigger_area(crate::molecule::DisclosureTriggerArea::IconOnly);
@@ -349,7 +365,9 @@ mod tests {
             }),
             TreeViewAction::FocusNode { .. }
         ));
+    }
 
+    fn assert_icon_and_text_hit() {
         let icon_and_text =
             sample_tree().toggle_trigger_area(crate::molecule::DisclosureTriggerArea::IconAndText);
         assert!(matches!(
@@ -360,7 +378,9 @@ mod tests {
             }),
             TreeViewAction::ToggleNode { .. }
         ));
+    }
 
+    fn assert_text_only_hits() {
         let text_only = sample_tree()
             .icons_visible(true)
             .toggle_trigger_area(crate::molecule::DisclosureTriggerArea::TextOnly);

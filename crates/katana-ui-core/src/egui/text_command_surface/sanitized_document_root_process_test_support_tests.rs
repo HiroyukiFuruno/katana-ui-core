@@ -7,49 +7,8 @@ impl SearchProjectionForIme {
     ) -> Result<super::super::SanitizedSearchProjection, String> {
         let query_record = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
         let replacement_record = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-        fn text(value: &str) -> super::super::SanitizedSearchTextPresentation {
-            super::super::SanitizedSearchTextPresentation::new(
-                value,
-                format!("{value} ⭐️"),
-                format!("{value} ⭐️"),
-            )
-        }
-
-        fn localized() -> super::super::SanitizedSearchLocalizedPresentation {
-            super::super::SanitizedSearchLocalizedPresentation::new(
-                super::super::SanitizedSearchControlPresentation::new(
-                    text("検索"),
-                    text("検索語"),
-                    text("置換語"),
-                    text("大文字小文字"),
-                    text("単語一致"),
-                    text("正規表現"),
-                ),
-                super::super::SanitizedSearchOperationPresentation::new(
-                    text("前へ"),
-                    text("次へ"),
-                    text("置換"),
-                    text("すべて置換"),
-                    text("閉じる"),
-                ),
-                super::super::SanitizedSearchResultSummaryPresentation::new(
-                    "検索待機 ⭐️",
-                    "一致なし",
-                    "1件",
-                    "{active} / {count}",
-                    "{count}件",
-                ),
-                super::super::SanitizedSearchUnavailablePresentation::new(
-                    "正規表現は利用不可",
-                    "置換は利用不可",
-                    "移動は利用不可",
-                    "閉じる操作は利用不可",
-                ),
-            )
-        }
-
         super::super::SanitizedSearchProjectionBuilder::new()
-            .localized_presentation(localized())
+            .localized_presentation(Self::localized())
             .query_target(
                 super::super::SanitizedSearchTarget::from_opaque_bytes(query_target)
                     .with_text_capability({
@@ -72,5 +31,45 @@ impl SearchProjectionForIme {
             )
             .build()
             .map_err(|error| format!("{error:?}"))
+    }
+    fn text(value: &str) -> super::super::SanitizedSearchTextPresentation {
+        super::super::SanitizedSearchTextPresentation::new(
+            value,
+            format!("{value} ⭐️"),
+            format!("{value} ⭐️"),
+        )
+    }
+
+    fn localized() -> super::super::SanitizedSearchLocalizedPresentation {
+        super::super::SanitizedSearchLocalizedPresentation::new(
+            super::super::SanitizedSearchControlPresentation::new(
+                Self::text("検索"),
+                Self::text("検索語"),
+                Self::text("置換語"),
+                Self::text("大文字小文字"),
+                Self::text("単語一致"),
+                Self::text("正規表現"),
+            ),
+            super::super::SanitizedSearchOperationPresentation::new(
+                Self::text("前へ"),
+                Self::text("次へ"),
+                Self::text("置換"),
+                Self::text("すべて置換"),
+                Self::text("閉じる"),
+            ),
+            super::super::SanitizedSearchResultSummaryPresentation::new(
+                "検索待機 ⭐️",
+                "一致なし",
+                "1件",
+                "{active} / {count}",
+                "{count}件",
+            ),
+            super::super::SanitizedSearchUnavailablePresentation::new(
+                "正規表現は利用不可",
+                "置換は利用不可",
+                "移動は利用不可",
+                "閉じる操作は利用不可",
+            ),
+        )
     }
 }

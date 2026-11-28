@@ -1,3 +1,4 @@
+use super::ui_tree_canvas_entry::entry_dimensions;
 use super::ui_tree_canvas_hit_metrics::child_container_x;
 use super::ui_tree_canvas_hit_metrics::{
     INDENT, NODE_GAP, TEXT_HEIGHT, dimension_px, has_absolute_child,
@@ -29,6 +30,18 @@ pub(super) fn measured_node_height(
     if requested > 0 {
         return requested;
     }
+    if node.kind() == UiNodeKind::ProgressBar {
+        return super::ui_tree_canvas_progress::progress_dimensions(node).1;
+    }
+    measured_auto_node_height(node, text_context, x, area)
+}
+
+fn measured_auto_node_height(
+    node: &UiNode,
+    text_context: UiTreeTextContext<'_>,
+    x: usize,
+    area: UiTreeRenderArea,
+) -> usize {
     match node.kind() {
         UiNodeKind::TreeView => tree_view_height(node),
         UiNodeKind::Row => node
@@ -57,8 +70,23 @@ pub(super) fn measured_node_height(
         | UiNodeKind::IconTextButton
         | UiNodeKind::Spinner
         | UiNodeKind::LoadingDots
-        | UiNodeKind::Divider => TEXT_HEIGHT,
+        | UiNodeKind::Divider => control_height(node),
         _ => container_height(node, text_context, x, area),
+    }
+}
+
+fn control_height(node: &UiNode) -> usize {
+    if matches!(
+        node.kind(),
+        UiNodeKind::Input
+            | UiNodeKind::TextArea
+            | UiNodeKind::SearchBox
+            | UiNodeKind::SelectBox
+            | UiNodeKind::ComboBox
+    ) {
+        entry_dimensions(node).2
+    } else {
+        TEXT_HEIGHT
     }
 }
 
@@ -353,9 +381,13 @@ mod tests {
         assert_eq!(4, ContainerPadding::from_node(&padded).top);
         assert!(measured_node_height(&padded, context, 0, area) > TEXT_HEIGHT);
         assert_eq!(0, container_gap(&padded));
+        assert_padded_card_render_area(area, &padded);
+    }
+
+    fn assert_padded_card_render_area(area: UiTreeRenderArea, padded: &UiNode) {
         assert_eq!(
             0,
-            child_render_area(area, &padded, 0, ContainerPadding::from_node(&padded)).x
+            child_render_area(area, padded, 0, ContainerPadding::from_node(padded)).x
         );
     }
 

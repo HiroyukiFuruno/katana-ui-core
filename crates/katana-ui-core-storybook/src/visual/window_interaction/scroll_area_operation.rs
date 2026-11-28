@@ -58,76 +58,40 @@ impl ScrollAreaStoryState {
         action: ScrollAreaStoryAction,
     ) -> ScrollAreaStoryUpdate {
         match action {
-            ScrollAreaStoryAction::Scroll => self.apply_core_scroll(
-                UiAction::ScrollBy {
-                    target: state_id(),
-                    dx: 0,
-                    dy: WHEEL_DY,
-                },
-                "scroll_area_scroll",
-                "scroll=48",
-            ),
-            ScrollAreaStoryAction::Drag => {
-                self.dragging = true;
-                self.apply_core_scroll(
-                    UiAction::ScrollBy {
-                        target: state_id(),
-                        dx: 0,
-                        dy: DRAG_DY,
-                    },
-                    "scroll_area_drag_thumb",
-                    "drag=72",
-                )
-            }
-            ScrollAreaStoryAction::Keyboard => {
-                if !self.focused {
-                    return ScrollAreaStoryUpdate::new(
-                        "scroll_area_keyboard_without_focus",
-                        "scroll_area_keyboard_ignored",
-                        "focused=false",
-                    );
-                }
-                self.apply_core_scroll(
-                    UiAction::ScrollBy {
-                        target: state_id(),
-                        dx: 0,
-                        dy: KEYBOARD_DY,
-                    },
-                    "scroll_area_keyboard_scroll",
-                    "keyboard=36",
-                )
-            }
-            ScrollAreaStoryAction::Resize => {
-                self.resized = true;
-                let mut area = scroll_area()
-                    .viewport(VIEWPORT_WIDTH, RESIZE_VIEWPORT_HEIGHT)
-                    .offset(self.offset_x, self.offset_y);
-                let _ = area.apply_action(&UiAction::SetScrollbarVisibility {
-                    target: state_id(),
-                    visibility: UiScrollbarVisibility::Always,
-                });
-                self.offset_x = area.offset_x();
-                self.offset_y = area.offset_y();
-                self.callback = "callback=scroll_area";
-                ScrollAreaStoryUpdate::new(
-                    "scrollbar_visibility_changed",
-                    "scroll_area_resized",
-                    "resize=viewport",
-                )
-            }
-            ScrollAreaStoryAction::Focus => {
-                let _ = scroll_area().apply_action(&UiAction::focus(state_id()));
-                self.focused = true;
-                self.callback = "callback=focus";
-                ScrollAreaStoryUpdate::new("scroll_area_focus", "focus", "focus=viewport")
-            }
-            ScrollAreaStoryAction::Hover => {
-                let _ = scroll_area().apply_action(&UiAction::hover(state_id(), true));
-                self.hovered = true;
-                self.callback = "callback=hover";
-                ScrollAreaStoryUpdate::new("scroll_area_hover", "hover_start", "hover=viewport")
-            }
+            ScrollAreaStoryAction::Scroll => self.apply_scroll(),
+            ScrollAreaStoryAction::Drag => self.apply_drag(),
+            ScrollAreaStoryAction::Keyboard => self.apply_keyboard(),
+            ScrollAreaStoryAction::Resize => self.apply_resize(),
+            ScrollAreaStoryAction::Focus => self.apply_focus(),
+            ScrollAreaStoryAction::Hover => self.apply_hover(),
         }
+    }
+
+    fn apply_scroll(&mut self) -> ScrollAreaStoryUpdate {
+        self.apply_core_scroll(UiAction::ScrollBy { target: state_id(), dx: 0, dy: WHEEL_DY }, "scroll_area_scroll", "scroll=48")
+    }
+    fn apply_drag(&mut self) -> ScrollAreaStoryUpdate {
+        self.dragging = true;
+        self.apply_core_scroll(UiAction::ScrollBy { target: state_id(), dx: 0, dy: DRAG_DY }, "scroll_area_drag_thumb", "drag=72")
+    }
+    fn apply_keyboard(&mut self) -> ScrollAreaStoryUpdate {
+        if !self.focused { return ScrollAreaStoryUpdate::new("scroll_area_keyboard_without_focus", "scroll_area_keyboard_ignored", "focused=false"); }
+        self.apply_core_scroll(UiAction::ScrollBy { target: state_id(), dx: 0, dy: KEYBOARD_DY }, "scroll_area_keyboard_scroll", "keyboard=36")
+    }
+    fn apply_resize(&mut self) -> ScrollAreaStoryUpdate {
+        self.resized = true;
+        let mut area = scroll_area().viewport(VIEWPORT_WIDTH, RESIZE_VIEWPORT_HEIGHT).offset(self.offset_x, self.offset_y);
+        let _ = area.apply_action(&UiAction::SetScrollbarVisibility { target: state_id(), visibility: UiScrollbarVisibility::Always });
+        self.offset_x = area.offset_x(); self.offset_y = area.offset_y(); self.callback = "callback=scroll_area";
+        ScrollAreaStoryUpdate::new("scrollbar_visibility_changed", "scroll_area_resized", "resize=viewport")
+    }
+    fn apply_focus(&mut self) -> ScrollAreaStoryUpdate {
+        let _ = scroll_area().apply_action(&UiAction::focus(state_id())); self.focused = true; self.callback = "callback=focus";
+        ScrollAreaStoryUpdate::new("scroll_area_focus", "focus", "focus=viewport")
+    }
+    fn apply_hover(&mut self) -> ScrollAreaStoryUpdate {
+        let _ = scroll_area().apply_action(&UiAction::hover(state_id(), true)); self.hovered = true; self.callback = "callback=hover";
+        ScrollAreaStoryUpdate::new("scroll_area_hover", "hover_start", "hover=viewport")
     }
 
     pub(in crate::visual) const fn offset_y(&self) -> u32 {

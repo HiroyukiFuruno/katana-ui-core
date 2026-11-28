@@ -8,6 +8,17 @@
 
 変更時通知を採用したhostは受信値を保存して同じgroupへ再投影できる。KUCが編集中のdraftとfocusを保持する。Enterで同じ変更を再通知せず、Escapeや外側clickでも通知済みの値を巻き戻さない。
 
+`TabStripProposalPort::accepts_proposal_batches()` を `true` にしたhostは、同じ採用済みpassで
+`OnChange` の改名とgroup swatch操作が重なった場合に、`forward_proposal_batch` で一度だけ
+`TabStripProposalBatch` を受け取る。`into_proposals()` から取り出した `RenameGroup` と
+`RecolorGroup` の採否・順序はhostが決める。KUCはconsumer固有の優先順位を固定しない。既定は
+`false` で、既存portの個別通知タイミングを変更しない。破棄pass、古いcorrelation、消滅target、
+無効化されたrename/swatchはbatch全体を配送せず、nonceも消費しない。
+
+同じopaque targetの新leaseを同期したときは、KUCは開いた入力欄を新しい投影名で置換し、未確定
+draft・preedit・保留renameを破棄する。focusとpopupはrename契約がなお有効な場合だけ保持する。
+このためhostは確定した投影を再提示するだけでよく、IME/draftを複製して仲裁する必要はない。
+
 `request_inline_rename(true)` の要求だけを編集開始とは扱わない。`TabStripProposalPort::inline_rename_started` を実装し、`TabStripInlineRenameStarted` のgroupとcorrelationを確認してから要求を解除する。採用された描画passの成立を後続root frameで通知するため、要求後もroot描画を継続する。別popupで延期された要求や破棄されたpassからは成立を通知しない。既存port実装ではこの追加callbackは既定のno-opとなる。
 
 ## グループ色

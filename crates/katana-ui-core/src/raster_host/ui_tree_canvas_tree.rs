@@ -4,7 +4,7 @@ use super::ui_tree_canvas_hover::UiTreeCanvasHover;
 use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::ui_tree_canvas_tree_parts as parts;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
-use katana_ui_core::render_model::{UiNode, UiTreeLineStyle};
+use katana_ui_core::render_model::{UiNode, UiTreeLineStyle, UiTreeNodeProps};
 
 const DOTTED_LINE_PERIOD: usize = 4;
 const DASHED_LINE_PERIOD: usize = 8;
@@ -22,6 +22,26 @@ impl UiTreeViewRenderer {
         area: UiTreeRenderArea,
         palette: UiTreeCanvasPalette,
     ) {
+        Self::draw_label(canvas, text, node, x, y, palette);
+        for tree_node in &node.props().tree.nodes {
+            if y.saturating_add(parts::ROW_HEIGHT) > area.y.saturating_add(area.height) {
+                *y = area.y.saturating_add(area.height);
+                break;
+            }
+            Self::draw_row(canvas, text, node, tree_node, x, *y, area, palette);
+            *y = y.saturating_add(parts::ROW_HEIGHT);
+        }
+        *y = y.saturating_add(parts::NODE_GAP);
+    }
+
+    fn draw_label(
+        canvas: &mut Canvas,
+        text: &TextRenderer,
+        node: &UiNode,
+        x: usize,
+        y: &mut usize,
+        palette: UiTreeCanvasPalette,
+    ) {
         if !node.props().label.trim().is_empty() {
             text.draw(
                 canvas,
@@ -33,62 +53,71 @@ impl UiTreeViewRenderer {
             );
             *y = y.saturating_add(parts::ROW_HEIGHT);
         }
-        for tree_node in &node.props().tree.nodes {
-            if y.saturating_add(parts::ROW_HEIGHT) > area.y.saturating_add(area.height) {
-                *y = area.y.saturating_add(area.height);
-                break;
-            }
-            let row_width = parts::row_background_width(area.width, area.x, x);
-            Self::draw_indent_lines(canvas, node, tree_node.depth, x, *y, palette.muted_border);
-            if tree_node.id == node.props().tree.hovered_id {
-                canvas.fill_rect(
-                    x,
-                    *y,
-                    row_width,
-                    parts::ROW_HEIGHT,
-                    palette.hover_background,
-                );
-            }
-            if tree_node.selected || tree_node.active {
-                canvas.fill_rect(x, *y, row_width, parts::ROW_HEIGHT, palette.selection);
-            }
-            if tree_node.id == node.props().tree.hovered_id {
-                UiTreeCanvasHover::draw_border(
-                    canvas,
-                    &node.props().tree.row_hover_border,
-                    x,
-                    *y,
-                    row_width,
-                    parts::ROW_HEIGHT,
-                    palette,
-                );
-            }
-            let label_x = if node.props().tree.icons_visible {
-                parts::draw_affordance(
-                    canvas,
-                    tree_node.kind,
-                    tree_node.expanded,
-                    &node.props().tree.directory_icon,
-                    Self::file_icon(node, &tree_node.icon),
-                    parts::content_x(x, tree_node.depth),
-                    *y,
-                    palette.text,
-                );
-                parts::label_x(x, tree_node.depth, true)
-            } else {
-                parts::label_x(x, tree_node.depth, false)
-            };
-            text.draw(
-                canvas,
-                &tree_node.label,
-                label_x,
-                *y,
-                parts::TEXT_SIZE,
-                palette.text,
-            );
-            *y = y.saturating_add(parts::ROW_HEIGHT);
+    }
+
+    fn draw_row(
+        canvas: &mut Canvas,
+        text: &TextRenderer,
+        node: &UiNode,
+        tree_node: &UiTreeNodeProps,
+        x: usize,
+        y: usize,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
+        let row_width = parts::row_background_width(area.width, area.x, x);
+        let hovered = tree_node.id == node.props().tree.hovered_id;
+        Self::draw_indent_lines(canvas, node, tree_node.depth, x, y, palette.muted_border);
+        if hovered {
+            canvas.fill_rect(x, y, row_width, parts::ROW_HEIGHT, palette.hover_background);
         }
-        *y = y.saturating_add(parts::NODE_GAP);
+        if tree_node.selected || tree_node.active {
+            canvas.fill_rect(x, y, row_width, parts::ROW_HEIGHT, palette.selection);
+        }
+        if hovered {
+            UiTreeCanvasHover::draw_border(
+                canvas,
+                &node.props().tree.row_hover_border,
+                x,
+                y,
+                row_width,
+                parts::ROW_HEIGHT,
+                palette,
+            );
+        }
+        let label_x = Self::draw_row_affordance(canvas, node, tree_node, x, y, palette);
+        text.draw(
+            canvas,
+            &tree_node.label,
+            label_x,
+            y,
+            parts::TEXT_SIZE,
+            palette.text,
+        );
+    }
+
+    fn draw_row_affordance(
+        canvas: &mut Canvas,
+        node: &UiNode,
+        tree_node: &UiTreeNodeProps,
+        x: usize,
+        y: usize,
+        palette: UiTreeCanvasPalette,
+    ) -> usize {
+        if !node.props().tree.icons_visible {
+            return parts::label_x(x, tree_node.depth, false);
+        }
+        parts::draw_affordance(
+            canvas,
+            tree_node.kind,
+            tree_node.expanded,
+            &node.props().tree.directory_icon,
+            Self::file_icon(node, &tree_node.icon),
+            parts::content_x(x, tree_node.depth),
+            y,
+            palette.text,
+        );
+        parts::label_x(x, tree_node.depth, true)
     }
 
     fn file_icon<'a>(node: &'a UiNode, icon: &'a str) -> &'a str {

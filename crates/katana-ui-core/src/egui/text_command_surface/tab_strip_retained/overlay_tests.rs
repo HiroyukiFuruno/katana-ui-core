@@ -16,8 +16,11 @@ use std::sync::Arc;
 const OVERLAY_TEST_VIEWPORT_WIDTH_PX: f32 = 320.0;
 const OVERLAY_TEST_VIEWPORT_HEIGHT_PX: f32 = 180.0;
 
+#[path = "overlay_tests/frames.rs"]
+mod frames;
 #[path = "overlay_tests/group_popup.rs"]
 mod group_popup;
+use frames::render_overlay_frame;
 
 struct RecordingPort {
     operations: Rc<std::cell::RefCell<Vec<TabStripProposalOperationClass>>>,

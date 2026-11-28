@@ -88,6 +88,12 @@ pub(super) fn options_for_page(page: &str) -> &'static [StorybookUiOptionContrac
         "list" => &LIST_OPTIONS,
         "menu" => &MENU_OPTIONS,
         "form-field" => &FORM_FIELD_OPTIONS,
+        _ => runtime_options_for_page(page),
+    }
+}
+
+fn runtime_options_for_page(page: &str) -> &'static [StorybookUiOptionContract] {
+    match page {
         "breadcrumb" => &BREADCRUMB_OPTIONS,
         "side-menu" => &SIDE_MENU_OPTIONS,
         "toolbar" => &TOOLBAR_OPTIONS,

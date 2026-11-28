@@ -3,6 +3,18 @@ use crate::catalog::StoryPresetLabels;
 
 use super::StorybookVisual;
 use std::fs;
+use std::path::PathBuf;
+
+const DEFAULT_OUTPUT: usize = 0;
+const SCENARIO_OUTPUT: usize = 1;
+const PRESET_OUTPUT: usize = 2;
+const SCROLLED_PRESET_OUTPUT: usize = 3;
+const SCROLLBAR_PRESET_OUTPUT: usize = 4;
+const CLICKED_PRESET_OUTPUT: usize = 5;
+const MODAL_OUTPUT: usize = 6;
+const SCROLLED_PRESET_INDEX: usize = 1;
+const SCROLLBAR_PRESET_INDEX: usize = 5;
+const FULL_SCROLL_Y: usize = 10_000;
 
 #[test]
 fn every_declared_preset_renders_before_and_after_interaction() {
@@ -67,27 +79,7 @@ fn every_public_png_entrypoint_writes_a_non_empty_png() -> Result<(), Box<dyn st
         output_dir.join("modal.png"),
     ];
 
-    StorybookVisual.save_png(&outputs[0])?;
-    StorybookVisual.save_scenario_png(&outputs[1], "light", "button", true)?;
-    StorybookVisual.save_preset_png(&outputs[2], "dark", "checkbox", 1)?;
-    StorybookVisual.save_preset_scrolled_png(&outputs[3], "dark", "panel", 1, 10_000)?;
-    StorybookVisual.save_preset_scrolled_png_with_scrollbar(
-        &outputs[4],
-        "light",
-        "text-area",
-        5,
-        10_000,
-        false,
-    )?;
-    StorybookVisual.save_clicked_preset_scrolled_png_with_scrollbar(
-        &outputs[5],
-        "dark",
-        "button",
-        0,
-        0,
-        true,
-    )?;
-    StorybookVisual.save_modal_png(&outputs[6])?;
+    write_png_contract_outputs(&outputs)?;
 
     for output in &outputs {
         let bytes = fs::read(output)?;
@@ -103,5 +95,44 @@ fn every_public_png_entrypoint_writes_a_non_empty_png() -> Result<(), Box<dyn st
             .len(),
         403
     );
+    Ok(())
+}
+
+fn write_png_contract_outputs(
+    outputs: &[PathBuf; MODAL_OUTPUT + 1],
+) -> Result<(), Box<dyn std::error::Error>> {
+    StorybookVisual.save_png(&outputs[DEFAULT_OUTPUT])?;
+    StorybookVisual.save_scenario_png(&outputs[SCENARIO_OUTPUT], "light", "button", true)?;
+    StorybookVisual.save_preset_png(
+        &outputs[PRESET_OUTPUT],
+        "dark",
+        "checkbox",
+        SCROLLED_PRESET_INDEX,
+    )?;
+    StorybookVisual.save_preset_scrolled_png(
+        &outputs[SCROLLED_PRESET_OUTPUT],
+        "dark",
+        "panel",
+        SCROLLED_PRESET_INDEX,
+        FULL_SCROLL_Y,
+    )?;
+    StorybookVisual.save_preset_scrolled_png_with_scrollbar(
+        &outputs[SCROLLBAR_PRESET_OUTPUT],
+        "light",
+        "text-area",
+        SCROLLBAR_PRESET_INDEX,
+        FULL_SCROLL_Y,
+        false,
+    )?;
+    StorybookVisual.save_clicked_preset_scrolled_png_with_scrollbar(
+        &outputs[CLICKED_PRESET_OUTPUT],
+        "dark",
+        "button",
+        0,
+        0,
+        true,
+    )?;
+    StorybookVisual.save_modal_png(&outputs[MODAL_OUTPUT])?;
+
     Ok(())
 }

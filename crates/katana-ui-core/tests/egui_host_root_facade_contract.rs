@@ -90,6 +90,8 @@ fn host_context_presentation() -> EguiTextCommandSurfacePresentation {
                 capabilities: Default::default(),
                 icons: SearchControlIcons::default(),
             },
+            navigation_focus_scope: Default::default(),
+            query_focus_request: None,
         }),
         context_menu: Some(ContextMenuPresentation {
             visible: true,
@@ -1154,7 +1156,7 @@ fn host_tab_strip_group_rename_retains_focus_through_pointer_and_egui_blur() {
             ..egui::RawInput::default()
         },
         |ui| {
-            ui.memory_mut(|memory| memory.request_focus(egui::Id::new("external-focus-owner")));
+            ui.memory_mut(|memory| memory.request_focus(egui::Id::unique("external-focus-owner")));
             reclaimed = Some(root.show(ui).expect("host root show after focus transfer"));
         },
     );

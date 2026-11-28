@@ -22,60 +22,62 @@ pub(super) fn settings_mutations(examples: &[StoryExample]) -> Vec<SettingsMutat
         .collect()
 }
 
+const OVERLAY_SETTINGS: &[OverlaySetting] = &[
+    setting(
+        "popover",
+        "popover.placement",
+        "Placement",
+        "BottomStart",
+        "TopStart",
+    ),
+    setting("popover", "popover.arrow", "bool", "true", "false"),
+    setting(
+        "popover",
+        "popover.focus_management",
+        "Focus",
+        "FirstInteractive",
+        "None",
+    ),
+    setting(
+        "popover",
+        "popover.slot",
+        "Slot",
+        "heading/body/action",
+        "footer/action",
+    ),
+    setting(
+        "hover-card",
+        "hover_card.delay",
+        "Delay",
+        "open=100 close=50",
+        "open=0 close=80",
+    ),
+    setting(
+        "hover-card",
+        "hover_card.placement",
+        "Placement",
+        "Pointer",
+        "TopStart",
+    ),
+    setting("hover-card", "hover_card.arrow", "bool", "true", "false"),
+    setting(
+        "hover-card",
+        "hover_card.focus",
+        "Focus",
+        "keep-open",
+        "close-on-blur",
+    ),
+    setting(
+        "hover-card",
+        "hover_card.slot",
+        "Slot",
+        "heading/body/action",
+        "footer/action",
+    ),
+];
+
 fn overlay_settings() -> Vec<OverlaySetting> {
-    vec![
-        setting(
-            "popover",
-            "popover.placement",
-            "Placement",
-            "BottomStart",
-            "TopStart",
-        ),
-        setting("popover", "popover.arrow", "bool", "true", "false"),
-        setting(
-            "popover",
-            "popover.focus_management",
-            "Focus",
-            "FirstInteractive",
-            "None",
-        ),
-        setting(
-            "popover",
-            "popover.slot",
-            "Slot",
-            "heading/body/action",
-            "footer/action",
-        ),
-        setting(
-            "hover-card",
-            "hover_card.delay",
-            "Delay",
-            "open=100 close=50",
-            "open=0 close=80",
-        ),
-        setting(
-            "hover-card",
-            "hover_card.placement",
-            "Placement",
-            "Pointer",
-            "TopStart",
-        ),
-        setting("hover-card", "hover_card.arrow", "bool", "true", "false"),
-        setting(
-            "hover-card",
-            "hover_card.focus",
-            "Focus",
-            "keep-open",
-            "close-on-blur",
-        ),
-        setting(
-            "hover-card",
-            "hover_card.slot",
-            "Slot",
-            "heading/body/action",
-            "footer/action",
-        ),
-    ]
+    OVERLAY_SETTINGS.to_vec()
 }
 
 const fn setting(
@@ -117,5 +119,29 @@ fn before_after(setting: OverlaySetting, prefix: &str) -> BeforeAfterReport {
     BeforeAfterReport {
         before: format!("{prefix} option:{}={}", setting.option, setting.before),
         after: format!("{prefix} option:{}={}", setting.option, setting.after),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{overlay_settings, setting};
+
+    #[test]
+    fn overlay_settings_keep_all_catalog_mutations_and_constructor_fields() {
+        let settings = overlay_settings();
+        assert_eq!(9, settings.len());
+        assert_eq!("popover", settings[0].page);
+        assert_eq!("popover.placement", settings[0].option);
+        let custom = setting("test", "test.option", "bool", "true", "false");
+        assert_eq!(
+            ("test", "test.option", "bool", "true", "false"),
+            (
+                custom.page,
+                custom.option,
+                custom.value_type,
+                custom.before,
+                custom.after
+            )
+        );
     }
 }

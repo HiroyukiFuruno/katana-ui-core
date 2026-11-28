@@ -1,10 +1,11 @@
 use super::canvas::Canvas;
 use super::text::TextRenderer;
 use super::ui_tree_canvas_text_metrics::UiTreeTextMetrics;
-use super::ui_tree_canvas_text_role::UiTreeTextRoleRenderer;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
 use katana_ui_core::render_model::{UiDimension, UiNode};
 
+#[path = "ui_tree_canvas_text_draw.rs"]
+mod text_draw;
 #[path = "ui_tree_canvas_text_lines.rs"]
 mod text_lines;
 #[path = "ui_tree_canvas_text_table.rs"]
@@ -12,11 +13,11 @@ mod text_table;
 #[path = "ui_tree_canvas_text_types.rs"]
 mod text_types;
 
-use text_lines::{UiTreeTextLineContext, UiTreeTextLines};
+use text_draw::{UiTreeTextDrawGeometry, draw_text_node};
+use text_lines::UiTreeTextLines;
 use text_table::{UiTreeTextTable, UiTreeTextTableContext};
 pub(super) use text_types::{UiTreeTextContext, UiTreeTextRenderer};
 
-const TEXT_CLIP_VERTICAL_GUARD_RATIO: f32 = 0.35;
 impl UiTreeTextRenderer {
     pub(super) fn measure_node_height(
         context: UiTreeTextContext<'_>,
@@ -67,98 +68,70 @@ impl UiTreeTextRenderer {
         let requested_height = dimension_px(&node.props().common.height);
         let content_x = text_content_x(node, x);
         if node.props().text.role == "table" {
-            let content_height =
-                UiTreeTextTable::content_height(renderer, node, content_x, area, metrics);
-            let advance_height = explicit_or_content_height(requested_height, content_height);
-            canvas.with_clip(
-                content_x,
-                *y,
-                text_clip_width(node, area, content_x),
-                advance_height,
-                &mut |canvas| {
-                    UiTreeTextTable::draw(
-                        canvas,
-                        UiTreeTextTableContext {
-                            renderer,
-                            node,
-                            area,
-                            palette: context.palette,
-                            metrics,
-                        },
-                        content_x,
-                        *y,
-                    );
-                },
-            );
-            *y = y.saturating_add(advance_height);
-            return;
-        }
-        let line_count = UiTreeTextLines::line_count(
-            renderer,
-            context.code_text,
-            node,
-            content_x,
-            area,
-            metrics,
-        );
-        if requested_height > 0 {
-            metrics.background_height = requested_height;
-        } else {
-            metrics.background_height = metrics
-                .background_height
-                .max(line_count.saturating_mul(metrics.line_height));
-        }
-        let clip_height = text_clip_height(requested_height, line_count, metrics);
-
-        let clip_width = text_clip_width(node, area, content_x);
-        let draw_metrics = draw_metrics_for_node(node, metrics);
-        UiTreeTextRoleRenderer::draw_background(
-            canvas,
-            node,
-            x,
-            *y,
-            area,
-            context.palette,
-            metrics,
-        );
-        let text_y = y.saturating_add(metrics.top_margin);
-        if node.props().text.spans.is_empty() {
-            canvas.with_clip(content_x, *y, clip_width, clip_height, &mut |canvas| {
-                UiTreeTextLines::draw_plain(
-                    canvas,
-                    UiTreeTextLineContext {
-                        renderer,
-                        code_renderer: context.code_text,
-                        node,
-                        area,
-                        palette: context.palette,
-                        metrics: draw_metrics,
-                    },
-                    content_x,
-                    content_x,
-                    text_y,
-                );
-            });
-            *y = y.saturating_add(text_advance_height(requested_height, line_count, metrics));
-            return;
-        }
-        canvas.with_clip(content_x, *y, clip_width, clip_height, &mut |canvas| {
-            UiTreeTextLines::draw_spans(
+            draw_table_node(
                 canvas,
-                UiTreeTextLineContext {
+                context,
+                node,
+                content_x,
+                y,
+                area,
+                renderer,
+                metrics,
+                requested_height,
+            );
+            return;
+        }
+        draw_text_node(
+            canvas,
+            context,
+            node,
+            renderer,
+            &mut metrics,
+            UiTreeTextDrawGeometry {
+                x,
+                content_x,
+                y,
+                area,
+                requested_height,
+            },
+        );
+    }
+}
+
+fn draw_table_node(
+    canvas: &mut Canvas,
+    context: UiTreeTextContext<'_>,
+    node: &UiNode,
+    content_x: usize,
+    y: &mut usize,
+    area: UiTreeRenderArea,
+    renderer: &TextRenderer,
+    metrics: UiTreeTextMetrics,
+    requested_height: usize,
+) {
+    let content_height = UiTreeTextTable::content_height(renderer, node, content_x, area, metrics);
+    let advance_height = explicit_or_content_height(requested_height, content_height);
+    canvas.with_clip(
+        content_x,
+        *y,
+        text_clip_width(node, area, content_x),
+        advance_height,
+        &mut |canvas| {
+            UiTreeTextTable::draw(
+                canvas,
+                UiTreeTextTableContext {
                     renderer,
-                    code_renderer: context.code_text,
                     node,
                     area,
                     palette: context.palette,
-                    metrics: draw_metrics,
+                    metrics,
                 },
                 content_x,
-                text_y,
+                *y,
             );
-        });
-        *y = y.saturating_add(text_advance_height(requested_height, line_count, metrics));
-    }
+        },
+    );
+    *y = y.saturating_add(advance_height);
 }
 
 fn remaining_width(area: UiTreeRenderArea, x: usize) -> usize {
@@ -213,32 +186,6 @@ fn explicit_or_content_height(requested_height: usize, content_height: usize) ->
     content_height
 }
 
-fn draw_metrics_for_node(_node: &UiNode, metrics: UiTreeTextMetrics) -> UiTreeTextMetrics {
-    metrics
-}
-
-fn text_clip_height(
-    requested_height: usize,
-    line_count: usize,
-    metrics: UiTreeTextMetrics,
-) -> usize {
-    let line_height = metrics.top_margin.saturating_add(
-        line_count
-            .saturating_mul(metrics.line_height)
-            .saturating_add(text_clip_guard(metrics)),
-    );
-    if requested_height > 0 {
-        return requested_height.max(line_height);
-    }
-    metrics.background_height.max(line_height)
-}
-
-fn text_clip_guard(metrics: UiTreeTextMetrics) -> usize {
-    (metrics.font_size * TEXT_CLIP_VERTICAL_GUARD_RATIO)
-        .ceil()
-        .max(0.0) as usize
-}
-
 fn renderer_for_role<'a>(
     text: &'a TextRenderer,
     export_text: &'a TextRenderer,
@@ -256,9 +203,10 @@ fn renderer_for_role<'a>(
 
 #[cfg(test)]
 mod tests {
+    use super::text_draw::text_clip_height;
     use super::{
         UiTreeRenderArea, UiTreeTextContext, UiTreeTextMetrics, UiTreeTextRenderer,
-        renderer_for_role, text_clip_height,
+        renderer_for_role,
     };
     use crate::test_assert::KucTestExpect;
     use crate::visual::canvas::Canvas;

@@ -8,7 +8,16 @@ use super::error::VariableViewportMotionArtifactError;
 pub(super) fn semantic_evidence(
     receipts: &[OpaqueRootArtifactReceipt],
 ) -> Result<VariableViewportSemanticEvidence, VariableViewportMotionArtifactError> {
-    let observations = receipts
+    let observations = collect_observations(receipts)?;
+    let expected_star = STAR_TEXT.chars().map(u32::from).collect::<Vec<_>>();
+    let (star, preedit, commit) = required_observations(&observations, expected_star.as_slice())?;
+    summarize_observations(star, preedit, commit, expected_star)
+}
+
+fn collect_observations(
+    receipts: &[OpaqueRootArtifactReceipt],
+) -> Result<Vec<&MotionFrameSemanticEvidence>, VariableViewportMotionArtifactError> {
+    receipts
         .iter()
         .map(|receipt| {
             let evidence = receipt.motion_semantics().ok_or_else(|| {
@@ -25,25 +34,36 @@ pub(super) fn semantic_evidence(
             }
             Ok(evidence)
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect()
+}
 
-    let expected_star = STAR_TEXT.chars().map(u32::from).collect::<Vec<_>>();
+fn required_observations<'a>(
+    observations: &'a [&MotionFrameSemanticEvidence],
+    expected_star: &[u32],
+) -> Result<
+    (
+        &'a MotionFrameSemanticEvidence,
+        &'a MotionFrameSemanticEvidence,
+        &'a MotionFrameSemanticEvidence,
+    ),
+    VariableViewportMotionArtifactError,
+> {
     let star = observations
         .iter()
         .copied()
-        .find(|evidence| valid_star_evidence(evidence, &expected_star))
+        .find(|evidence| valid_star_evidence(evidence, expected_star))
         .ok_or_else(|| {
             VariableViewportMotionArtifactError::InvalidSemanticEvidence(
                 "exact chromatic star and hit-test evidence are required".into(),
             )
         })?;
     let preedit = find_observation(
-        &observations,
+        observations,
         |evidence| evidence.ime_preedit_event_seen,
         "IME preedit",
     )?;
     let commit = find_observation(
-        &observations,
+        observations,
         |evidence| evidence.ime_commit_event_seen,
         "IME commit",
     )?;
@@ -54,7 +74,15 @@ pub(super) fn semantic_evidence(
             ),
         );
     }
+    Ok((star, preedit, commit))
+}
 
+fn summarize_observations(
+    star: &MotionFrameSemanticEvidence,
+    preedit: &MotionFrameSemanticEvidence,
+    commit: &MotionFrameSemanticEvidence,
+    expected_star: Vec<u32>,
+) -> Result<VariableViewportSemanticEvidence, VariableViewportMotionArtifactError> {
     let mut root_record_hashes = Vec::new();
     for root_record_hash in [
         &star.root_record_hash,

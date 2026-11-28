@@ -5,7 +5,14 @@ use super::{
 use crate::raster_host::text::{RichTextBidiContext, RichTextLineSpan};
 use crate::raster_host::ui_tree_canvas_text_line_width::span_rich_text_style;
 use std::ops::Range;
-use unicode_bidi::BidiInfo;
+use unicode_bidi::{BidiInfo, Level};
+
+struct VisualPositionState {
+    positioned: Vec<PositionedSpan>,
+    cursor: isize,
+    reorders_spans: bool,
+    shaping_run_index: usize,
+}
 
 pub(in crate::raster_host) struct PositionedSpan {
     pub(in crate::raster_host) line_span_index: usize,
@@ -73,99 +80,166 @@ pub(in crate::raster_host) fn visual_span_positions(
     if bidi.paragraphs.is_empty() {
         return None;
     }
-    let mut positioned = Vec::new();
-    let mut cursor = x;
-    let mut reorders_spans = false;
-    let mut shaping_run_index = 0usize;
+    let mut state = VisualPositionState {
+        positioned: Vec::new(),
+        cursor: x,
+        reorders_spans: false,
+        shaping_run_index: 0,
+    };
     for paragraph in &bidi.paragraphs {
         let (levels, visual_ranges) = bidi.visual_runs(paragraph, paragraph.range.clone());
-        reorders_spans |= visual_ranges
-            .windows(2)
-            .any(|ranges| ranges[1].start < ranges[0].start)
-            || visual_ranges.iter().any(|range| {
-                levels
-                    .get(range.start)
-                    .is_some_and(unicode_bidi::Level::is_rtl)
-            });
-        for visual_range in visual_ranges {
-            let level = levels.get(visual_range.start)?;
-            let mut fragments = Vec::new();
-            let mut source_start = 0;
-            for (line_span_index, source_span) in line.iter().enumerate() {
-                let source_end = source_start + source_span.text.len();
-                let source_span_range = source_start..source_end;
-                if let Some(fragment_range) = intersection(&source_span_range, &visual_range) {
-                    /* WHY: `intersection` と BidiInfo の範囲は UTF-8 境界であるため、局所範囲は常に有効。 */
-                    let source_fragment_range =
-                        (fragment_range.start - source_start)..(fragment_range.end - source_start);
-                    let mut span = source_span.clone();
-                    span.text = source_span.text[source_fragment_range].to_owned();
-                    fragments.push(PositionedSpan {
-                        line_span_index,
-                        shaping_run_index: 0,
-                        shaping_run_x: x,
-                        span,
-                        x,
-                        width: 0,
-                        bidi_context: None,
-                        resolved_rtl: level.is_rtl(),
-                        source_range: fragment_range,
-                        source_span_range,
-                    });
-                }
-                source_start = source_end;
-            }
-            fragments.sort_by_key(|fragment| fragment.source_range.start);
-            let mut groups = split_shaping_groups(fragments, renderers);
-            if level.is_rtl() {
-                groups.reverse();
-            }
-            for mut group in groups {
-                let shaping_run_x = cursor;
-                let renderer = renderers.for_span(&group[0].span);
-                let group_range = group.first()?.source_range.start..group.last()?.source_range.end;
-                let context_range = if group
-                    .iter()
-                    .any(|fragment| fragment_has_strong_direction(&fragment.span.text))
-                {
-                    visual_range.clone()
-                } else {
-                    group_range
-                };
-                let bidi_context = bidi_context_for_fragment(&text, &levels, &context_range);
-                let rich_spans = group
-                    .iter()
-                    .map(|fragment| {
-                        renderer.rich_line_span(
-                            fragment.span.text.clone(),
-                            span_rich_text_style(&fragment.span, metrics, 0),
-                        )
-                    })
-                    .collect::<Vec<RichTextLineSpan>>();
-                let (layout, group_width) = renderer.measure_rich_span_layout_with_bidi_context(
-                    &rich_spans,
-                    bidi_context.as_ref(),
-                    level.is_rtl(),
-                );
-                for (fragment, (offset, width)) in group.iter_mut().zip(layout) {
-                    fragment.x = cursor.saturating_add(offset as isize);
-                    fragment.width = width;
-                    fragment.shaping_run_x = shaping_run_x;
-                    fragment.bidi_context = bidi_context.clone();
-                    fragment.shaping_run_index = shaping_run_index;
-                    fragment.resolved_rtl = level.is_rtl();
-                }
-                cursor = cursor.saturating_add(group_width as isize);
-                positioned.extend(group);
-                shaping_run_index = shaping_run_index.saturating_add(1);
-            }
-        }
+        position_visual_runs(
+            &text,
+            line,
+            metrics,
+            renderers,
+            &levels,
+            visual_ranges,
+            &mut state,
+        );
     }
-    if !reorders_spans {
+    if !state.reorders_spans {
         return None;
     }
-    positioned.sort_by_key(|fragment| fragment.source_range.start);
-    (!positioned.is_empty()).then_some(positioned)
+    state
+        .positioned
+        .sort_by_key(|fragment| fragment.source_range.start);
+    (!state.positioned.is_empty()).then_some(state.positioned)
+}
+
+fn position_visual_runs(
+    text: &str,
+    line: &[UiTextSpan],
+    metrics: UiTreeTextMetrics,
+    renderers: SpanTextRenderers<'_>,
+    levels: &[Level],
+    visual_ranges: Vec<Range<usize>>,
+    state: &mut VisualPositionState,
+) {
+    state.reorders_spans |= visual_ranges
+        .windows(2)
+        .any(|ranges| ranges[1].start < ranges[0].start)
+        || visual_ranges
+            .iter()
+            .any(|range| levels.get(range.start).is_some_and(Level::is_rtl));
+    for visual_range in visual_ranges {
+        position_visual_range(text, line, metrics, renderers, levels, visual_range, state);
+    }
+}
+
+fn position_visual_range(
+    text: &str,
+    line: &[UiTextSpan],
+    metrics: UiTreeTextMetrics,
+    renderers: SpanTextRenderers<'_>,
+    levels: &[Level],
+    visual_range: Range<usize>,
+    state: &mut VisualPositionState,
+) {
+    /* WHY: unicode-bidi が同じ本文の levels から生成した範囲なので、始点は必ず存在する。 */
+    let level = levels[visual_range.start];
+    let mut groups = split_shaping_groups(
+        fragments_for_range(line, &visual_range, level, state.cursor),
+        renderers,
+    );
+    if level.is_rtl() {
+        groups.reverse();
+    }
+    for group in groups {
+        position_shaping_group(
+            text,
+            metrics,
+            renderers,
+            levels,
+            &visual_range,
+            level,
+            group,
+            state,
+        );
+    }
+}
+
+fn fragments_for_range(
+    line: &[UiTextSpan],
+    visual_range: &Range<usize>,
+    level: Level,
+    x: isize,
+) -> Vec<PositionedSpan> {
+    let mut fragments = Vec::new();
+    let mut source_start = 0;
+    for (line_span_index, source_span) in line.iter().enumerate() {
+        let source_end = source_start + source_span.text.len();
+        let source_span_range = source_start..source_end;
+        if let Some(fragment_range) = intersection(&source_span_range, visual_range) {
+            let local = (fragment_range.start - source_start)..(fragment_range.end - source_start);
+            let mut span = source_span.clone();
+            span.text = source_span.text[local].to_owned();
+            fragments.push(PositionedSpan {
+                line_span_index,
+                shaping_run_index: 0,
+                shaping_run_x: x,
+                span,
+                x,
+                width: 0,
+                bidi_context: None,
+                resolved_rtl: level.is_rtl(),
+                source_range: fragment_range,
+                source_span_range,
+            });
+        }
+        source_start = source_end;
+    }
+    fragments.sort_by_key(|fragment| fragment.source_range.start);
+    fragments
+}
+
+fn position_shaping_group(
+    text: &str,
+    metrics: UiTreeTextMetrics,
+    renderers: SpanTextRenderers<'_>,
+    levels: &[Level],
+    visual_range: &Range<usize>,
+    level: Level,
+    mut group: Vec<PositionedSpan>,
+    state: &mut VisualPositionState,
+) {
+    let shaping_run_x = state.cursor;
+    let renderer = renderers.for_span(&group[0].span);
+    let group_range = group[0].source_range.start..group[group.len() - 1].source_range.end;
+    let context_range = if group
+        .iter()
+        .any(|fragment| fragment_has_strong_direction(&fragment.span.text))
+    {
+        visual_range.clone()
+    } else {
+        group_range
+    };
+    let bidi_context = bidi_context_for_fragment(text, levels, &context_range);
+    let rich_spans = group
+        .iter()
+        .map(|fragment| {
+            renderer.rich_line_span(
+                fragment.span.text.clone(),
+                span_rich_text_style(&fragment.span, metrics, 0),
+            )
+        })
+        .collect::<Vec<RichTextLineSpan>>();
+    let (layout, group_width) = renderer.measure_rich_span_layout_with_bidi_context(
+        &rich_spans,
+        bidi_context.as_ref(),
+        level.is_rtl(),
+    );
+    for (fragment, (offset, width)) in group.iter_mut().zip(layout) {
+        fragment.x = state.cursor.saturating_add(offset as isize);
+        fragment.width = width;
+        fragment.shaping_run_x = shaping_run_x;
+        fragment.bidi_context = bidi_context.clone();
+        fragment.shaping_run_index = state.shaping_run_index;
+        fragment.resolved_rtl = level.is_rtl();
+    }
+    state.cursor = state.cursor.saturating_add(group_width as isize);
+    state.positioned.extend(group);
+    state.shaping_run_index = state.shaping_run_index.saturating_add(1);
 }
 
 fn split_shaping_groups(
@@ -295,7 +369,6 @@ mod tests {
             },
         ];
         let metrics = UiTreeTextMetrics::for_node(&UiNode::new(UiNodeKind::Text, "fixture"));
-
         assert!(
             visual_span_positions(
                 SpanTextRenderers::new(&body_renderer, &code_renderer),
@@ -364,7 +437,45 @@ mod tests {
             PlatformTextRasterConfig::default(),
             PlatformTextFaceSelection::CandidateChain,
         );
-        let line = vec![
+        let line = combined_grapheme_line();
+        let metrics = UiTreeTextMetrics::for_node(&UiNode::new(UiNodeKind::Text, "fixture"));
+
+        let positioned = visual_span_positions(
+            SpanTextRenderers::new(&renderer, &code_renderer),
+            &line,
+            metrics,
+            0,
+        )
+        .expect("mixed bidi/code line must use visual span geometry");
+        let base = positioned
+            .iter()
+            .find(|span| span.line_span_index == 1)
+            .expect("base fragment geometry");
+        let combining = positioned
+            .iter()
+            .find(|span| span.line_span_index == 2)
+            .expect("combining fragment geometry");
+
+        assert_combined_fragments_are_visually_distinct(base, combining);
+    }
+
+    fn assert_combined_fragments_are_visually_distinct(
+        base: &PositionedSpan,
+        combining: &PositionedSpan,
+    ) {
+        assert_eq!(base.shaping_run_index, combining.shaping_run_index);
+        assert!(base.width > 0 && combining.width > 0);
+        let base_precedes_combining = base.x.saturating_add(base.width as isize) <= combining.x;
+        let combining_precedes_base =
+            combining.x.saturating_add(combining.width as isize) <= base.x;
+        assert!(
+            base_precedes_combining || combining_precedes_base,
+            "styled fragments inside one grapheme must retain distinct decoration and link ranges"
+        );
+    }
+
+    fn combined_grapheme_line() -> Vec<UiTextSpan> {
+        vec![
             UiTextSpan::plain("\u{05d0}"),
             UiTextSpan {
                 text: "e".to_owned(),
@@ -388,34 +499,7 @@ mod tests {
                 },
                 link_target: String::new(),
             },
-        ];
-        let metrics = UiTreeTextMetrics::for_node(&UiNode::new(UiNodeKind::Text, "fixture"));
-
-        let positioned = visual_span_positions(
-            SpanTextRenderers::new(&renderer, &code_renderer),
-            &line,
-            metrics,
-            0,
-        )
-        .expect("mixed bidi/code line must use visual span geometry");
-        let base = positioned
-            .iter()
-            .find(|span| span.line_span_index == 1)
-            .expect("base fragment geometry");
-        let combining = positioned
-            .iter()
-            .find(|span| span.line_span_index == 2)
-            .expect("combining fragment geometry");
-
-        assert_eq!(base.shaping_run_index, combining.shaping_run_index);
-        assert!(base.width > 0 && combining.width > 0);
-        let base_precedes_combining = base.x.saturating_add(base.width as isize) <= combining.x;
-        let combining_precedes_base =
-            combining.x.saturating_add(combining.width as isize) <= base.x;
-        assert!(
-            base_precedes_combining || combining_precedes_base,
-            "styled fragments inside one grapheme must retain distinct decoration and link ranges"
-        );
+        ]
     }
 
     #[test]
@@ -450,7 +534,6 @@ mod tests {
             .iter()
             .find(|span| span.line_span_index == 1)
             .expect("inline-code fragment geometry");
-
         assert_eq!(
             Some("\u{2067}".to_owned()),
             code.bidi_context
@@ -504,6 +587,10 @@ mod tests {
             .find(|span| span.line_span_index == 1)
             .expect("inline-code fragment geometry");
 
+        assert_rlo_inline_code_context(code);
+    }
+
+    fn assert_rlo_inline_code_context(code: &PositionedSpan) {
         assert_eq!("CODE", code.span.text);
         assert_eq!(
             Some("\u{202e}".to_owned()),

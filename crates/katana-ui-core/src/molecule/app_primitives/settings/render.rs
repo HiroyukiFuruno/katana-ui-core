@@ -96,27 +96,12 @@ fn render_control(list: &SettingsList, field: &SettingsField) -> UiNode {
             .stable_state_id(control_id.clone())
             .checked(*checked)
             .into(),
-        SettingsControl::Select { options, selected } => {
-            let mut select = SelectBox::new(field.label.clone()).value(selected.clone());
-            for option in options {
-                select = select.child(Text::new(option.label.clone()));
-            }
-            select.into()
-        }
+        SettingsControl::Select { options, selected } => render_select(field, options, selected),
         SettingsControl::Combo {
             options,
             query,
             selected,
-        } => {
-            let mut combo = ComboBox::new(field.label.clone()).input_value(query.clone());
-            if let Some(value) = selected {
-                combo = combo.value(value.clone());
-            }
-            for option in options {
-                combo = combo.child(Text::new(option.label.clone()));
-            }
-            combo.into()
-        }
+        } => render_combo(field, options, query, selected),
         SettingsControl::Input { value } => Input::new(field.label.clone())
             .stable_state_id(control_id.clone())
             .value(value.clone())
@@ -148,6 +133,34 @@ fn render_control(list: &SettingsList, field: &SettingsField) -> UiNode {
         ));
     }
     node
+}
+
+fn render_select(
+    field: &SettingsField,
+    options: &[super::SettingsControlOption],
+    selected: &str,
+) -> UiNode {
+    let mut select = SelectBox::new(field.label.clone()).value(selected.to_owned());
+    for option in options {
+        select = select.child(Text::new(option.label.clone()));
+    }
+    select.into()
+}
+
+fn render_combo(
+    field: &SettingsField,
+    options: &[super::SettingsControlOption],
+    query: &str,
+    selected: &Option<String>,
+) -> UiNode {
+    let mut combo = ComboBox::new(field.label.clone()).input_value(query.to_owned());
+    if let Some(value) = selected {
+        combo = combo.value(value.clone());
+    }
+    for option in options {
+        combo = combo.child(Text::new(option.label.clone()));
+    }
+    combo.into()
 }
 
 fn render_chips(field: &SettingsField, values: &[String]) -> UiNode {

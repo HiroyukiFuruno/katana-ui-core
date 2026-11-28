@@ -39,15 +39,7 @@ fn raw_ime_search_at_current_root_renders_and_forwards_one_opaque_event() -> Res
     let initial_frame = run_search_root_frame(&context, &mut root, Vec::new()).1;
     let query_bounds = focus_search(&context, &mut root, "検索語 ⭐️");
     assert!(query_bounds.width() > 0.0 && query_bounds.height() > 0.0);
-    let mut no_search_root = factory
-        .retain(input(1, b"document", "本文 ⭐️"))
-        .expect("retain without search succeeds");
-    let no_search_frame =
-        run_search_root_frame(&egui::Context::default(), &mut no_search_root, Vec::new()).1;
-    assert_ne!(
-        initial_frame.record().record_hash(),
-        no_search_frame.record().record_hash()
-    );
+    assert_search_record_differs_from_plain(&factory, &initial_frame);
     let focused = run_search_root_frame(&context, &mut root, Vec::new()).1;
     let preedit = run_search_root_frame(
         &context,
@@ -78,27 +70,7 @@ fn raw_ime_search_at_current_root_renders_and_forwards_one_opaque_event() -> Res
             .map_or(0, Vec::len),
         1
     );
-    let mut forwarder = recording_forwarder(false);
-    let receipt = committed
-        .forward_events_once(&mut forwarder)
-        .expect("one-shot search forwarding succeeds");
-    assert_eq!((forwarder.calls, receipt.event_cardinality()), (1, 1));
-    assert_debug_omits(&format!("{committed:?}"), &["検索語 ⭐️", "かな", "payload"]);
-    let transport = forwarder
-        .transport_debug
-        .as_deref()
-        .expect("transport debug exists");
-    assert_debug_omits(transport, &["検索語 ⭐️", "かな", "opaque payload"]);
-    assert!(transport.contains("<opaque>"));
-    assert_debug_omits(
-        &format!("{receipt:?}"),
-        &["検索語 ⭐️", "かな", "opaque payload"],
-    );
-    assert_eq!(
-        committed.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
-    );
-    assert_eq!(forwarder.calls, 1);
+    assert_committed_search_forwarding(&committed);
     Ok(())
 }
 
@@ -145,16 +117,7 @@ fn physical_ime_commit_routes_exact_text_once_without_debug_leakage() {
         ),
         (0, 1, 1)
     );
-    for debug in [
-        format!("{committed:?}"),
-        format!("{receipt:?}"),
-        forwarder
-            .transport_debug
-            .clone()
-            .expect("transport debug exists"),
-    ] {
-        assert_debug_omits(&debug, &["⭐️", "👩‍💻"]);
-    }
+    assert_ime_forwarding_debug(&committed, &receipt, &forwarder);
     assert_eq!(
         committed.forward_events_once(&mut forwarder),
         Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
@@ -253,4 +216,60 @@ fn forwarder_error_consumes_root_tab_and_search_batches() -> Result<(), String> 
 #[test]
 fn public_show_retains_tab_event_without_exposing_it_in_public_frame_data() {
     verify_public_tab_forwarding();
+}
+
+fn assert_committed_search_forwarding(committed: &super::SanitizedDocumentRootFrame) {
+    let mut forwarder = recording_forwarder(false);
+    let receipt = committed
+        .forward_events_once(&mut forwarder)
+        .expect("one-shot search forwarding succeeds");
+    assert_eq!((forwarder.calls, receipt.event_cardinality()), (1, 1));
+    assert_debug_omits(&format!("{committed:?}"), &["検索語 ⭐️", "かな", "payload"]);
+    let transport = forwarder
+        .transport_debug
+        .as_deref()
+        .expect("transport debug exists");
+    assert_debug_omits(transport, &["検索語 ⭐️", "かな", "opaque payload"]);
+    assert!(transport.contains("<opaque>"));
+    assert_debug_omits(
+        &format!("{receipt:?}"),
+        &["検索語 ⭐️", "かな", "opaque payload"],
+    );
+    assert_eq!(
+        committed.forward_events_once(&mut forwarder),
+        Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
+    );
+    assert_eq!(forwarder.calls, 1);
+}
+
+fn assert_ime_forwarding_debug(
+    committed: &impl std::fmt::Debug,
+    receipt: &impl std::fmt::Debug,
+    forwarder: &RecordingForwarder,
+) {
+    for debug in [
+        format!("{committed:?}"),
+        format!("{receipt:?}"),
+        forwarder
+            .transport_debug
+            .clone()
+            .expect("transport debug exists"),
+    ] {
+        assert_debug_omits(&debug, &["⭐️", "👩‍💻"]);
+    }
+}
+
+fn assert_search_record_differs_from_plain(
+    factory: &SanitizedDocumentRootFactory,
+    initial_frame: &super::SanitizedDocumentRootFrame,
+) {
+    let mut no_search_root = factory
+        .retain(input(1, b"document", "本文 ⭐️"))
+        .expect("retain without search succeeds");
+    let no_search_frame =
+        run_search_root_frame(&egui::Context::default(), &mut no_search_root, Vec::new()).1;
+    assert_ne!(
+        initial_frame.record().record_hash(),
+        no_search_frame.record().record_hash()
+    );
 }

@@ -29,19 +29,7 @@ fn projection_for_path_tests() -> TabStripProjection {
                         TabStripTabTarget::from_opaque_bytes(b"leaf-tab"),
                         TabStripText::new("Leaf tab"),
                     )
-                    .context_menu(
-                        TabStripContextMenuPresentation::new()
-                            .entry(TabStripMenuEntry::action(
-                                TabStripText::new("Close"),
-                                TabStripText::new("Close"),
-                                TabStripMenuOperation::RequestClose,
-                            ))
-                            .entry(TabStripMenuEntry::action(
-                                TabStripText::new("Rename"),
-                                TabStripText::new("Rename"),
-                                TabStripMenuOperation::SetPinned(true),
-                            )),
-                    ),
+                    .context_menu(leaf_tab_menu()),
                 )
                 .group(TabStripGroupDescriptor::new(
                     TabStripGroupTarget::from_opaque_bytes(b"grand-child-group"),
@@ -149,4 +137,18 @@ fn group_path_helper_rejects_stale_root_indices_and_unknown_nested_targets() {
         group_path_for_target(&fallback, &nested).as_deref(),
         Some("root-group-0-group-0-group-0")
     );
+}
+
+fn leaf_tab_menu() -> TabStripContextMenuPresentation {
+    TabStripContextMenuPresentation::new()
+        .entry(TabStripMenuEntry::action(
+            TabStripText::new("Close"),
+            TabStripText::new("Close"),
+            TabStripMenuOperation::RequestClose,
+        ))
+        .entry(TabStripMenuEntry::action(
+            TabStripText::new("Rename"),
+            TabStripText::new("Rename"),
+            TabStripMenuOperation::SetPinned(true),
+        ))
 }

@@ -71,6 +71,92 @@ fn unauthorized_real_global_batch_is_retained_and_selection_restore_invalidates_
     assert!(forwarder.0.is_none());
 }
 
+#[test]
+fn shortcut_only_global_actions_dispatch_without_rendering_a_menu_or_accesskit_entry() {
+    use super::super::{KucGlobalAction, KucGlobalActionTarget, KucGlobalShortcut};
+    let mut root = root();
+    root.global_actions = Some(KucGlobalActionsProjection::shortcut_only().action(
+        KucGlobalAction::new(
+            KucGlobalActionTarget::from_opaque_bytes(b"shortcut-only"),
+            "Shortcut only",
+            KucGlobalShortcut::new(egui::Key::F, egui::Modifiers::COMMAND),
+        ),
+    ));
+    let context = egui::Context::default();
+    let mut result = None;
+    let mut output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(WIDTH as f32, HEIGHT as f32),
+            )),
+            events: vec![egui::Event::Key {
+                key: egui::Key::F,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        },
+        |ui| result = Some(root.show(ui, &TextCommandSurfaceStyle::standard().expect("style"))),
+    );
+    output.textures_delta.clear();
+    let frame = result.expect("frame").expect("show");
+
+    assert!(frame.events().has_global_events());
+    assert!(root.global_renderer.is_none());
+    assert!(!frame.accesskit_evidence.iter().any(|entry| {
+        entry.target_class
+            == crate::egui::text_command_surface::accesskit_evidence::AccessKitTargetClass::GlobalActionMenu
+    }));
+}
+
+#[test]
+fn disabled_root_ignores_global_shortcut_and_keeps_menu_closed() {
+    use super::super::{KucGlobalAction, KucGlobalActionTarget, KucGlobalShortcut};
+    let mut root = root();
+    root.global_actions = Some(KucGlobalActionsProjection::new("Actions").action(
+        KucGlobalAction::new(
+            KucGlobalActionTarget::from_opaque_bytes(b"disabled-menu"),
+            "Disabled menu",
+            KucGlobalShortcut::new(egui::Key::F, egui::Modifiers::COMMAND),
+        ),
+    ));
+    let context = egui::Context::default();
+    let mut result = None;
+    let mut output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(WIDTH as f32, HEIGHT as f32),
+            )),
+            events: vec![egui::Event::Key {
+                key: egui::Key::F,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        },
+        |ui| {
+            ui.add_enabled_ui(false, |ui| {
+                result = Some(root.show(ui, &TextCommandSurfaceStyle::standard().expect("style")));
+            });
+        },
+    );
+    output.textures_delta.clear();
+    let frame = result.expect("frame").expect("show");
+
+    assert!(!frame.events().has_global_events());
+    assert!(
+        root.global_renderer
+            .as_ref()
+            .is_some_and(|renderer| !renderer.is_open())
+    );
+}
+
 fn root() -> EguiTextCommandSurfaceRoot {
     let text = TextSurface::new(TextSurfaceProps::new(
         TextArea::new("global-error").value("body"),

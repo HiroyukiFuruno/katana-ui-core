@@ -40,19 +40,19 @@ pub(super) fn draw(
 }
 
 fn labels(scenario: ScenarioContext<'_>) -> [&'static str; super::STATUS_LABEL_COUNT] {
-    if scenario.screen_state.scroll_area.dragging() {
+    if scenario.screen_state.live.scroll_area.dragging() {
         return ["action drag", "event scrolled", "state drag"];
     }
-    if scenario.screen_state.scroll_area.focused() {
+    if scenario.screen_state.live.scroll_area.focused() {
         return ["action focus", "event focus", "state focus"];
     }
-    if scenario.screen_state.scroll_area.hovered() {
+    if scenario.screen_state.live.scroll_area.hovered() {
         return ["action hover", "event hover", "state hover"];
     }
-    if scenario.screen_state.scroll_area.resized() {
+    if scenario.screen_state.live.scroll_area.resized() {
         return ["action resize", "event resized", "state viewport"];
     }
-    if scenario.screen_state.scroll_area.offset_y() > 0 {
+    if scenario.screen_state.live.scroll_area.offset_y() > 0 {
         return ["action scroll", "event scrolled", "state offset"];
     }
     if scenario.screen_state.has_settings_override() {

@@ -55,6 +55,7 @@ pub(crate) mod ui_tree_canvas_image_raster_cache;
 pub(crate) mod ui_tree_canvas_layout;
 pub(crate) mod ui_tree_canvas_loading;
 pub(crate) mod ui_tree_canvas_palette;
+pub(crate) mod ui_tree_canvas_progress;
 pub(crate) mod ui_tree_canvas_renderer_image;
 pub(crate) mod ui_tree_canvas_rgba;
 pub(crate) mod ui_tree_canvas_row_layout;

@@ -123,73 +123,8 @@ fn panel_story_presets_have_substantial_visual_differences() {
     }
 }
 
-#[test]
-fn panel_live_operations_update_component_state_and_body() {
-    let target = preview_detail::component_action_hit_rect(PANEL_PAGE);
-    let action_x = target.x + 4;
-    let action_y = target.y + 4;
-
-    let mut hover_state = panel_window_state();
-    let before_hover = render_panel(Some(hover_state.screen_state.clone()));
-    assert!(window_interaction::apply_hover_at(
-        &mut hover_state,
-        action_x,
-        action_y
-    ));
-    let after_hover = render_panel(Some(hover_state.screen_state.clone()));
-    assert_eq!("panel_hover", hover_state.screen_state.last_action);
-    assert_eq!("panel_hovered", hover_state.screen_state.last_event);
-    assert!(hover_state.screen_state.panel.hovered);
-    assert!(
-        region_pixel_diff(&before_hover, &after_hover, target) > 0,
-        "panel hover must repaint the component body"
-    );
-
-    let mut focus_state = panel_window_state();
-    let before_focus = render_panel(Some(focus_state.screen_state.clone()));
-    assert!(window_interaction::focus_clickable_at_for_audit(
-        &mut focus_state,
-        action_x,
-        action_y
-    ));
-    let after_focus = render_panel(Some(focus_state.screen_state.clone()));
-    assert_eq!("panel_focus", focus_state.screen_state.last_action);
-    assert_eq!("panel_focused", focus_state.screen_state.last_event);
-    assert!(focus_state.screen_state.panel.focused);
-    assert!(
-        region_pixel_diff(&before_focus, &after_focus, target) > 0,
-        "panel focus must repaint the component body"
-    );
-
-    let before_keyboard = render_panel(Some(focus_state.screen_state.clone()));
-    assert!(window_interaction::apply_clickable_keyboard_activation_for_audit(&mut focus_state));
-    let after_keyboard = render_panel(Some(focus_state.screen_state.clone()));
-    assert_eq!(
-        "panel_keyboard_scroll",
-        focus_state.screen_state.last_action
-    );
-    assert_eq!("panel_scroll_changed", focus_state.screen_state.last_event);
-    assert!(
-        region_pixel_diff(&before_keyboard, &after_keyboard, target) > 0,
-        "panel keyboard action must repaint the component body"
-    );
-
-    let mut resize_state = panel_window_state();
-    let before_resize = render_panel(Some(resize_state.screen_state.clone()));
-    assert!(window_interaction::apply_panel_resize_for_audit(
-        &mut resize_state,
-        action_x,
-        action_y
-    ));
-    let after_resize = render_panel(Some(resize_state.screen_state.clone()));
-    assert_eq!("panel_resize", resize_state.screen_state.last_action);
-    assert_eq!("panel_resized", resize_state.screen_state.last_event);
-    assert!(resize_state.screen_state.panel.resized);
-    assert!(
-        region_pixel_diff(&before_resize, &after_resize, target) > 0,
-        "panel resize must repaint the component body"
-    );
-}
+#[path = "panel_in_panel_live_operations_tests.rs"]
+mod live_operations_tests;
 
 fn render_panel(state: Option<screen_state::StorybookScreenState>) -> Canvas {
     render::render_storybook_canvas_with_options(render::StorybookRenderOptions {

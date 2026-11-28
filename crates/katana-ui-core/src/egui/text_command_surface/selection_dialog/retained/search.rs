@@ -1,4 +1,3 @@
-use super::super::model::SearchFilterValidity;
 use super::{
     SearchResultProjection, SelectionDialogEvent, SelectionDialogOperation,
     SelectionDialogRetainedState, TextCommandSurfaceStyle, TextSurfacePaintOperation, activated,
@@ -15,6 +14,36 @@ impl SelectionDialogRetainedState {
         events: &mut Vec<SelectionDialogEvent>,
     ) -> Result<(), String> {
         let allowed = !self.lease.disabled && !self.lease.readonly;
+        let mode_changed = self.search_modes(ui, search, allowed, style, operations, events)?;
+        let index = search
+            .modes
+            .iter()
+            .position(|mode| mode.target == search.active_mode)
+            .ok_or_else(|| "active dialog mode is absent".to_owned())?;
+        let mode = &mut search.modes[index];
+        self.search_query(
+            ui,
+            mode,
+            allowed,
+            first || mode_changed,
+            style,
+            operations,
+            events,
+        )?;
+        self.search_filters(ui, mode, style, operations, events)?;
+        self.search_options(ui, mode, allowed, style, operations, events)?;
+        self.search_actions(ui, mode, style, operations, events)?;
+        Ok(())
+    }
+    fn search_modes(
+        &mut self,
+        ui: &mut egui::Ui,
+        search: &mut SearchResultProjection,
+        allowed: bool,
+        style: &TextCommandSurfaceStyle,
+        operations: &mut Vec<TextSurfacePaintOperation>,
+        events: &mut Vec<SelectionDialogEvent>,
+    ) -> Result<bool, String> {
         let mut mode_changed = false;
         for mode in &search.modes {
             let response = self.painter.label(
@@ -40,28 +69,26 @@ impl SelectionDialogRetainedState {
                 );
             }
         }
-        let index = search
-            .modes
-            .iter()
-            .position(|mode| mode.target == search.active_mode)
-            .ok_or_else(|| "active dialog mode is absent".to_owned())?;
-        let mode = &mut search.modes[index];
+        Ok(mode_changed)
+    }
+
+    fn search_query(
+        &mut self,
+        ui: &mut egui::Ui,
+        mode: &mut super::SearchResultMode,
+        allowed: bool,
+        focus: bool,
+        style: &TextCommandSurfaceStyle,
+        operations: &mut Vec<TextSurfacePaintOperation>,
+        events: &mut Vec<SelectionDialogEvent>,
+    ) -> Result<(), String> {
         let target = mode.target.clone();
         let mode_key = target.interaction_key();
         let mode_presentation = self.lease.search_mode_presentation_for(&target);
         let history_policy = allowed
             && self.lease.arrow_policy(&target) == super::SearchQueryArrowKeyPolicy::History;
         let key = format!("kuc.dialog.query.{mode_key}");
-        let ime_active = self
-            .inputs
-            .get(&key)
-            .is_some_and(|input| input.surface.state().text_area.composition.is_some())
-            || ui.input(|input| {
-                input
-                    .events
-                    .iter()
-                    .any(|event| matches!(event, egui::Event::Ime(_)))
-            });
+        let ime_active = self.query_ime_active(ui, &key);
         let mut ordered = super::search_history::QueryHistoryInput {
             traversal: self.history_traversal.take(),
             mode: mode.clone(),
@@ -75,7 +102,7 @@ impl SelectionDialogRetainedState {
             &mut mode.query,
             style,
             super::input::InputPresentation {
-                focus: first || mode_changed,
+                focus,
                 placeholder: mode_presentation.query_hint.as_deref().unwrap_or_default(),
                 invalid: false,
             },
@@ -101,90 +128,18 @@ impl SelectionDialogRetainedState {
                 },
             );
         }
-        for (include, value) in [(true, &mut mode.include), (false, &mut mode.exclude)] {
-            if let Some(value) = value {
-                let label = if include {
-                    self.lease.controls.include.clone()
-                } else {
-                    self.lease.controls.exclude.clone()
-                };
-                let (hint, validity) = if include {
-                    (
-                        mode_presentation
-                            .include_hint
-                            .as_deref()
-                            .unwrap_or_default(),
-                        mode_presentation.include_validity,
-                    )
-                } else {
-                    (
-                        mode_presentation
-                            .exclude_hint
-                            .as_deref()
-                            .unwrap_or_default(),
-                        mode_presentation.exclude_validity,
-                    )
-                };
-                if self.input_presented(
-                    ui,
-                    format!("kuc.dialog.filter.{mode_key}.{include}"),
-                    &label,
-                    value,
-                    style,
-                    super::input::InputPresentation {
-                        focus: false,
-                        placeholder: hint,
-                        invalid: validity == Some(SearchFilterValidity::Invalid),
-                    },
-                    operations,
-                )? {
-                    self.selected = None;
-                    self.event(
-                        events,
-                        if include {
-                            SelectionDialogOperation::IncludeChanged {
-                                mode: target.clone(),
-                                value: value.clone(),
-                            }
-                        } else {
-                            SelectionDialogOperation::ExcludeChanged {
-                                mode: target.clone(),
-                                value: value.clone(),
-                            }
-                        },
-                    );
-                }
-            }
-        }
-        for option in &mut mode.options {
-            let enabled = allowed && option.enabled;
-            let response = self.painter.label(
-                ui,
-                &option.label,
-                &format!(
-                    "kuc.dialog.option.{mode_key}.{}",
-                    option.target.interaction_key()
-                ),
-                enabled,
-                true,
-                option.selected,
-                style,
-                operations,
-            )?;
-            if enabled && activated(ui, &response) {
-                option.selected = !option.selected;
-                self.selected = None;
-                self.event(
-                    events,
-                    SelectionDialogOperation::OptionChanged {
-                        mode: target.clone(),
-                        option: option.target.clone(),
-                        selected: option.selected,
-                    },
-                );
-            }
-        }
-        self.search_actions(ui, mode, style, operations, events)?;
         Ok(())
+    }
+
+    fn query_ime_active(&self, ui: &egui::Ui, key: &str) -> bool {
+        self.inputs
+            .get(key)
+            .is_some_and(|input| input.surface.state().text_area.composition.is_some())
+            || ui.input(|input| {
+                input
+                    .events
+                    .iter()
+                    .any(|event| matches!(event, egui::Event::Ime(_)))
+            })
     }
 }

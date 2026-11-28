@@ -26,16 +26,7 @@ impl KucUnicodeColorGlyphEvidenceBuilder {
         let control_range =
             grapheme::required_range(&input.final_text, CONTROL_STAR_TEXT, &ranges)?;
         let zwj_range = grapheme::required_range(&input.final_text, ZWJ_TEXT, &ranges)?;
-        grapheme::validate_scalar_sequence(
-            &input.ime.preedit_scalars,
-            IME_PREEDIT_TEXT,
-            &grapheme::scalars(IME_PREEDIT_TEXT),
-        )?;
-        grapheme::validate_scalar_sequence(
-            &input.ime.commit_scalars,
-            IME_COMMIT_TEXT,
-            &grapheme::scalars(IME_COMMIT_TEXT),
-        )?;
+        validate_ime_scalars(&input)?;
         validate_ime_events(&input)?;
         validate_caret(&input)?;
         validate_accesskit_node(&input)?;
@@ -60,12 +51,7 @@ impl KucUnicodeColorGlyphEvidenceBuilder {
             },
             catalog_face: face,
             graphemes: ranges,
-            ime: super::model::KucImeArtifact {
-                preedit_scalar_sequence: input.ime.preedit_scalars,
-                commit_scalar_sequence: input.ime.commit_scalars,
-                preedit_event_seen: input.ime.preedit_event_seen,
-                commit_event_seen: input.ime.commit_event_seen,
-            },
+            ime: ime_artifact(input.ime),
             caret: KucCaretArtifact {
                 bounds: input.caret.bounds,
             },
@@ -83,6 +69,31 @@ impl KucUnicodeColorGlyphEvidenceBuilder {
         artifact.artifact_sha256 = serialization::canonical_hash(&artifact)?;
         Ok(artifact)
     }
+}
+
+fn ime_artifact(ime: super::model::KucImeTraceEvidence) -> super::model::KucImeArtifact {
+    super::model::KucImeArtifact {
+        preedit_scalar_sequence: ime.preedit_scalars,
+        commit_scalar_sequence: ime.commit_scalars,
+        preedit_event_seen: ime.preedit_event_seen,
+        commit_event_seen: ime.commit_event_seen,
+    }
+}
+
+fn validate_ime_scalars(
+    input: &KucUnicodeColorGlyphEvidenceInput,
+) -> Result<(), KucUnicodeColorGlyphEvidenceError> {
+    grapheme::validate_scalar_sequence(
+        &input.ime.preedit_scalars,
+        IME_PREEDIT_TEXT,
+        &grapheme::scalars(IME_PREEDIT_TEXT),
+    )?;
+    grapheme::validate_scalar_sequence(
+        &input.ime.commit_scalars,
+        IME_COMMIT_TEXT,
+        &grapheme::scalars(IME_COMMIT_TEXT),
+    )?;
+    Ok(())
 }
 
 fn validate_accesskit_node(

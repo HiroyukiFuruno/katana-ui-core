@@ -4,15 +4,12 @@ use super::command_chrome_types::{
     CommandChromeRasterStyle, EguiCommandChromeAdapter, EguiCommandChromeError,
     EguiCommandChromeSearchControlFrame, EguiCommandChromeSearchStyle, RenderedRaster,
 };
-use crate::molecule::command_chrome::{
-    CommandChromeSearchAction, CommandChromeSearchEvent, CommandChromeSearchStrip,
-    CommandChromeText, SearchControlIconSlot,
-};
-use crate::molecule::structured::{
-    ReplaceMode, SearchControlStripAction, SearchNavigationDirection, SearchOptionKind,
-    SearchReplaceScope,
-};
-use crate::render_model::{UiIconProps, UiRect};
+use crate::molecule::command_chrome::{CommandChromeSearchEvent, CommandChromeSearchStrip};
+use crate::render_model::UiRect;
+
+#[path = "command_chrome_search_control_specs.rs"]
+mod specs;
+use specs::{ControlSpec, specs};
 
 type SearchControlsOutput = (
     Vec<EguiCommandChromeSearchControlFrame>,
@@ -56,130 +53,6 @@ pub(super) fn show_controls(
     failure.map_or_else(|| Ok((frames, events, paint_sources)), Err)
 }
 
-#[derive(Clone)]
-struct ControlSpec {
-    id: &'static str,
-    text: CommandChromeText,
-    icon: Option<UiIconProps>,
-    enabled: bool,
-    active: bool,
-    action: Option<CommandChromeSearchAction>,
-}
-
-fn specs(strip: &CommandChromeSearchStrip) -> Vec<ControlSpec> {
-    let strings = strip.strings_model().clone();
-    let icons = strip.icons_model().clone();
-    let options = *strip.options_model();
-    let navigation = strip.capabilities_model().navigation.is_available()
-        && strip.result_count_model().unwrap_or_default() > 0;
-    let replace_visible = strip.replace_mode_model() != ReplaceMode::Hidden;
-    let replace = strip.replace_mode_model() == ReplaceMode::Visible
-        && strip.capabilities_model().replace.is_available();
-    let mut values = vec![
-        ControlSpec::action(
-            "match-case",
-            strings.match_case,
-            icons.icon_for(SearchControlIconSlot::MatchCase).cloned(),
-            true,
-            options.match_case,
-            SearchControlStripAction::ToggleSearchOption(SearchOptionKind::MatchCase),
-        ),
-        ControlSpec::action(
-            "whole-word",
-            strings.whole_word,
-            icons.icon_for(SearchControlIconSlot::WholeWord).cloned(),
-            true,
-            options.whole_word,
-            SearchControlStripAction::ToggleSearchOption(SearchOptionKind::WholeWord),
-        ),
-        ControlSpec::action(
-            "use-regex",
-            strings.use_regex,
-            icons.icon_for(SearchControlIconSlot::UseRegex).cloned(),
-            strip.capabilities_model().regex.is_available(),
-            options.use_regex,
-            SearchControlStripAction::ToggleSearchOption(SearchOptionKind::UseRegex),
-        ),
-        ControlSpec::action(
-            "previous",
-            strings.previous,
-            icons.icon_for(SearchControlIconSlot::Previous).cloned(),
-            navigation,
-            false,
-            SearchControlStripAction::Navigate(SearchNavigationDirection::Previous),
-        ),
-        ControlSpec::action(
-            "next",
-            strings.next,
-            icons.icon_for(SearchControlIconSlot::Next).cloned(),
-            navigation,
-            false,
-            SearchControlStripAction::Navigate(SearchNavigationDirection::Next),
-        ),
-        ControlSpec::summary("result-summary", strip.result_summary_model()),
-    ];
-    if replace_visible {
-        values.extend([
-            ControlSpec::action(
-                "replace-one",
-                strings.replace_one,
-                icons.icon_for(SearchControlIconSlot::ReplaceOne).cloned(),
-                replace,
-                false,
-                SearchControlStripAction::Replace(SearchReplaceScope::One),
-            ),
-            ControlSpec::action(
-                "replace-all",
-                strings.replace_all,
-                icons.icon_for(SearchControlIconSlot::ReplaceAll).cloned(),
-                replace,
-                false,
-                SearchControlStripAction::Replace(SearchReplaceScope::All),
-            ),
-        ]);
-    }
-    values.push(ControlSpec {
-        id: "close",
-        text: strings.close,
-        icon: icons.icon_for(SearchControlIconSlot::Close).cloned(),
-        enabled: strip.capabilities_model().close.is_available(),
-        active: false,
-        action: Some(CommandChromeSearchAction::RequestClose),
-    });
-    values
-}
-
-impl ControlSpec {
-    fn action(
-        id: &'static str,
-        text: CommandChromeText,
-        icon: Option<UiIconProps>,
-        enabled: bool,
-        active: bool,
-        action: SearchControlStripAction,
-    ) -> Self {
-        Self {
-            id,
-            text,
-            icon,
-            enabled,
-            active,
-            action: Some(CommandChromeSearchAction::Strip { action }),
-        }
-    }
-
-    fn summary(id: &'static str, text: String) -> Self {
-        Self {
-            id,
-            text: CommandChromeText::new(text.clone(), String::new(), text),
-            icon: None,
-            enabled: false,
-            active: false,
-            action: None,
-        }
-    }
-}
-
 fn show_control(
     adapter: &mut EguiCommandChromeAdapter,
     ui: &mut egui::Ui,
@@ -196,6 +69,35 @@ fn show_control(
     EguiCommandChromeError,
 > {
     let raster = raster(adapter, ui, spec, raster_style)?;
+    let (bounds, response, control_id) =
+        allocate_control(ui, state_id, spec, &raster, search_style);
+    publish_control_accesskit(ui, &response, spec, bounds, &control_id);
+    let frame = EguiCommandChromeSearchControlFrame {
+        control_id: control_id.clone(),
+        bounds,
+        raster_identity: raster.identity.clone(),
+        disabled: !spec.enabled,
+        active: spec.active,
+    };
+    let paint_source = SearchControlPaintSource::new(
+        bounds,
+        raster,
+        control_paint_state(spec, search_style, response.hovered()),
+    );
+    Ok((
+        frame,
+        response.clicked() && spec.enabled && spec.action.is_some(),
+        paint_source,
+    ))
+}
+
+fn allocate_control(
+    ui: &mut egui::Ui,
+    state_id: &str,
+    spec: &ControlSpec,
+    raster: &RenderedRaster,
+    search_style: &EguiCommandChromeSearchStyle,
+) -> (UiRect, egui::Response, String) {
     let size = egui::vec2(
         (raster.width + search_style.control_padding_px.saturating_mul(2)) as f32,
         (raster.height + search_style.control_padding_px.saturating_mul(2)) as f32,
@@ -207,6 +109,16 @@ fn show_control(
         })
         .inner;
     let bounds = ui_rect(rect);
+    (bounds, response, control_id)
+}
+
+fn publish_control_accesskit(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    spec: &ControlSpec,
+    bounds: UiRect,
+    control_id: &str,
+) {
     if spec.action.is_some() {
         publish_labeled_button_accesskit(
             ui,
@@ -214,7 +126,7 @@ fn show_control(
             &spec.text.accessibility_label,
             !spec.enabled,
             bounds,
-            control_id.as_str(),
+            control_id,
             crate::egui::text_command_surface::accesskit_evidence::AccessKitTargetClass::SearchControl,
         );
     } else {
@@ -223,29 +135,22 @@ fn show_control(
             node.set_value(spec.text.accessibility_label.as_str());
         });
     }
-    Ok((
-        EguiCommandChromeSearchControlFrame {
-            control_id,
-            bounds,
-            raster_identity: raster.identity.clone(),
-            disabled: !spec.enabled,
-            active: spec.active,
-        },
-        response.clicked() && spec.enabled && spec.action.is_some(),
-        SearchControlPaintSource::new(
-            bounds,
-            raster,
-            SearchControlPaintState {
-                icon: spec.icon.is_some(),
-                action: spec.action.is_some(),
-                disabled: !spec.enabled,
-                active: spec.active,
-                active_rgba: search_style.active_control_rgba,
-                hovered: response.hovered(),
-                padding_px: search_style.control_padding_px,
-            },
-        ),
-    ))
+}
+
+fn control_paint_state(
+    spec: &ControlSpec,
+    search_style: &EguiCommandChromeSearchStyle,
+    hovered: bool,
+) -> SearchControlPaintState {
+    SearchControlPaintState {
+        icon: spec.icon.is_some(),
+        action: spec.action.is_some(),
+        disabled: !spec.enabled,
+        active: spec.active,
+        active_rgba: search_style.active_control_rgba,
+        hovered,
+        padding_px: search_style.control_padding_px,
+    }
 }
 
 fn raster(

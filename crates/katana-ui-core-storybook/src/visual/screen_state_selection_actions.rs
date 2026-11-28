@@ -15,7 +15,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.virtualization.apply(action);
+        let update = self.live.virtualization.apply(action);
         if action == VirtualizationStoryAction::Focus {
             self.button_focused = true;
         }
@@ -40,7 +40,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.collapsible_panel.apply(action);
+        let update = self.live.collapsible_panel.apply(action);
         if action == CollapsiblePanelStoryAction::Focus {
             self.button_focused = true;
         }
@@ -56,7 +56,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_cheatsheet_preview(&mut self) {
         self.action_count += 1;
-        let update = self.shortcut_cheatsheet.select_format();
+        let update = self.live.shortcut_cheatsheet.select_format();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -65,7 +65,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_cheatsheet_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.shortcut_cheatsheet.focus();
+        let update = self.live.shortcut_cheatsheet.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -74,7 +74,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_cheatsheet_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.shortcut_cheatsheet.hover();
+        let update = self.live.shortcut_cheatsheet.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -88,7 +88,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.shortcut_cheatsheet.keyboard_select();
+        let update = self.live.shortcut_cheatsheet.keyboard_select();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -96,7 +96,7 @@ impl StorybookScreenState {
 
     pub(in crate::visual) fn register_shortcut_cheatsheet_scroll(&mut self) {
         self.action_count += 1;
-        let update = self.shortcut_cheatsheet.scroll_results();
+        let update = self.live.shortcut_cheatsheet.scroll_results();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -106,7 +106,11 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_combo_preview(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.shortcut_combo.preview_platform();
+        let update = self
+            .live
+            .runtime_structured
+            .shortcut_combo
+            .preview_platform();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -115,7 +119,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_combo_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.shortcut_combo.focus();
+        let update = self.live.runtime_structured.shortcut_combo.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -124,7 +128,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_shortcut_combo_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.shortcut_combo.hover();
+        let update = self.live.runtime_structured.shortcut_combo.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;

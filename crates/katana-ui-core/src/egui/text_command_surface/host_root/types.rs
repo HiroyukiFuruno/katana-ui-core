@@ -13,10 +13,12 @@ use serde::{Deserialize, Serialize};
 
 pub(super) struct HostProjectionAttachments {
     pub(super) router: Box<dyn super::super::root::KucRootEffectRouter>,
+    pub(super) ordered_history: Option<Box<dyn super::super::KucOrderedHistoryPort>>,
     pub(super) source_address: Option<SourceAddressProjectionLease>,
     pub(super) tab_strip: Option<TabStripProjectionLease>,
     pub(super) status_diagnostics: Option<StatusDiagnosticsProjectionLease>,
     pub(super) editor_viewport: Option<EditorViewportProjectionLease>,
+    pub(super) breadcrumb: Option<super::super::BreadcrumbProjectionLease>,
     pub(super) context_menu_enabled_resolver: Option<ContextMenuEnabledResolver>,
     pub(super) global_actions: Option<super::super::root::KucGlobalActionsProjection>,
 }
@@ -42,10 +44,12 @@ pub struct EguiTextCommandSurfacePresentationToken {
 pub struct EguiTextCommandSurfaceHostProjectionLease {
     pub(super) token: EguiTextCommandSurfacePresentationToken,
     pub(super) router: Box<dyn super::super::root::KucRootEffectRouter>,
+    pub(super) ordered_history: Option<Box<dyn super::super::KucOrderedHistoryPort>>,
     pub(super) source_address: Option<SourceAddressProjectionLease>,
     pub(super) tab_strip: Option<TabStripProjectionLease>,
     pub(super) status_diagnostics: Option<StatusDiagnosticsProjectionLease>,
     pub(super) editor_viewport: Option<EditorViewportProjectionLease>,
+    pub(super) breadcrumb: Option<super::super::BreadcrumbProjectionLease>,
     pub(super) context_menu_enabled_resolver: Option<ContextMenuEnabledResolver>,
     pub(super) global_actions: Option<super::super::root::KucGlobalActionsProjection>,
 }

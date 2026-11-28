@@ -66,26 +66,18 @@ fn physical_pointer_click_selects_tab_at_sanitized_root_boundary() -> Result<(),
         .map(|(_, rect)| rect.center())
         .ok_or_else(|| "second tab widget rect is zero or absent".to_owned())?;
 
-    let _ = render_record_with_events(
-        &mut process,
-        &context,
-        vec![egui::Event::PointerButton {
-            pos: target,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::default(),
-        }],
-    )?;
-    let _ = render_record_with_events(
-        &mut process,
-        &context,
-        vec![egui::Event::PointerButton {
-            pos: target,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::default(),
-        }],
-    )?;
+    for pressed in [true, false] {
+        let _ = render_record_with_events(
+            &mut process,
+            &context,
+            vec![egui::Event::PointerButton {
+                pos: target,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::default(),
+            }],
+        )?;
+    }
 
     assert_eq!(
         process.tab_adapter.active_tab_id(),

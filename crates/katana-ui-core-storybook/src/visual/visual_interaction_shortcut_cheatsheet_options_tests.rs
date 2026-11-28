@@ -79,7 +79,7 @@ fn expected_states() -> &'static [(&'static str, &'static str, &'static str)] {
 }
 
 fn assert_shortcut_cheatsheet_runtime(setting: &str, state: &StorybookWindowState) {
-    let cheatsheet = &state.screen_state.shortcut_cheatsheet;
+    let cheatsheet = &state.screen_state.live.shortcut_cheatsheet;
     let options = cheatsheet.option_state();
     match setting {
         "shortcut_cheatsheet.label" => assert!(options.label_editor_keys),

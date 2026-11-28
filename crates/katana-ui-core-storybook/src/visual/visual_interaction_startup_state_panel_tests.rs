@@ -80,7 +80,12 @@ fn startup_state_panel_preview_action_updates_retry_state() {
 #[test]
 fn startup_state_panel_live_operations_use_core_startup_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_startup_pointer(target);
+    assert_startup_hover(target);
+    assert_startup_keyboard(target);
+}
 
+fn assert_startup_pointer(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = startup_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -99,11 +104,14 @@ fn startup_state_panel_live_operations_use_core_startup_actions() {
     assert!(
         pointer_state
             .screen_state
+            .live
             .runtime_structured
             .startup_state
             .error
     );
+}
 
+fn assert_startup_hover(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = startup_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -116,7 +124,9 @@ fn startup_state_panel_live_operations_use_core_startup_actions() {
     assert_eq!("hover_start", hover_state.screen_state.last_event);
     assert_eq!("hover=retry", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_startup_keyboard(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = startup_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,

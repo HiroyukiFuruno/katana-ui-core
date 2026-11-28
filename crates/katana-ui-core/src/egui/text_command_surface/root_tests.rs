@@ -80,6 +80,15 @@ mod tests {
                 EguiTextCommandSurfaceArtifactError::MissingTabStripOverlay,
                 "tab-strip overlay requires an overlay plan",
             ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.to_string(), expected);
+        }
+    }
+
+    #[test]
+    fn overlay_and_auxiliary_artifact_errors_have_child_specific_messages() {
+        let cases = [
             (
                 EguiTextCommandSurfaceArtifactError::MissingFloating,
                 "floating child requires a floating output",

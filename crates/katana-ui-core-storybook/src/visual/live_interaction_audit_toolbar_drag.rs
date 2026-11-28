@@ -16,7 +16,7 @@ pub(super) fn drag_and_drop_hover_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "drag_hover_target"
         && state.screen_state.last_event == "drag_enter"
         && state.screen_state.state_label == "hover=target"
-        && state.screen_state.drag_and_drop.hovered()
+        && state.screen_state.live.drag_and_drop.hovered()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,
@@ -41,7 +41,7 @@ pub(super) fn drag_and_drop_focus_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "drag_focus_source"
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=source"
-        && state.screen_state.drag_and_drop.focused()
+        && state.screen_state.live.drag_and_drop.focused()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,
@@ -68,7 +68,7 @@ pub(super) fn drag_and_drop_keyboard_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.last_action == "drag_keyboard_drop"
         && state.screen_state.last_event == "drag_end(committed=true)"
         && state.screen_state.state_label == "keyboard=drop"
-        && state.screen_state.drag_and_drop.committed()
+        && state.screen_state.live.drag_and_drop.committed()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,
@@ -95,7 +95,7 @@ pub(super) fn drag_and_drop_drag_scenario() -> StorybookLiveInteractionScenario 
     let passed = dragged
         && state.screen_state.last_action == "drag_start"
         && state.screen_state.last_event == "drag_start"
-        && state.screen_state.drag_and_drop.is_dragging()
+        && state.screen_state.live.drag_and_drop.is_dragging()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,
@@ -122,7 +122,7 @@ pub(super) fn drag_and_drop_scroll_scenario() -> StorybookLiveInteractionScenari
     let passed = scrolled
         && state.screen_state.last_action == "drag_autoscroll"
         && state.screen_state.last_event == "drag_autoscroll_requested"
-        && state.screen_state.drag_and_drop.scroll_requested()
+        && state.screen_state.live.drag_and_drop.scroll_requested()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,
@@ -149,7 +149,7 @@ pub(super) fn drag_and_drop_resize_scenario() -> StorybookLiveInteractionScenari
     let passed = resized
         && state.screen_state.last_action == "drag_resize_target"
         && state.screen_state.last_event == "drag_target_resized"
-        && state.screen_state.drag_and_drop.resized()
+        && state.screen_state.live.drag_and_drop.resized()
         && body_pixel_diff > 0;
     scenario(
         DRAG_AND_DROP_PAGE,

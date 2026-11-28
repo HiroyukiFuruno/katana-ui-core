@@ -69,6 +69,25 @@ impl UiTreeHostActionHitCollector<'_> {
             height_cache: MeasuredNodeHeightCache::default(),
         };
         content_collector.collect_visible_children(node, 0, source_y);
+        self.append_clipped_scroll_hits(
+            content_collector,
+            viewport_x,
+            viewport_y,
+            viewport_width,
+            viewport_height,
+            source_y,
+        );
+    }
+
+    fn append_clipped_scroll_hits(
+        &mut self,
+        content_collector: UiTreeHostActionHitCollector<'_>,
+        viewport_x: usize,
+        viewport_y: usize,
+        viewport_width: usize,
+        viewport_height: usize,
+        source_y: usize,
+    ) {
         self.hits
             .extend(content_collector.hits.into_iter().filter_map(|hit| {
                 clip_scroll_hit(

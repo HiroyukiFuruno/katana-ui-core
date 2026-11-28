@@ -102,54 +102,82 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
     [
-        TextSpec::new(
-            SURFACE_TOKEN_X + TEXT_X_OFFSET,
-            SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "surface token",
-        ),
-        TextSpec::new(
-            STATUS_X + TEXT_X_OFFSET,
-            STATUS_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            headline_label(scenario),
-        ),
-        TextSpec::new(
-            RETRY_X + TEXT_X_OFFSET,
-            ACTION_Y + m::PX_6,
-            m::FONT_7,
-            palette.text,
-            "Retry",
-        ),
-        TextSpec::new(
-            CANCEL_X + TEXT_X_OFFSET,
-            ACTION_Y + m::PX_6,
-            m::FONT_7,
-            palette.text,
-            "Cancel",
-        ),
-        TextSpec::new(
-            FOOTER_X,
-            FOOTER_Y,
-            m::FONT_7,
-            palette.muted,
-            state_label(scenario),
-        ),
-        TextSpec::new(
-            FOOTER_X + FOOTER_GAP,
-            FOOTER_Y,
-            m::FONT_7,
-            palette.muted,
-            "live region",
-        ),
-        TextSpec::new(
-            FOOTER_X + FOOTER_GAP * VERSION_FOOTER_INDEX,
-            FOOTER_Y,
-            m::FONT_7,
-            palette.muted,
-            "version=v0.1.0",
-        ),
+        surface_token_spec(palette),
+        headline_spec(palette, scenario),
+        retry_spec(palette),
+        cancel_spec(palette),
+        state_spec(palette, scenario),
+        live_region_spec(palette),
+        version_spec(palette),
     ]
+}
+
+fn surface_token_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SURFACE_TOKEN_X + TEXT_X_OFFSET,
+        SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "surface token",
+    )
+}
+
+fn headline_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        STATUS_X + TEXT_X_OFFSET,
+        STATUS_Y + STATUS_TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        headline_label(scenario),
+    )
+}
+
+fn retry_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        RETRY_X + TEXT_X_OFFSET,
+        ACTION_Y + m::PX_6,
+        m::FONT_7,
+        palette.text,
+        "Retry",
+    )
+}
+
+fn cancel_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        CANCEL_X + TEXT_X_OFFSET,
+        ACTION_Y + m::PX_6,
+        m::FONT_7,
+        palette.text,
+        "Cancel",
+    )
+}
+
+fn state_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        FOOTER_X,
+        FOOTER_Y,
+        m::FONT_7,
+        palette.muted,
+        state_label(scenario),
+    )
+}
+
+fn live_region_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        FOOTER_X + FOOTER_GAP,
+        FOOTER_Y,
+        m::FONT_7,
+        palette.muted,
+        "live region",
+    )
+}
+
+fn version_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        FOOTER_X + FOOTER_GAP * VERSION_FOOTER_INDEX,
+        FOOTER_Y,
+        m::FONT_7,
+        palette.muted,
+        "version=v0.1.0",
+    )
 }

@@ -23,15 +23,7 @@ impl<'a> RasterRun<'a> {
         x: isize,
     ) -> Vec<Self> {
         if !context.code_renderer.has_independent_raster_config() {
-            return vec![Self {
-                renderer: context.renderer,
-                spans: rich.to_vec(),
-                source_spans: line.to_vec(),
-                x,
-                bidi_context: None,
-                resolved_rtl: None,
-                visual_run_index: None,
-            }];
+            return vec![Self::single_renderer(context, line, rich, x)];
         }
         let renderers = SpanTextRenderers::new(context.renderer, context.code_renderer);
         let mut source_runs = source_runs(line, rich, renderers, x);
@@ -73,6 +65,23 @@ impl<'a> RasterRun<'a> {
             });
         }
         runs
+    }
+
+    fn single_renderer(
+        context: UiTreeTextLineContext<'a>,
+        line: &[UiTextSpan],
+        rich: &'a [RichTextLineSpan],
+        x: isize,
+    ) -> Self {
+        Self {
+            renderer: context.renderer,
+            spans: rich.to_vec(),
+            source_spans: line.to_vec(),
+            x,
+            bidi_context: None,
+            resolved_rtl: None,
+            visual_run_index: None,
+        }
     }
 
     pub(super) fn draw(&self, canvas: &mut Canvas, metrics: UiTreeTextMetrics, top: f32) {

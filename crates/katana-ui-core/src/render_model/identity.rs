@@ -38,7 +38,7 @@ impl From<String> for UiNodeId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct UiStateId(String);
 
 impl UiStateId {

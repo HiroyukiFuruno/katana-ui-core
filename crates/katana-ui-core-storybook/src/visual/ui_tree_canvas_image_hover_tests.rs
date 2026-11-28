@@ -27,6 +27,24 @@ fn hover_surface_tints_precomposited_image_background_without_hard_svg_seam() {
     let theme = ThemeSnapshot::dark();
     let palette = UiTreeCanvasPalette::from_theme(&theme);
     let mut canvas = Canvas::new(HOVER_CANVAS_WIDTH, HOVER_CANVAS_HEIGHT, palette.background);
+    render_hover_surface(&mut canvas, theme);
+
+    let expected_hovered_background =
+        blend_for_test(palette.background, palette.hover_background, HOVER_ALPHA);
+    assert_eq!(Some(expected_hovered_background), pixel_at(&canvas, 0, 0));
+    assert_eq!(
+        Some(expected_hovered_background),
+        pixel_at(&canvas, 1, 0),
+        "diagram SVG background pixels precomposited to viewer background must receive the same hover tint as the frame"
+    );
+    assert_ne!(
+        Some(expected_hovered_background),
+        pixel_at(&canvas, 1, 1),
+        "foreground pixels should remain visible while the hover surface is applied"
+    );
+}
+
+fn render_hover_surface(canvas: &mut Canvas, theme: ThemeSnapshot) {
     let image: UiNode = ImageSurface::from_rgba(
         "diagram",
         "fingerprint",
@@ -59,32 +77,17 @@ fn hover_surface_tints_precomposited_image_background_without_hard_svg_seam() {
         .height(UiDimension::px(HOVER_CANVAS_HEIGHT_PX))
         .visual_role(UiVisualRole::HoverSurface)
         .child(image);
+    UiTreeCanvasRenderer::new(theme).render(canvas, &root, hover_render_area());
+}
 
-    UiTreeCanvasRenderer::new(theme).render(
-        &mut canvas,
-        &root,
-        UiTreeRenderArea {
-            x: 0,
-            y: 0,
-            width: HOVER_CANVAS_WIDTH,
-            height: HOVER_CANVAS_HEIGHT,
-            scroll_y: 0.0,
-        },
-    );
-
-    let expected_hovered_background =
-        blend_for_test(palette.background, palette.hover_background, HOVER_ALPHA);
-    assert_eq!(Some(expected_hovered_background), pixel_at(&canvas, 0, 0));
-    assert_eq!(
-        Some(expected_hovered_background),
-        pixel_at(&canvas, 1, 0),
-        "diagram SVG background pixels precomposited to viewer background must receive the same hover tint as the frame"
-    );
-    assert_ne!(
-        Some(expected_hovered_background),
-        pixel_at(&canvas, 1, 1),
-        "foreground pixels should remain visible while the hover surface is applied"
-    );
+fn hover_render_area() -> UiTreeRenderArea {
+    UiTreeRenderArea {
+        x: 0,
+        y: 0,
+        width: HOVER_CANVAS_WIDTH,
+        height: HOVER_CANVAS_HEIGHT,
+        scroll_y: 0.0,
+    }
 }
 
 fn blend_for_test(destination: u32, source: u32, alpha: u8) -> u32 {

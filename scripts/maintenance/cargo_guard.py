@@ -2,6 +2,8 @@
 """Cargo生成物の検査と整理を同じ排他境界で実行する。"""
 
 from pathlib import Path
+from contextlib import ExitStack
+from target_lease import TargetLease
 import errno
 import os
 import signal
@@ -12,10 +14,11 @@ import time
 
 class CargoGuard:
     def __init__(self, root: Path):
+        self.root = root
         self.path = root / "tmp/maintenance/cargo-target.lock"
 
     @staticmethod
-    def lock(file, blocking: bool) -> None:
+    def lock(file, blocking: bool, exclusive: bool = True) -> None:
         if os.name == "nt":
             import msvcrt
 
@@ -36,14 +39,16 @@ class CargoGuard:
         else:
             import fcntl
 
-            fcntl.flock(file, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+            fcntl.flock(file, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | (0 if blocking else fcntl.LOCK_NB))
 
-    def run(self, command: list[str], cleanup: bool) -> int:
+    def run(self, command: list[str], cleanup: bool, shared: bool = False) -> int:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a+b") as lock:
+        with ExitStack() as stack:
+            lock = stack.enter_context(self.path.open("a+b"))
             os.set_inheritable(lock.fileno(), False)
             try:
-                self.lock(lock, blocking=not cleanup)
+                self.lock(lock, blocking=not cleanup, exclusive=cleanup or not shared)
+                target_lease = stack.enter_context(TargetLease(self.root, command, self.lock, cleanup))
             except (BlockingIOError, OSError) as error:
                 if cleanup and getattr(error, "errno", None) in (
                     errno.EACCES,
@@ -69,7 +74,8 @@ class CargoGuard:
 
             previous = {number: signal.signal(number, forward) for number in (signal.SIGINT, signal.SIGTERM)}
             try:
-                child = subprocess.Popen(command, start_new_session=os.name != "nt")
+                inherited = {"pass_fds": (target_lease.handle.fileno(),)} if os.name != "nt" else {}
+                child = subprocess.Popen(command, start_new_session=os.name != "nt", **inherited)
                 for signum in pending_signals:
                     forward(signum, None)
                 code = child.wait()
@@ -80,10 +86,12 @@ class CargoGuard:
 
 
 def main() -> int:
-    if len(sys.argv) < 4 or sys.argv[1] not in ("run", "clean") or sys.argv[2] != "--":
-        print("usage: cargo_guard.py run|clean -- COMMAND [ARGS...]", file=sys.stderr)
+    if len(sys.argv) < 4 or sys.argv[1] not in ("run", "shared", "clean") or sys.argv[2] != "--":
+        print("usage: cargo_guard.py run|shared|clean -- COMMAND [ARGS...]", file=sys.stderr)
         return 2
-    return CargoGuard(Path(__file__).resolve().parents[2]).run(sys.argv[3:], cleanup=sys.argv[1] == "clean")
+    return CargoGuard(Path(__file__).resolve().parents[2]).run(
+        sys.argv[3:], cleanup=sys.argv[1] == "clean", shared=sys.argv[1] == "shared"
+    )
 
 
 if __name__ == "__main__":

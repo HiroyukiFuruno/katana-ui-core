@@ -26,3 +26,46 @@ mod preserving_state_drag;
 mod synchronization_contract;
 #[path = "host_root_factory_tests/token_contract.rs"]
 mod token_contract;
+
+#[path = "host_root_factory_tests/navigation_contract.rs"]
+mod navigation_contract;
+#[path = "host_root_factory_tests/navigation_discard_contract.rs"]
+mod navigation_discard_contract;
+#[path = "host_root_factory_tests/navigation_input_contract.rs"]
+mod navigation_input_contract;
+
+#[path = "host_root_factory_tests/preview_controls_contract.rs"]
+mod preview_controls_contract;
+
+#[path = "host_root_factory_tests/ordered_history_contract.rs"]
+mod ordered_history_contract;
+
+#[path = "host_root_factory_tests/discard_delivery_contract.rs"]
+mod discard_delivery_contract;
+
+#[path = "host_root_factory_tests/search_focus_contract.rs"]
+mod search_focus_contract;
+
+#[path = "host_root_factory_tests/input_policy_contract.rs"]
+mod input_policy_contract;
+
+#[path = "host_root_factory_tests/diagnostics_controls_contract.rs"]
+mod diagnostics_controls_contract;
+
+#[path = "host_root_factory_tests/input_actions.rs"]
+mod input_actions;
+
+#[path = "host_root_factory_tests/preview_controls_hover_contract.rs"]
+mod preview_controls_hover_contract;
+
+#[path = "host_root_factory_tests/gutter_click_contract.rs"]
+mod gutter_click_contract;
+
+#[path = "host_root_factory_tests/control_navigation_contract.rs"]
+mod control_navigation_contract;
+#[path = "host_root_factory_tests/discard_text_contract.rs"]
+mod discard_text_contract;
+#[path = "host_root_factory_tests/history_menu_contract.rs"]
+mod history_menu_contract;
+#[path = "host_root_factory_tests/history_menu_support.rs"]
+mod history_menu_support;

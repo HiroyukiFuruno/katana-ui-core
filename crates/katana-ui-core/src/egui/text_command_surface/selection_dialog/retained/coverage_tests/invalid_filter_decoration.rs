@@ -132,13 +132,7 @@ fn assert_underlines_field_bottom(
 
 #[test]
 fn search_filter_invalid_decoration_is_scoped_and_tracks_sync_in_paint_plan() {
-    let mut theme = ThemeSnapshot::dark();
-    theme.colors.retain(|token| token.name != "invalid");
-    theme.colors.push(ColorToken {
-        name: "invalid".into(),
-        rgba: INVALID_COLOR,
-    });
-    let style = TextCommandSurfaceStyle::from_theme(&theme).expect("custom theme style");
+    let style = invalid_filter_style();
     let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
     let mut state = SelectionDialogRetainedState::new(
         lease(
@@ -170,25 +164,45 @@ fn search_filter_invalid_decoration_is_scoped_and_tracks_sync_in_paint_plan() {
     assert_ne!(exclude_lines[0].0, include_bounds);
     assert!(exclude_lines[0].0.y > include_bounds.y);
 
-    state
-        .synchronize(lease(3, None, None))
-        .expect("clear both validity states");
-    let unspecified = show(&mut state, &context, &style);
-    assert!(
-        annotation_fills(&unspecified).is_empty(),
-        "unspecified validity has no invalid decoration"
+    assert_no_filter_decoration(
+        &mut state,
+        &context,
+        &style,
+        3,
+        None,
+        "unspecified validity has no invalid decoration",
     );
+    assert_no_filter_decoration(
+        &mut state,
+        &context,
+        &style,
+        4,
+        Some(SearchFilterValidity::Valid),
+        "valid filters have no invalid decoration",
+    );
+}
 
+fn invalid_filter_style() -> TextCommandSurfaceStyle {
+    let mut theme = ThemeSnapshot::dark();
+    theme.colors.retain(|token| token.name != "invalid");
+    theme.colors.push(ColorToken {
+        name: "invalid".into(),
+        rgba: INVALID_COLOR,
+    });
+    TextCommandSurfaceStyle::from_theme(&theme).expect("custom theme style")
+}
+
+fn assert_no_filter_decoration(
+    state: &mut SelectionDialogRetainedState,
+    context: &egui::Context,
+    style: &TextCommandSurfaceStyle,
+    revision: u64,
+    validity: Option<SearchFilterValidity>,
+    message: &str,
+) {
     state
-        .synchronize(lease(
-            4,
-            Some(SearchFilterValidity::Valid),
-            Some(SearchFilterValidity::Valid),
-        ))
-        .expect("mark both filters valid");
-    let valid = show(&mut state, &context, &style);
-    assert!(
-        annotation_fills(&valid).is_empty(),
-        "valid filters have no invalid decoration"
-    );
+        .synchronize(lease(revision, validity, validity))
+        .expect("synchronize filter validity");
+    let output = show(state, context, style);
+    assert!(annotation_fills(&output).is_empty(), "{message}");
 }

@@ -18,6 +18,7 @@ pub(super) fn skeleton_cluster_hover_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.state_label == "hover=cluster"
         && state
             .screen_state
+            .live
             .runtime_structured
             .skeleton_cluster
             .hovered
@@ -48,6 +49,7 @@ pub(super) fn skeleton_cluster_focus_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.is_button_focused()
         && state
             .screen_state
+            .live
             .runtime_structured
             .skeleton_cluster
             .focused
@@ -79,6 +81,7 @@ pub(super) fn skeleton_cluster_keyboard_scenario() -> StorybookLiveInteractionSc
         && state.screen_state.state_label == "reduced_motion=true"
         && state
             .screen_state
+            .live
             .runtime_structured
             .skeleton_cluster
             .keyboard_reduced_motion
@@ -105,7 +108,7 @@ pub(super) fn motion_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "motion_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=motion"
-        && state.screen_state.runtime_structured.motion.hovered
+        && state.screen_state.live.runtime_structured.motion.hovered
         && body_pixel_diff > 0;
     scenario(
         MOTION_PAGE,
@@ -131,7 +134,7 @@ pub(super) fn motion_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=motion"
         && state.screen_state.is_button_focused()
-        && state.screen_state.runtime_structured.motion.focused
+        && state.screen_state.live.runtime_structured.motion.focused
         && body_pixel_diff > 0;
     scenario(
         MOTION_PAGE,
@@ -158,7 +161,13 @@ pub(super) fn motion_keyboard_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "motion_keyboard_tick"
         && state.screen_state.last_event == "motion_phase_changed"
         && state.screen_state.state_label == MOTION_KEYBOARD_STATE_LABEL
-        && state.screen_state.runtime_structured.motion.keyboard_phase == MOTION_KEYBOARD_PHASE
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .motion
+            .keyboard_phase
+            == MOTION_KEYBOARD_PHASE
         && body_pixel_diff > 0;
     scenario(
         MOTION_PAGE,
@@ -184,6 +193,7 @@ pub(super) fn window_control_hover_scenario() -> StorybookLiveInteractionScenari
         && state.screen_state.state_label == "visible=true"
         && state
             .screen_state
+            .live
             .runtime_structured
             .window_control
             .hover_visible
@@ -212,7 +222,12 @@ pub(super) fn window_control_focus_scenario() -> StorybookLiveInteractionScenari
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=Close"
         && state.screen_state.is_button_focused()
-        && state.screen_state.runtime_structured.window_control.focused
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .window_control
+            .focused
         && body_pixel_diff > 0;
     scenario(
         WINDOW_CONTROL_PAGE,
@@ -241,6 +256,7 @@ pub(super) fn window_control_keyboard_scenario() -> StorybookLiveInteractionScen
         && state.screen_state.state_label == "pressed=Restore"
         && state
             .screen_state
+            .live
             .runtime_structured
             .window_control
             .keyboard_restore

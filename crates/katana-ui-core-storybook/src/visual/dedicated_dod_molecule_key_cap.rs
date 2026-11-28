@@ -29,6 +29,8 @@ const KEY_LETTER_X: usize = m::PX_218;
 const NON_MAC_MODIFIER_X: usize = m::PX_108;
 const NON_MAC_SHIFT_X: usize = m::PX_160;
 const KEY_TEXT_SIZE: f32 = m::FONT_9;
+const KEY_BLOCK_COUNT: usize = 6;
+const KEY_RENDER_LABEL_COUNT: usize = 8;
 #[cfg(test)]
 const KEY_LABEL_COUNT: usize = 6;
 #[cfg(test)]
@@ -71,56 +73,72 @@ pub(super) fn key_cap(
         palette,
         Rect::new(x, y, m::PX_0, m::PX_0),
         "KeyCap platform",
-        &[
-            Block::outlined(KEY_X_0, MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, mac_fill),
-            Block::outlined(KEY_X_1, MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, mac_fill),
-            Block::outlined(KEY_X_2, MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, mac_fill),
-            Block::outlined(KEY_X_0, NON_MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, win_fill),
-            Block::outlined(KEY_X_1, NON_MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, win_fill),
-            Block::outlined(KEY_X_2, NON_MAC_KEY_Y, KEY_WIDTH, KEY_HEIGHT, win_fill),
-        ],
-        &[
-            TextSpec::new(m::PX_18, m::PX_38, m::FONT_8, palette.muted, LABEL_MACOS),
-            TextSpec::new(
-                MAC_MODIFIER_X,
-                MAC_LABEL_Y,
-                KEY_TEXT_SIZE,
-                palette.text,
-                "⌘",
-            ),
-            TextSpec::new(MAC_SHIFT_X, MAC_LABEL_Y, KEY_TEXT_SIZE, palette.text, "⇧"),
-            TextSpec::new(KEY_LETTER_X, MAC_LABEL_Y, KEY_TEXT_SIZE, palette.text, "K"),
-            TextSpec::new(
-                m::PX_18,
-                m::PX_68,
-                m::FONT_8,
-                palette.muted,
-                LABEL_NON_MACOS,
-            ),
-            TextSpec::new(
-                NON_MAC_MODIFIER_X,
-                NON_MAC_LABEL_Y,
-                KEY_TEXT_SIZE,
-                palette.text,
-                "Ctrl",
-            ),
-            TextSpec::new(
-                NON_MAC_SHIFT_X,
-                NON_MAC_LABEL_Y,
-                KEY_TEXT_SIZE,
-                palette.text,
-                "Shift",
-            ),
-            TextSpec::new(
-                KEY_LETTER_X,
-                NON_MAC_LABEL_Y,
-                KEY_TEXT_SIZE,
-                palette.text,
-                "K",
-            ),
-        ],
+        &key_blocks(mac_fill, win_fill),
+        &key_labels(palette),
     );
     draw_status(canvas, text, palette, scenario, x, y);
+}
+
+fn key_blocks(mac_fill: u32, non_mac_fill: u32) -> [Block; KEY_BLOCK_COUNT] {
+    [
+        key_block(KEY_X_0, MAC_KEY_Y, mac_fill),
+        key_block(KEY_X_1, MAC_KEY_Y, mac_fill),
+        key_block(KEY_X_2, MAC_KEY_Y, mac_fill),
+        key_block(KEY_X_0, NON_MAC_KEY_Y, non_mac_fill),
+        key_block(KEY_X_1, NON_MAC_KEY_Y, non_mac_fill),
+        key_block(KEY_X_2, NON_MAC_KEY_Y, non_mac_fill),
+    ]
+}
+
+fn key_block(x: usize, y: usize, fill: u32) -> Block {
+    Block::outlined(x, y, KEY_WIDTH, KEY_HEIGHT, fill)
+}
+
+fn key_labels(palette: &VisualPalette) -> [TextSpec; KEY_RENDER_LABEL_COUNT] {
+    [
+        platform_label(m::PX_18, m::PX_38, m::FONT_8, palette.muted, LABEL_MACOS),
+        platform_label(
+            MAC_MODIFIER_X,
+            MAC_LABEL_Y,
+            KEY_TEXT_SIZE,
+            palette.text,
+            "⌘",
+        ),
+        platform_label(MAC_SHIFT_X, MAC_LABEL_Y, KEY_TEXT_SIZE, palette.text, "⇧"),
+        platform_label(KEY_LETTER_X, MAC_LABEL_Y, KEY_TEXT_SIZE, palette.text, "K"),
+        platform_label(
+            m::PX_18,
+            m::PX_68,
+            m::FONT_8,
+            palette.muted,
+            LABEL_NON_MACOS,
+        ),
+        platform_label(
+            NON_MAC_MODIFIER_X,
+            NON_MAC_LABEL_Y,
+            KEY_TEXT_SIZE,
+            palette.text,
+            "Ctrl",
+        ),
+        platform_label(
+            NON_MAC_SHIFT_X,
+            NON_MAC_LABEL_Y,
+            KEY_TEXT_SIZE,
+            palette.text,
+            "Shift",
+        ),
+        platform_label(
+            KEY_LETTER_X,
+            NON_MAC_LABEL_Y,
+            KEY_TEXT_SIZE,
+            palette.text,
+            "K",
+        ),
+    ]
+}
+
+fn platform_label(x: usize, y: usize, size: f32, color: u32, value: &'static str) -> TextSpec {
+    TextSpec::new(x, y, size, color, value)
 }
 
 #[cfg(test)]

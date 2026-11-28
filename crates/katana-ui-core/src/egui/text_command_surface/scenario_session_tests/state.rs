@@ -85,10 +85,7 @@ fn physical_ime_commit_updates_only_the_next_kuc_scenario_projection() {
     let session = FullTextCommandSurfaceScenarioSession::new(
         FullTextCommandSurfaceScenarioId::ResizeScrollIme,
     );
-    let scenario = FullTextCommandSurfaceScenarioFactory::new()
-        .issue(FullTextCommandSurfaceScenarioId::ResizeScrollIme)
-        .expect("scenario stages issue");
-    let stages = scenario.stages().to_vec();
+    let stages = ime_scenario_stages();
     let mut root = EguiTextCommandSurfaceRootFactory::new()
         .retain_with_lease(session.retain_lease().expect("initial session lease"))
         .expect("session root retains");
@@ -259,3 +256,11 @@ fn search_projection_preserves_visible_state_and_only_kuc_owned_values() {
 }
 
 mod search_events;
+
+fn ime_scenario_stages()
+-> Vec<crate::egui::text_command_surface::FullTextCommandSurfaceRawInputStage> {
+    let scenario = FullTextCommandSurfaceScenarioFactory::new()
+        .issue(FullTextCommandSurfaceScenarioId::ResizeScrollIme)
+        .expect("scenario stages issue");
+    scenario.stages().to_vec()
+}

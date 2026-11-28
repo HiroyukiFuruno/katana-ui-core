@@ -55,44 +55,15 @@ impl SelectionDialogRetainedState {
     ) -> Result<bool, String> {
         let resources = &self.resources;
         let input = self.inputs.entry(key).or_insert_with_key(|key| {
-            let area = TextArea::new(label)
-                .stable_state_id(key.as_str())
-                .value(value.as_str())
-                .placeholder(field_presentation.placeholder)
-                .invalid(field_presentation.invalid)
-                .max_rows(1)
-                .min_rows(1)
-                .auto_grow(false)
-                .wrap_policy(TextAreaWrapPolicy::None)
-                .ime_enabled(true);
-            DialogInput {
-                surface: TextSurface::new(TextSurfaceProps::new(
-                    area,
-                    Vec::new(),
-                    TextSurfaceViewport::new(0, 0, INPUT_INITIAL_WIDTH, INPUT_HEIGHT),
-                )),
-                adapter: EguiTextSurfaceAdapter::with_resources_and_metrics(
-                    resources,
-                    std::rc::Rc::new(std::cell::RefCell::new(
-                        crate::text_raster::PlatformTextMetricsFrame::new(),
-                    )),
-                ),
-            }
+            DialogInput::new(resources, key, label, value, &field_presentation)
         });
-        input.surface.synchronize_value(value.as_str());
-        input.surface.synchronize_field_presentation(
-            field_presentation.placeholder,
-            field_presentation.invalid,
+        input.synchronize(
+            value,
+            label,
+            &field_presentation,
+            self.lease.readonly,
+            self.lease.disabled,
         );
-        let mut presentation =
-            crate::text_surface::TextSurfacePresentation::from_props(input.surface.props());
-        presentation.readonly = self.lease.readonly;
-        presentation.disabled = self.lease.disabled;
-        presentation.accessibility_label = label.to_owned();
-        input.surface.synchronize_presentation(presentation);
-        if field_presentation.focus {
-            input.adapter.request_focus_for_next_frame(true);
-        }
         let policy = EguiTextSurfaceInputPolicy::default()
             .suppress(EguiTextSurfaceKey::ArrowUp)
             .suppress(EguiTextSurfaceKey::ArrowDown)
@@ -129,6 +100,64 @@ impl SelectionDialogRetainedState {
             .any(|event| matches!(event, TextSurfaceEvent::TextArea(TextAreaEvent::Change(_))));
         *value = input.surface.state().text_area.value.clone();
         Ok(changed)
+    }
+}
+
+impl DialogInput {
+    fn new(
+        resources: &crate::text_raster::PlatformTextRasterResources,
+        key: &str,
+        label: &str,
+        value: &str,
+        field_presentation: &InputPresentation<'_>,
+    ) -> Self {
+        let area = TextArea::new(label)
+            .stable_state_id(key)
+            .value(value)
+            .placeholder(field_presentation.placeholder)
+            .invalid(field_presentation.invalid)
+            .max_rows(1)
+            .min_rows(1)
+            .auto_grow(false)
+            .wrap_policy(TextAreaWrapPolicy::None)
+            .ime_enabled(true);
+        DialogInput {
+            surface: TextSurface::new(TextSurfaceProps::new(
+                area,
+                Vec::new(),
+                TextSurfaceViewport::new(0, 0, INPUT_INITIAL_WIDTH, INPUT_HEIGHT),
+            )),
+            adapter: EguiTextSurfaceAdapter::with_resources_and_metrics(
+                resources,
+                std::rc::Rc::new(std::cell::RefCell::new(
+                    crate::text_raster::PlatformTextMetricsFrame::new(),
+                )),
+            ),
+        }
+    }
+
+    fn synchronize(
+        &mut self,
+        value: &str,
+        label: &str,
+        field_presentation: &InputPresentation<'_>,
+        readonly: bool,
+        disabled: bool,
+    ) {
+        self.surface.synchronize_value(value);
+        self.surface.synchronize_field_presentation(
+            field_presentation.placeholder,
+            field_presentation.invalid,
+        );
+        let mut presentation =
+            crate::text_surface::TextSurfacePresentation::from_props(self.surface.props());
+        presentation.readonly = readonly;
+        presentation.disabled = disabled;
+        presentation.accessibility_label = label.to_owned();
+        self.surface.synchronize_presentation(presentation);
+        if field_presentation.focus {
+            self.adapter.request_focus_for_next_frame(true);
+        }
     }
 }
 

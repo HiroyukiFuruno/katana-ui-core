@@ -131,6 +131,7 @@ pub(super) fn slot_width(node: &UiNode) -> usize {
         return slot_width(child);
     }
     match node.kind() {
+        UiNodeKind::ProgressBar => super::ui_tree_canvas_progress::progress_dimensions(node).0,
         UiNodeKind::Button | UiNodeKind::TextButton | UiNodeKind::IconTextButton => {
             button_slot_width(node)
         }
@@ -316,10 +317,13 @@ mod tests {
 
     #[test]
     fn metrics_cover_absolute_row_column_image_and_scroll_boundaries() {
-        use katana_ui_core::render_model::{
-            UiCommonProps, UiEdgeInsets, UiImageSurfaceProps, UiPosition,
-        };
+        assert_absolute_metrics();
+        assert_row_and_column_metrics();
+        assert_image_and_scroll_metrics();
+    }
 
+    fn assert_absolute_metrics() {
+        use katana_ui_core::render_model::{UiEdgeInsets, UiPosition};
         let absolute = UiNode::new(UiNodeKind::Button, "absolute")
             .width(UiDimension::Px(30))
             .height(UiDimension::Px(10))
@@ -334,6 +338,14 @@ mod tests {
         assert_eq!(75, rect.x);
         assert_eq!(53, rect.y);
 
+        let parent = UiNode::new(UiNodeKind::Stack, "").child(absolute.clone());
+        assert!(has_absolute_child(&parent));
+        assert!(is_absolute(&absolute));
+        assert_eq!(3, row_indent(&absolute));
+    }
+
+    fn assert_row_and_column_metrics() {
+        use katana_ui_core::render_model::UiCommonProps;
         let row = UiNode::new(UiNodeKind::Row, "")
             .common(UiCommonProps::default().gap(UiDimension::Px(3)))
             .child(
@@ -352,10 +364,6 @@ mod tests {
         assert_eq!(56, control_row_width(&column, 1));
         assert!(control_row_height(&column, 1) > TEXT_HEIGHT);
 
-        let parent = UiNode::new(UiNodeKind::Stack, "").child(absolute.clone());
-        assert!(has_absolute_child(&parent));
-        assert!(is_absolute(&absolute));
-        assert_eq!(3, row_indent(&absolute));
         assert!(should_draw_container_label(&UiNode::new(
             UiNodeKind::Card,
             "Card"
@@ -364,7 +372,10 @@ mod tests {
             UiNodeKind::Stack,
             "Stack"
         )));
+    }
 
+    fn assert_image_and_scroll_metrics() {
+        use katana_ui_core::render_model::UiImageSurfaceProps;
         let image = UiImageSurfaceProps::new("image", 4, 2, vec![0xff; 4 * 2 * 4])
             .expect("test image must be valid");
         let image_node = UiNode::new(UiNodeKind::ImageSurface, "").image_surface(image);

@@ -61,3 +61,8 @@ mod action_activation {
     use super::*;
     include!("root_event_inline_tests/action_activation.rs");
 }
+
+#[path = "root_event_inline_tests/retained_lifecycle_fixture.rs"]
+mod retained_lifecycle_fixture;
+#[path = "root_event_inline_tests/retained_lifecycle_presentation.rs"]
+mod retained_lifecycle_presentation;

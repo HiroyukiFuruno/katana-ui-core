@@ -24,11 +24,34 @@ const THIRD_TOAST_LABEL_Y: usize = 94;
 const QUEUE_LABEL_X: usize = 206;
 const QUEUE_LABEL_Y: usize = 112;
 const LABEL_COUNT: usize = 9;
+const TOAST_LABEL_COUNT: usize = 6;
 
 pub(super) fn labels(
     palette: &VisualPalette,
     scenario: ScenarioContext<'_>,
 ) -> [TextSpec; LABEL_COUNT] {
+    let [position, pause] = setting_labels(palette, scenario);
+    let [status, title, body, second, third, queue] = toast_labels(palette, scenario);
+    [
+        position,
+        pause,
+        status,
+        title,
+        body,
+        second,
+        third,
+        TextSpec::new(
+            ACTION_X + LABEL_X_OFFSET,
+            ACTION_Y + LABEL_Y_OFFSET,
+            m::FONT_7,
+            action_text(palette, scenario),
+            action_label(scenario),
+        ),
+        queue,
+    ]
+}
+
+fn setting_labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; 2] {
     [
         TextSpec::new(
             POSITION_LABEL_X,
@@ -44,6 +67,14 @@ pub(super) fn labels(
             pause_text(palette, scenario),
             pause_label(scenario),
         ),
+    ]
+}
+
+fn toast_labels(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [TextSpec; TOAST_LABEL_COUNT] {
+    [
         TextSpec::new(
             STATUS_X + LABEL_X_OFFSET,
             STATUS_Y + LABEL_Y_OFFSET,
@@ -78,13 +109,6 @@ pub(super) fn labels(
             m::FONT_7,
             palette.muted,
             "Queued toast",
-        ),
-        TextSpec::new(
-            ACTION_X + LABEL_X_OFFSET,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            action_text(palette, scenario),
-            action_label(scenario),
         ),
         TextSpec::new(
             QUEUE_LABEL_X,

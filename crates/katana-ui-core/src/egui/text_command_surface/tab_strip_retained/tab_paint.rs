@@ -41,6 +41,24 @@ pub(super) fn paint_texture_tiled(
     }
 }
 
+fn icon_color(enabled: bool) -> RgbaColor {
+    if enabled {
+        RgbaColor::new(
+            ICON_ENABLED_RGB[0],
+            ICON_ENABLED_RGB[1],
+            ICON_ENABLED_RGB[2],
+            PRIMARY_TEXT_RGBA[RGBA_ALPHA_INDEX],
+        )
+    } else {
+        RgbaColor::new(
+            ICON_DISABLED_RGB[0],
+            ICON_DISABLED_RGB[1],
+            ICON_DISABLED_RGB[2],
+            PRIMARY_TEXT_RGBA[RGBA_ALPHA_INDEX],
+        )
+    }
+}
+
 impl TabStripRetainedState {
     pub(super) fn render_icon_control(
         &mut self,
@@ -59,7 +77,7 @@ impl TabStripRetainedState {
         );
         let response = ui.interact(
             rect,
-            self.routes.interaction_id(ui.id(), control.path),
+            self.routes.interaction_id(ui.scope_id(), control.path),
             if control.enabled {
                 egui::Sense::click()
             } else {
@@ -77,24 +95,19 @@ impl TabStripRetainedState {
         self.publish_response_accesskit(ui, response_id);
         self.forward_response_activation(ui, &response)?;
         response.on_hover_text(&control.presentation.tooltip.value);
-        let texture = self.raster_icon(
-            control.icon,
-            if control.enabled {
-                RgbaColor::new(
-                    ICON_ENABLED_RGB[0],
-                    ICON_ENABLED_RGB[1],
-                    ICON_ENABLED_RGB[2],
-                    PRIMARY_TEXT_RGBA[RGBA_ALPHA_INDEX],
-                )
-            } else {
-                RgbaColor::new(
-                    ICON_DISABLED_RGB[0],
-                    ICON_DISABLED_RGB[1],
-                    ICON_DISABLED_RGB[2],
-                    PRIMARY_TEXT_RGBA[RGBA_ALPHA_INDEX],
-                )
-            },
-        )?;
+        self.paint_icon_control(ui, &control, rect, bounds, operations)?;
+        *x += NAVIGATION_CONTROL_WIDTH_PX + TAB_GAP_PX;
+        Ok(())
+    }
+    fn paint_icon_control(
+        &mut self,
+        ui: &egui::Ui,
+        control: &TabStripIconControl<'_>,
+        rect: egui::Rect,
+        bounds: egui::Rect,
+        operations: &mut Vec<TabStripPaintOperation>,
+    ) -> Result<(), TabStripRetainedError> {
+        let texture = self.raster_icon(control.icon, icon_color(control.enabled))?;
         let background = if control.enabled {
             INACTIVE_TAB_RGBA
         } else {
@@ -135,7 +148,6 @@ impl TabStripRetainedState {
                 texture,
             },
         });
-        *x += NAVIGATION_CONTROL_WIDTH_PX + TAB_GAP_PX;
         Ok(())
     }
 }

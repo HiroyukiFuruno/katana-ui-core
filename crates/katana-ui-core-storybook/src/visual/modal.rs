@@ -31,10 +31,17 @@ pub(super) fn render_modal_canvas() -> Canvas {
     let palette = VisualPalette::from_theme(facade.theme());
     let text = TextRenderer::load(&facade, facade.default_font_role());
     let mut canvas = Canvas::new(MODAL_WIDTH, MODAL_HEIGHT, palette.background);
+    draw_modal_chrome(&mut canvas, &text, &palette);
+    draw_modal_body(&mut canvas, &text, &palette);
+    draw_close_button(&mut canvas, &text, &palette);
+    canvas
+}
+
+fn draw_modal_chrome(canvas: &mut Canvas, text: &TextRenderer, palette: &VisualPalette) {
     canvas.fill_rect(0, 0, MODAL_WIDTH, MODAL_HEIGHT, palette.surface);
     canvas.stroke_rect(0, 0, MODAL_WIDTH, MODAL_HEIGHT, palette.accent);
     text.draw(
-        &mut canvas,
+        canvas,
         "Modal window",
         PADDING,
         TITLE_Y,
@@ -42,13 +49,16 @@ pub(super) fn render_modal_canvas() -> Canvas {
         palette.text,
     );
     text.draw(
-        &mut canvas,
+        canvas,
         "same display / frontmost",
         PADDING,
         META_Y,
         META_SIZE,
         palette.muted,
     );
+}
+
+fn draw_modal_body(canvas: &mut Canvas, text: &TextRenderer, palette: &VisualPalette) {
     canvas.fill_rect(
         PADDING,
         BODY_Y,
@@ -64,13 +74,16 @@ pub(super) fn render_modal_canvas() -> Canvas {
         palette.border,
     );
     text.draw(
-        &mut canvas,
+        canvas,
         "state: open",
         PADDING + BODY_TEXT_X,
         BODY_Y + BODY_TEXT_Y,
         BODY_TEXT_SIZE,
         palette.text,
     );
+}
+
+fn draw_close_button(canvas: &mut Canvas, text: &TextRenderer, palette: &VisualPalette) {
     canvas.fill_rect(
         PADDING,
         BUTTON_Y,
@@ -79,14 +92,13 @@ pub(super) fn render_modal_canvas() -> Canvas {
         palette.accent,
     );
     text.draw(
-        &mut canvas,
+        canvas,
         "close",
         PADDING + BUTTON_TEXT_X,
         BUTTON_Y + BUTTON_TEXT_Y,
         BUTTON_TEXT_SIZE,
         palette.background,
     );
-    canvas
 }
 
 pub(super) fn state_reflected_after_operation() -> bool {

@@ -76,6 +76,30 @@ impl UiTreeCanvasRenderer {
         }
         let hover_surface_y = *y;
         let hover_surface_height = self.hover_surface_height(node, x, area, palette);
+        self.draw_card_surface(canvas, node, x, hover_surface_y, area, palette);
+        self.draw_regular_container(
+            canvas,
+            node,
+            x,
+            y,
+            area,
+            palette,
+            hover_surface_y,
+            hover_surface_height,
+        );
+    }
+
+    fn draw_regular_container(
+        &self,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        x: usize,
+        y: &mut usize,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        hover_surface_y: usize,
+        hover_surface_height: usize,
+    ) {
         if should_draw_container_label(node) {
             draw_label(canvas, &self.text, node, x, y, palette);
         }
@@ -92,26 +116,11 @@ impl UiTreeCanvasRenderer {
                 remaining_width(area, x),
                 clip_height,
                 &mut |canvas| {
-                    for (index, child) in node.children().iter().enumerate() {
-                        self.draw_container_child(canvas, child, child_x, y, child_area, palette);
-                        if index + 1 < node.children().len() {
-                            *y = y.saturating_add(gap_after_child(
-                                node,
-                                child,
-                                &node.children()[index + 1],
-                            ));
-                        }
-                    }
+                    self.draw_container_children(canvas, node, child_x, y, child_area, palette)
                 },
             );
         } else {
-            for (index, child) in node.children().iter().enumerate() {
-                self.draw_container_child(canvas, child, child_x, y, child_area, palette);
-                if index + 1 < node.children().len() {
-                    *y =
-                        y.saturating_add(gap_after_child(node, child, &node.children()[index + 1]));
-                }
-            }
+            self.draw_container_children(canvas, node, child_x, y, child_area, palette);
         }
         *y = y.saturating_add(padding.bottom);
         draw_hover_surface(
@@ -123,6 +132,23 @@ impl UiTreeCanvasRenderer {
             palette,
             hover_surface_height,
         );
+    }
+
+    fn draw_container_children(
+        &self,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        child_x: usize,
+        y: &mut usize,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
+        for (index, child) in node.children().iter().enumerate() {
+            self.draw_container_child(canvas, child, child_x, y, area, palette);
+            if let Some(next_child) = node.children().get(index + 1) {
+                *y = y.saturating_add(gap_after_child(node, child, next_child));
+            }
+        }
     }
 
     fn draw_container_child(
@@ -421,13 +447,33 @@ mod tests {
         let palette = UiTreeCanvasPalette::from_theme(&theme);
         let renderer = UiTreeCanvasRenderer::new(theme);
         let mut canvas = Canvas::new(180, 80, palette.background);
+        assert_container_cursor_paths(&renderer, &mut canvas, palette);
+        assert_overlay_cursor_paths(&renderer, &mut canvas, palette);
+        assert_empty_overlay_cursor_path(&renderer, &mut canvas, palette);
+    }
+
+    fn assert_container_cursor_paths(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
+        assert_fixed_container_cursor(renderer, canvas, palette);
+        assert_labeled_container_cursor(renderer, canvas, palette);
+        assert_offscreen_container_cursor(renderer, canvas, palette);
+    }
+
+    fn assert_fixed_container_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let fixed = UiNode::new(UiNodeKind::Column, "fixed")
             .height(UiDimension::px(24))
             .child(UiNode::new(UiNodeKind::Text, "first"))
             .child(UiNode::new(UiNodeKind::Text, "second"));
         let mut y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &fixed,
             0,
             &mut y,
@@ -440,11 +486,17 @@ mod tests {
             },
             palette,
         );
+    }
 
+    fn assert_labeled_container_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let labeled = UiNode::new(UiNodeKind::Card, "labeled");
         let mut labeled_y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &labeled,
             0,
             &mut labeled_y,
@@ -458,12 +510,18 @@ mod tests {
             palette,
         );
         assert!(labeled_y >= TEXT_HEIGHT);
+    }
 
+    fn assert_offscreen_container_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let offscreen =
             UiNode::new(UiNodeKind::Column, "").child(UiNode::new(UiNodeKind::Button, "outside"));
         let mut offscreen_y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &offscreen,
             0,
             &mut offscreen_y,
@@ -477,13 +535,19 @@ mod tests {
             palette,
         );
         assert!(offscreen_y > 0);
+    }
 
+    fn assert_overlay_cursor_paths(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let overlay = UiNode::new(UiNodeKind::Stack, "")
             .height(UiDimension::px(20))
             .child(UiNode::new(UiNodeKind::Button, "absolute").position(UiPosition::Absolute));
         let mut overlay_y = 100;
         renderer.draw_overlay_stack(
-            &mut canvas,
+            canvas,
             &overlay,
             0,
             &mut overlay_y,
@@ -521,10 +585,16 @@ mod tests {
                 .iter()
                 .all(|pixel| *pixel == palette.background)
         );
+    }
 
+    fn assert_empty_overlay_cursor_path(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let mut empty_overlay_y = 0;
         renderer.draw_overlay_stack(
-            &mut canvas,
+            canvas,
             &UiNode::new(UiNodeKind::Stack, ""),
             0,
             &mut empty_overlay_y,

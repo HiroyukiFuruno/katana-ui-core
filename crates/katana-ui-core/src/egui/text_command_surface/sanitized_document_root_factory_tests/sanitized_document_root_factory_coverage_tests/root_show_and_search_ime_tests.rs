@@ -61,57 +61,9 @@ fn raw_ime_search_at_current_root_renders_and_forwards_one_opaque_event() {
     context.enable_accesskit();
 
     let (initial_output, initial_frame) = run_search_root_frame(&context, &mut root, Vec::new());
-    let query_bounds = initial_output
-        .platform_output
-        .accesskit_update
-        .as_ref()
-        .and_then(|update| {
-            update.nodes.iter().find_map(|(_, node)| {
-                (node.role() == egui::accesskit::Role::TextInput).then(|| node.bounds())
-            })
-        })
-        .flatten()
-        .expect("the localized query input has an actual AccessKit bounds");
-    assert!(query_bounds.x1 > query_bounds.x0);
-    assert!(query_bounds.y1 > query_bounds.y0);
+    assert_search_affects_record_hash(&factory, &initial_frame);
 
-    let no_search_context = egui::Context::default();
-    let mut no_search_root = factory
-        .retain(input(1, b"document", "本文 ⭐️"))
-        .expect("retain without search succeeds");
-    let (_, no_search_frame) =
-        run_search_root_frame(&no_search_context, &mut no_search_root, Vec::new());
-    assert_ne!(
-        initial_frame.record().record_hash(),
-        no_search_frame.record().record_hash()
-    );
-
-    let query = egui::pos2(
-        ((query_bounds.x0 + query_bounds.x1) / 2.0) as f32,
-        ((query_bounds.y0 + query_bounds.y1) / 2.0) as f32,
-    );
-    let (_, pressed) = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerButton {
-            pos: query,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::default(),
-        }],
-    );
-    let (_, focused) = run_search_root_frame(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerButton {
-            pos: query,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::default(),
-        }],
-    );
-    assert_eq!(pressed.output.events().event_cardinality(), 0);
-    assert_eq!(focused.output.events().event_cardinality(), 0);
+    let focused = focus_query_with_current_accesskit(&context, &mut root, &initial_output);
 
     let (_, preedit) = run_search_root_frame(
         &context,
@@ -142,6 +94,59 @@ fn raw_ime_search_at_current_root_renders_and_forwards_one_opaque_event() {
         1
     );
 
+    assert_search_ime_transport_opaque(&committed);
+}
+
+fn focus_query_with_current_accesskit(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    initial_output: &egui::FullOutput,
+) -> super::SanitizedDocumentRootFrame {
+    let query_bounds = initial_output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update.nodes.iter().find_map(|(_, node)| {
+                (node.role() == egui::accesskit::Role::TextInput).then(|| node.bounds())
+            })
+        })
+        .flatten()
+        .expect("the localized query input has an actual AccessKit bounds");
+    assert!(query_bounds.x1 > query_bounds.x0);
+    assert!(query_bounds.y1 > query_bounds.y0);
+
+    let query = egui::pos2(
+        ((query_bounds.x0 + query_bounds.x1) / 2.0) as f32,
+        ((query_bounds.y0 + query_bounds.y1) / 2.0) as f32,
+    );
+    let (_, pressed) = run_search_root_frame(
+        context,
+        root,
+        vec![egui::Event::PointerButton {
+            pos: query,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::default(),
+        }],
+    );
+    let (_, focused) = run_search_root_frame(
+        context,
+        root,
+        vec![egui::Event::PointerButton {
+            pos: query,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::default(),
+        }],
+    );
+    assert_eq!(pressed.output.events().event_cardinality(), 0);
+    assert_eq!(focused.output.events().event_cardinality(), 0);
+
+    focused
+}
+
+fn assert_search_ime_transport_opaque(committed: &super::SanitizedDocumentRootFrame) {
     let mut forwarder = RecordingForwarder {
         calls: 0,
         transport_debug: None,
@@ -173,4 +178,20 @@ fn raw_ime_search_at_current_root_renders_and_forwards_one_opaque_event() {
         Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
     );
     assert_eq!(forwarder.calls, 1);
+}
+
+fn assert_search_affects_record_hash(
+    factory: &SanitizedDocumentRootFactory,
+    initial_frame: &super::SanitizedDocumentRootFrame,
+) {
+    let no_search_context = egui::Context::default();
+    let mut no_search_root = factory
+        .retain(input(1, b"document", "本文 ⭐️"))
+        .expect("retain without search succeeds");
+    let (_, no_search_frame) =
+        run_search_root_frame(&no_search_context, &mut no_search_root, Vec::new());
+    assert_ne!(
+        initial_frame.record().record_hash(),
+        no_search_frame.record().record_hash()
+    );
 }

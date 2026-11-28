@@ -2,6 +2,9 @@ pub(crate) struct Interaction;
 
 impl Interaction {
     pub(crate) fn activated(ui: &egui::Ui, response: &egui::Response) -> bool {
+        if !response.enabled() {
+            return false;
+        }
         let focused = response.has_focus();
         response.clicked()
             || ui.input(|input| {
@@ -24,7 +27,7 @@ impl Interaction {
             node.set_label(label);
             node.set_bounds(Self::accesskit_bounds(rect));
             node.add_action(egui::accesskit::Action::Click);
-            if !enabled {
+            if !enabled || !ui.is_enabled() {
                 node.set_disabled();
             }
         });

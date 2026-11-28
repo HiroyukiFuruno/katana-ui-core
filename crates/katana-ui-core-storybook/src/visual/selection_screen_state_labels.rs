@@ -10,6 +10,128 @@ const SELECTION_LIST_MULTI_MASK: u8 = 0b1111;
 const SELECTION_LIST_SECOND_MASK: u8 = 0b0010;
 const SELECTION_LIST_SECOND_THIRD_MASK: u8 = 0b0110;
 
+type SelectionListState = (Option<usize>, u8, Option<usize>);
+
+const SELECTION_LIST_STATES: [(SelectionListState, &str); 16] = [
+    ((None, 0, None), "single=none multi=none focus=none"),
+    (
+        (None, 0, Some(SELECTION_LIST_ZERO_INDEX)),
+        "single=none multi=none focus=0",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ZERO_INDEX),
+            0,
+            Some(SELECTION_LIST_ZERO_INDEX),
+        ),
+        "single=0 multi=none focus=0",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ONE_INDEX),
+            0,
+            Some(SELECTION_LIST_ONE_INDEX),
+        ),
+        "single=1 multi=none focus=1",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_TWO_INDEX),
+            0,
+            Some(SELECTION_LIST_TWO_INDEX),
+        ),
+        "single=2 multi=none focus=2",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_THREE_INDEX),
+            0,
+            Some(SELECTION_LIST_THREE_INDEX),
+        ),
+        "single=3 multi=none focus=3",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ONE_INDEX),
+            SELECTION_LIST_SECOND_MASK,
+            Some(SELECTION_LIST_ONE_INDEX),
+        ),
+        "single=1 multi=1 focus=1",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ONE_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_TWO_INDEX),
+        ),
+        "single=1 multi=1,2 focus=2",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_TWO_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_TWO_INDEX),
+        ),
+        "single=2 multi=1,2 focus=2",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_TWO_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_THREE_INDEX),
+        ),
+        "single=2 multi=1,2 focus=3",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_THREE_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_THREE_INDEX),
+        ),
+        "single=3 multi=1,2 focus=3",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_THREE_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_ZERO_INDEX),
+        ),
+        "single=3 multi=1,2 focus=0",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ZERO_INDEX),
+            SELECTION_LIST_SECOND_THIRD_MASK,
+            Some(SELECTION_LIST_ZERO_INDEX),
+        ),
+        "single=0 multi=1,2 focus=0",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_TWO_INDEX),
+            SELECTION_LIST_SECOND_MASK,
+            Some(SELECTION_LIST_TWO_INDEX),
+        ),
+        "single=2 multi=1 focus=2",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_THREE_INDEX),
+            SELECTION_LIST_SECOND_MASK,
+            Some(SELECTION_LIST_THREE_INDEX),
+        ),
+        "single=3 multi=1 focus=3",
+    ),
+    (
+        (
+            Some(SELECTION_LIST_ZERO_INDEX),
+            SELECTION_LIST_SECOND_MASK,
+            Some(SELECTION_LIST_ZERO_INDEX),
+        ),
+        "single=0 multi=1 focus=0",
+    ),
+];
+
 pub(super) fn select_state(index: usize) -> &'static str {
     match index {
         LIGHT_OPTION_INDEX => "selected=light",
@@ -67,73 +189,11 @@ pub(super) fn selection_list_state(
     multi_mask: u8,
     focus: Option<usize>,
 ) -> &'static str {
-    match (single, multi_mask & SELECTION_LIST_MULTI_MASK, focus) {
-        (None, 0, None) => "single=none multi=none focus=none",
-        (None, 0, Some(SELECTION_LIST_ZERO_INDEX)) => "single=none multi=none focus=0",
-        (Some(SELECTION_LIST_ZERO_INDEX), 0, Some(SELECTION_LIST_ZERO_INDEX)) => {
-            "single=0 multi=none focus=0"
-        }
-        (Some(SELECTION_LIST_ONE_INDEX), 0, Some(SELECTION_LIST_ONE_INDEX)) => {
-            "single=1 multi=none focus=1"
-        }
-        (Some(SELECTION_LIST_TWO_INDEX), 0, Some(SELECTION_LIST_TWO_INDEX)) => {
-            "single=2 multi=none focus=2"
-        }
-        (Some(SELECTION_LIST_THREE_INDEX), 0, Some(SELECTION_LIST_THREE_INDEX)) => {
-            "single=3 multi=none focus=3"
-        }
-        (
-            Some(SELECTION_LIST_ONE_INDEX),
-            SELECTION_LIST_SECOND_MASK,
-            Some(SELECTION_LIST_ONE_INDEX),
-        ) => "single=1 multi=1 focus=1",
-        (
-            Some(SELECTION_LIST_ONE_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_TWO_INDEX),
-        ) => "single=1 multi=1,2 focus=2",
-        (
-            Some(SELECTION_LIST_TWO_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_TWO_INDEX),
-        ) => "single=2 multi=1,2 focus=2",
-        (
-            Some(SELECTION_LIST_TWO_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_THREE_INDEX),
-        ) => "single=2 multi=1,2 focus=3",
-        (
-            Some(SELECTION_LIST_THREE_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_THREE_INDEX),
-        ) => "single=3 multi=1,2 focus=3",
-        (
-            Some(SELECTION_LIST_THREE_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_ZERO_INDEX),
-        ) => "single=3 multi=1,2 focus=0",
-        (
-            Some(SELECTION_LIST_ZERO_INDEX),
-            SELECTION_LIST_SECOND_THIRD_MASK,
-            Some(SELECTION_LIST_ZERO_INDEX),
-        ) => "single=0 multi=1,2 focus=0",
-        (
-            Some(SELECTION_LIST_TWO_INDEX),
-            SELECTION_LIST_SECOND_MASK,
-            Some(SELECTION_LIST_TWO_INDEX),
-        ) => "single=2 multi=1 focus=2",
-        (
-            Some(SELECTION_LIST_THREE_INDEX),
-            SELECTION_LIST_SECOND_MASK,
-            Some(SELECTION_LIST_THREE_INDEX),
-        ) => "single=3 multi=1 focus=3",
-        (
-            Some(SELECTION_LIST_ZERO_INDEX),
-            SELECTION_LIST_SECOND_MASK,
-            Some(SELECTION_LIST_ZERO_INDEX),
-        ) => "single=0 multi=1 focus=0",
-        _ => "single=none multi=none focus=none",
-    }
+    let target = (single, multi_mask & SELECTION_LIST_MULTI_MASK, focus);
+    SELECTION_LIST_STATES
+        .iter()
+        .find_map(|(state, label)| (*state == target).then_some(*label))
+        .unwrap_or("single=none multi=none focus=none")
 }
 
 #[cfg(test)]
@@ -142,6 +202,12 @@ mod tests {
 
     #[test]
     fn selection_labels_cover_every_declared_state() {
+        assert_select_labels();
+        assert_combo_labels();
+        assert_selection_list_labels();
+    }
+
+    fn assert_select_labels() {
         for index in [
             0,
             LIGHT_OPTION_INDEX,
@@ -163,6 +229,9 @@ mod tests {
         for offset in 0..=3 {
             assert!(!select_scroll_state(offset).is_empty());
         }
+    }
+
+    fn assert_combo_labels() {
         for index in [0, COMBO_TWO_INDEX] {
             assert!(!combo_state(index).is_empty());
         }
@@ -175,7 +244,9 @@ mod tests {
         ] {
             assert!(!combo_read_state(state.0, state.1, state.2).is_empty());
         }
+    }
 
+    fn assert_selection_list_labels() {
         for state in [
             (None, 0, None),
             (None, 0, Some(0)),

@@ -1,5 +1,5 @@
 use super::super::tab_strip_projection_lease::{TabStripCorrelation, TabStripGroupTarget};
-use super::model::TabStripProposal;
+use super::model::{TabStripProposal, TabStripProposalBatch};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -24,6 +24,22 @@ impl TabStripInlineRenameStarted {
 }
 
 pub trait TabStripProposalPort {
+    /// 同一確定passの関連操作を一度に仲裁する場合だけ`true`を返す。
+    fn accepts_proposal_batches(&self) -> bool {
+        false
+    }
+
+    /// `accepts_proposal_batches`をopt-inしたhostへ配送される関連操作。
+    fn forward_proposal_batch(
+        &mut self,
+        batch: TabStripProposalBatch,
+    ) -> Result<(), TabStripProposalPortError> {
+        for proposal in batch.into_proposals() {
+            self.forward_proposal(proposal)?;
+        }
+        Ok(())
+    }
+
     fn inline_rename_started(
         &mut self,
         _receipt: TabStripInlineRenameStarted,
@@ -70,6 +86,30 @@ impl TabStripProposalPortHandle {
             return Err(TabStripProposalPortError::Duplicate);
         }
         inner.port.forward_proposal(proposal)
+    }
+
+    pub(crate) fn accepts_proposal_batches(&self) -> bool {
+        self.inner.borrow().port.accepts_proposal_batches()
+    }
+
+    pub(crate) fn forward_batch_once(
+        &mut self,
+        batch: TabStripProposalBatch,
+    ) -> Result<(), TabStripProposalPortError> {
+        let mut inner = self.inner.borrow_mut();
+        let proposals = batch.into_proposals();
+        if proposals
+            .iter()
+            .any(|proposal| inner.consumed_nonces.contains(&proposal.nonce()))
+        {
+            return Err(TabStripProposalPortError::Duplicate);
+        }
+        for proposal in &proposals {
+            inner.consumed_nonces.insert(proposal.nonce());
+        }
+        inner
+            .port
+            .forward_proposal_batch(TabStripProposalBatch::new(proposals))
     }
     pub(crate) fn forward_inline_rename_started(
         &mut self,

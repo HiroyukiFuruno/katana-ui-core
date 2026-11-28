@@ -23,6 +23,7 @@ pub struct EguiTextSurfaceAdapter {
     pub(super) textures: RgbaTextureCache,
     pub(super) pending_focus_request: Option<bool>,
     pub(super) pointer_exclusion_bounds: Vec<crate::render_model::UiRect>,
+    pub(super) replay_slot: egui::Id,
     pub(super) metrics: SharedTextMetrics,
 }
 

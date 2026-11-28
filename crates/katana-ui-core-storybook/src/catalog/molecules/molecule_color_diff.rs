@@ -120,58 +120,73 @@ fn color_picker_story() -> StoryExample {
 fn color_picker_callback_logs(
     target: katana_ui_core::render_model::UiStateId,
 ) -> Vec<UiCallbackLog> {
+    let mut logs = color_picker_change_logs(&target);
+    logs.extend(color_picker_boundary_logs(&target));
+    logs
+}
+
+fn color_picker_change_logs(
+    target: &katana_ui_core::render_model::UiStateId,
+) -> Vec<UiCallbackLog> {
     vec![
         color_picker_log(
-            &target,
+            target,
             "color_picker_open",
             "open=false",
             "ColorPickerOpened open=true",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_drag",
             "plane=saturation/value R=64 G=128 B=255 A=204",
             "RgbaChanged plane=drag R=72 G=136 B=240 A=188",
         ),
-        color_picker_log(&target, "color_hue_drag", "hue=214", "HueChanged hue=226"),
+        color_picker_log(target, "color_hue_drag", "hue=214", "HueChanged hue=226"),
         color_picker_log(
-            &target,
+            target,
             "color_alpha_drag",
             "alpha=204",
             "AlphaChanged alpha=188",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_numeric_input",
             "R=64 G=128 B=255 A=204",
             "NumericFieldChanged R=72 G=136 B=240 A=188",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_blending_changed",
             "blending=Normal",
             "BlendingChanged blending=Additive",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_eyedropper_request",
             "eyedropper=ready",
             "EyedropperRequested action=storybook-eyedropper",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_picker_close",
             "open=true",
             "ColorPickerClosed open=false",
         ),
+    ]
+}
+
+fn color_picker_boundary_logs(
+    target: &katana_ui_core::render_model::UiStateId,
+) -> Vec<UiCallbackLog> {
+    vec![
         color_picker_log(
-            &target,
+            target,
             "color_picker_readonly_blocked",
             "readonly=true",
             "ReadonlySuppressed value=rgba(64,128,255,204)",
         ),
         color_picker_log(
-            &target,
+            target,
             "color_picker_disabled_blocked",
             "disabled=true",
             "DisabledSuppressed value=rgba(64,128,255,204)",

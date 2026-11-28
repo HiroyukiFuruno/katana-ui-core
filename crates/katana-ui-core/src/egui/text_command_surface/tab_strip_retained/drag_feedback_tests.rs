@@ -1,5 +1,7 @@
 use super::{TabStripDropIndicator, drop_indicator};
 
+const DRAG_FEEDBACK_POINTER: egui::Pos2 = egui::pos2(20.0, 4.0);
+
 fn build_state() -> super::TabStripRetainedState {
     let config = crate::text_raster::PlatformTextRasterConfig::default();
     let catalog = std::sync::Arc::new(crate::text_raster::PlatformFontCatalog::new(
@@ -45,62 +47,41 @@ fn paint_plan_contains_ghost_and_indicator_and_refreshes_label_texture() {
         strip,
         120.0,
     );
-    let mut first_operations = Vec::new();
-    let mut first = context.run_ui(egui::RawInput::default(), |ui| {
-        state
-            .paint_drag_feedback(
-                ui,
-                super::TabStripDragFeedback {
-                    label: &super::TabStripText::new("first"),
-                    pointer: egui::pos2(20.0, 4.0),
-                    ghost_width: None,
-                    indicator: Some(indicator),
-                },
-                strip,
-                &mut first_operations,
-            )
-            .expect("first drag feedback should render");
-    });
-    first.textures_delta.clear();
-
-    let first_identity = first_operations
-        .iter()
-        .find_map(|operation| match &operation.kind {
-            super::TabStripPaintOperationKind::Texture { texture, .. } => {
-                Some(texture.identity.clone())
-            }
-            super::TabStripPaintOperationKind::Fill { .. } => None,
-        });
+    let (first_identity, first_fills) =
+        paint_feedback(&context, &mut state, "first", strip, Some(indicator));
     assert!(first_identity.is_some());
-    assert_eq!(
-        first_operations
-            .iter()
-            .filter(|operation| matches!(
-                operation.kind,
-                super::TabStripPaintOperationKind::Fill { .. }
-            ))
-            .count(),
-        2
-    );
+    assert_eq!(first_fills, 2);
+    let (second_identity, second_fills) =
+        paint_feedback(&context, &mut state, "second", strip, None);
+    assert_ne!(first_identity, second_identity);
+    assert_eq!(second_fills, 1);
+}
 
-    let mut second_operations = Vec::new();
-    let mut second = context.run_ui(egui::RawInput::default(), |ui| {
+fn paint_feedback(
+    context: &egui::Context,
+    state: &mut super::TabStripRetainedState,
+    label: &str,
+    strip: egui::Rect,
+    indicator: Option<egui::Rect>,
+) -> (Option<String>, usize) {
+    let mut operations = Vec::new();
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
         state
             .paint_drag_feedback(
                 ui,
                 super::TabStripDragFeedback {
-                    label: &super::TabStripText::new("second"),
-                    pointer: egui::pos2(20.0, 4.0),
+                    label: &super::TabStripText::new(label),
+                    pointer: DRAG_FEEDBACK_POINTER,
                     ghost_width: None,
-                    indicator: None,
+                    indicator,
                 },
                 strip,
-                &mut second_operations,
+                &mut operations,
             )
-            .expect("second drag feedback should render");
+            .expect("drag feedback should render");
     });
-    second.textures_delta.clear();
-    let second_identity = second_operations
+    output.textures_delta.clear();
+    let identity = operations
         .iter()
         .find_map(|operation| match &operation.kind {
             super::TabStripPaintOperationKind::Texture { texture, .. } => {
@@ -108,15 +89,14 @@ fn paint_plan_contains_ghost_and_indicator_and_refreshes_label_texture() {
             }
             super::TabStripPaintOperationKind::Fill { .. } => None,
         });
-    assert_ne!(first_identity, second_identity);
-    assert_eq!(
-        second_operations
-            .iter()
-            .filter(|operation| matches!(
+    let fills = operations
+        .iter()
+        .filter(|operation| {
+            matches!(
                 operation.kind,
                 super::TabStripPaintOperationKind::Fill { .. }
-            ))
-            .count(),
-        1
-    );
+            )
+        })
+        .count();
+    (identity, fills)
 }

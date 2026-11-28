@@ -141,6 +141,13 @@ struct TabStripPendingRenameChanges {
     before: Option<TabStripOverlayState>,
 }
 
+struct TabStripPendingProposalBatch {
+    correlation: tab_strip_projection_lease::TabStripCorrelation,
+    port: TabStripProposalPortHandle,
+    commit: pass_commit::TabStripPassCommit,
+    operations: Vec<TabStripProposalOperation>,
+}
+
 struct TabStripIconControl<'a> {
     icon: TabStripIcon,
     presentation: &'a super::tab_strip_projection_lease::TabStripControlPresentation,
@@ -213,6 +220,7 @@ pub(crate) struct TabStripRetainedState {
     member_color: Option<RgbaColor>,
     pending_rename_start: Option<TabStripPendingRenameStart>,
     pending_rename_changes: Option<TabStripPendingRenameChanges>,
+    pending_proposal_batch: Option<TabStripPendingProposalBatch>,
 }
 
 #[derive(Debug)]
@@ -260,6 +268,9 @@ mod drag_feedback;
 mod drag_origin;
 mod group_drag;
 mod group_popup;
+mod group_popup_delivery;
+mod group_popup_rename;
+mod group_popup_swatches;
 mod interaction;
 mod label_layout;
 mod label_paint;
@@ -275,6 +286,7 @@ mod pass_commit;
 mod rename_delivery;
 mod retained_state;
 mod support;
+mod tab_drag;
 mod tab_paint;
 
 #[cfg(test)]

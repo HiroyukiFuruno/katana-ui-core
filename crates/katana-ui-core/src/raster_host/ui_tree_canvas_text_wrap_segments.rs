@@ -25,37 +25,16 @@ pub(super) fn span_segments_with_source_metadata(span: &UiTextSpan) -> Vec<Sourc
     let mut source_has_prior_character = false;
     while let Some(character) = characters.next() {
         if is_paragraph_separator(character) {
-            push_current(&mut segments, span, &mut current);
-            let whitespace_before_separator = std::mem::take(&mut pending_space);
-            let lf_is_at_source_span_start = character == '\n' && !source_has_prior_character;
-            let mut separator = character.to_string();
-            if character == '\r'
-                && matches!(characters.peek(), Some('\n'))
-                && let Some(next) = characters.next()
-            {
-                separator.push(next);
-                push_segment(
-                    &mut segments,
-                    span,
-                    separator,
-                    false,
-                    false,
-                    whitespace_before_separator,
-                );
-                previous_source_character_was_carriage_return = false;
-            } else {
-                let lf_follows_carriage_return =
-                    character == '\n' && previous_source_character_was_carriage_return;
-                push_segment(
-                    &mut segments,
-                    span,
-                    separator,
-                    lf_is_at_source_span_start,
-                    lf_follows_carriage_return,
-                    whitespace_before_separator,
-                );
-                previous_source_character_was_carriage_return = character == '\r';
-            }
+            previous_source_character_was_carriage_return = push_separator(
+                &mut segments,
+                span,
+                &mut current,
+                &mut pending_space,
+                &mut characters,
+                character,
+                source_has_prior_character,
+                previous_source_character_was_carriage_return,
+            );
             source_has_prior_character = true;
         } else if character.is_whitespace() {
             push_current(&mut segments, span, &mut current);
@@ -84,6 +63,45 @@ pub(super) fn span_segments_with_source_metadata(span: &UiTextSpan) -> Vec<Sourc
         );
     }
     segments
+}
+
+fn push_separator(
+    segments: &mut Vec<SourceSpanSegment>,
+    span: &UiTextSpan,
+    current: &mut String,
+    pending_space: &mut String,
+    characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    character: char,
+    source_has_prior_character: bool,
+    previous_was_carriage_return: bool,
+) -> bool {
+    push_current(segments, span, current);
+    let whitespace_before_separator = std::mem::take(pending_space);
+    let mut separator = character.to_string();
+    if character == '\r'
+        && matches!(characters.peek(), Some('\n'))
+        && let Some(next) = characters.next()
+    {
+        separator.push(next);
+        push_segment(
+            segments,
+            span,
+            separator,
+            false,
+            false,
+            whitespace_before_separator,
+        );
+        return false;
+    }
+    push_segment(
+        segments,
+        span,
+        separator,
+        character == '\n' && !source_has_prior_character,
+        character == '\n' && previous_was_carriage_return,
+        whitespace_before_separator,
+    );
+    character == '\r'
 }
 
 fn push_current(segments: &mut Vec<SourceSpanSegment>, span: &UiTextSpan, current: &mut String) {

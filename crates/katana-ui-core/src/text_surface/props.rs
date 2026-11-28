@@ -3,7 +3,7 @@ use super::annotation::TextSurfaceAnnotation;
 use super::focus_request::TextSurfaceFocusRequest;
 use super::gutter::{TextSurfaceAutomaticGutterPresentation, TextSurfaceGutter};
 use super::scroll_request_types::TextSurfaceScrollRequest;
-use crate::atom::TextArea;
+use crate::atom::{TextArea, TextAreaNewlineKey, TextAreaSubmitKey, TextAreaTabBehavior};
 use crate::render_model::UiTextSpan;
 use serde::{Deserialize, Serialize};
 
@@ -92,6 +92,8 @@ pub struct TextSurfacePresentation {
     pub readonly: bool,
     pub disabled: bool,
     pub ime_enabled: bool,
+    #[serde(default)]
+    pub input_policy: TextSurfaceInputPolicyPresentation,
     pub scroll_request: Option<TextSurfaceScrollRequest>,
     pub focus_request: Option<TextSurfaceFocusRequest>,
 }
@@ -114,8 +116,33 @@ impl TextSurfacePresentation {
             readonly: state.readonly,
             disabled: state.disabled,
             ime_enabled: props.text_area.options().ime_enabled,
+            input_policy: TextSurfaceInputPolicyPresentation {
+                submit_key: props.text_area.options().submit_key,
+                newline_key: props.text_area.options().newline_key,
+                tab_behavior: props.text_area.options().tab_behavior,
+            },
             scroll_request: None,
             focus_request: None,
+        }
+    }
+}
+
+/// Controlled keyboard policy for one retained text surface.
+///
+/// The policy is applied without replacing selection, focus, or IME composition state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextSurfaceInputPolicyPresentation {
+    pub submit_key: TextAreaSubmitKey,
+    pub newline_key: TextAreaNewlineKey,
+    pub tab_behavior: TextAreaTabBehavior,
+}
+
+impl Default for TextSurfaceInputPolicyPresentation {
+    fn default() -> Self {
+        Self {
+            submit_key: TextAreaSubmitKey::Enter,
+            newline_key: TextAreaNewlineKey::ShiftEnter,
+            tab_behavior: TextAreaTabBehavior::MoveFocus,
         }
     }
 }

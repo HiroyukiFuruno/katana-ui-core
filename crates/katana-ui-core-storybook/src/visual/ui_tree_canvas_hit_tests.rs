@@ -32,6 +32,8 @@ mod ui_tree_canvas_hit_outset_tests;
 mod ui_tree_canvas_hit_overlay_tests;
 #[path = "ui_tree_canvas_hit_overlay_visual_tests.rs"]
 mod ui_tree_canvas_hit_overlay_visual_tests;
+#[path = "ui_tree_canvas_hit_scroll_scenario.rs"]
+mod ui_tree_canvas_hit_scroll_scenario;
 #[path = "ui_tree_canvas_hit_scroll_tests.rs"]
 mod ui_tree_canvas_hit_scroll_tests;
 #[path = "ui_tree_canvas_hit_settings_tree_tests.rs"]

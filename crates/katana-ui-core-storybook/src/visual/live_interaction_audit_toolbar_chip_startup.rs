@@ -16,7 +16,12 @@ pub(super) fn startup_state_hover_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "startup_state_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=retry"
-        && state.screen_state.runtime_structured.startup_state.hovered
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .startup_state
+            .hovered
         && body_pixel_diff > 0;
     scenario(
         STARTUP_STATE_PAGE,
@@ -42,7 +47,12 @@ pub(super) fn startup_state_focus_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=retry"
         && state.screen_state.is_button_focused()
-        && state.screen_state.runtime_structured.startup_state.focused
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .startup_state
+            .focused
         && body_pixel_diff > 0;
     scenario(
         STARTUP_STATE_PAGE,
@@ -69,7 +79,12 @@ pub(super) fn startup_state_keyboard_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.last_action == "startup_state_keyboard_retry"
         && state.screen_state.last_event == "startup_retried"
         && state.screen_state.state_label == "retry=requested"
-        && state.screen_state.runtime_structured.startup_state.retried
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .startup_state
+            .retried
         && body_pixel_diff > 0;
     scenario(
         STARTUP_STATE_PAGE,
@@ -95,6 +110,7 @@ pub(super) fn attachment_chip_hover_scenario() -> StorybookLiveInteractionScenar
         && state.screen_state.state_label == "hover=attachment"
         && state
             .screen_state
+            .live
             .runtime_structured
             .attachment_chip
             .hovered
@@ -125,6 +141,7 @@ pub(super) fn attachment_chip_focus_scenario() -> StorybookLiveInteractionScenar
         && state.screen_state.is_button_focused()
         && state
             .screen_state
+            .live
             .runtime_structured
             .attachment_chip
             .focused
@@ -156,6 +173,7 @@ pub(super) fn attachment_chip_keyboard_scenario() -> StorybookLiveInteractionSce
         && state.screen_state.state_label == "retry=requested"
         && state
             .screen_state
+            .live
             .runtime_structured
             .attachment_chip
             .retried
@@ -182,7 +200,12 @@ pub(super) fn chip_group_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "chip_group_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=chip"
-        && state.screen_state.runtime_structured.chip_group.hovered
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .chip_group
+            .hovered
         && body_pixel_diff > 0;
     scenario(
         CHIP_GROUP_PAGE,
@@ -208,7 +231,12 @@ pub(super) fn chip_group_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=chip"
         && state.screen_state.is_button_focused()
-        && state.screen_state.runtime_structured.chip_group.focused
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .chip_group
+            .focused
         && body_pixel_diff > 0;
     scenario(
         CHIP_GROUP_PAGE,
@@ -237,6 +265,7 @@ pub(super) fn chip_group_keyboard_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.state_label == "dismissed=focused"
         && state
             .screen_state
+            .live
             .runtime_structured
             .chip_group
             .keyboard_dismissed

@@ -61,56 +61,84 @@ pub(super) fn attachment_chip(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            ATTACHMENT_X,
-            ATTACHMENT_Y,
-            ATTACHMENT_WIDTH,
-            ATTACHMENT_HEIGHT,
-            attachment_fill(palette, scenario),
-        ),
-        Block::new(
-            ATTACHMENT_X + ICON_X_OFFSET,
-            ATTACHMENT_Y + ICON_Y_OFFSET,
-            ICON_SIZE,
-            ICON_SIZE,
-            kind_fill(palette, scenario),
-        ),
-        Block::outlined(
-            ATTACHMENT_X + PROGRESS_X_OFFSET,
-            ATTACHMENT_Y + PROGRESS_Y_OFFSET,
-            PROGRESS_WIDTH,
-            PROGRESS_HEIGHT,
-            palette.panel,
-        ),
-        Block::new(
-            ATTACHMENT_X + PROGRESS_X_OFFSET,
-            ATTACHMENT_Y + PROGRESS_Y_OFFSET,
-            progress_width(scenario),
-            PROGRESS_HEIGHT,
-            progress_fill(scenario),
-        ),
-        Block::outlined(
-            ATTACHMENT_X + RETRY_X_OFFSET,
-            ATTACHMENT_Y + RETRY_Y_OFFSET,
-            RETRY_WIDTH,
-            RETRY_HEIGHT,
-            retry_fill(palette, scenario),
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
+        attachment_shell(palette, scenario),
+        kind_icon(palette, scenario),
+        progress_track(palette),
+        progress_indicator(scenario),
+        retry_control(palette, scenario),
+        surface_token(palette),
+        status_panel(palette),
     ]
+}
+
+fn attachment_shell(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        ATTACHMENT_X,
+        ATTACHMENT_Y,
+        ATTACHMENT_WIDTH,
+        ATTACHMENT_HEIGHT,
+        attachment_fill(palette, scenario),
+    )
+}
+
+fn kind_icon(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        ATTACHMENT_X + ICON_X_OFFSET,
+        ATTACHMENT_Y + ICON_Y_OFFSET,
+        ICON_SIZE,
+        ICON_SIZE,
+        kind_fill(palette, scenario),
+    )
+}
+
+fn progress_track(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        ATTACHMENT_X + PROGRESS_X_OFFSET,
+        ATTACHMENT_Y + PROGRESS_Y_OFFSET,
+        PROGRESS_WIDTH,
+        PROGRESS_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn progress_indicator(scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        ATTACHMENT_X + PROGRESS_X_OFFSET,
+        ATTACHMENT_Y + PROGRESS_Y_OFFSET,
+        progress_width(scenario),
+        PROGRESS_HEIGHT,
+        progress_fill(scenario),
+    )
+}
+
+fn retry_control(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        ATTACHMENT_X + RETRY_X_OFFSET,
+        ATTACHMENT_Y + RETRY_Y_OFFSET,
+        RETRY_WIDTH,
+        RETRY_HEIGHT,
+        retry_fill(palette, scenario),
+    )
+}
+
+fn surface_token(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn status_panel(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

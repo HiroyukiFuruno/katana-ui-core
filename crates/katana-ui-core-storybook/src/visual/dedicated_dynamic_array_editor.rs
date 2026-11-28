@@ -79,62 +79,64 @@ pub(super) fn action_at(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            ARRAY_EDITOR_X,
-            ARRAY_EDITOR_Y,
-            EDITOR_WIDTH,
-            EDITOR_HEIGHT,
-            palette.panel,
-        ),
+        editor_frame_block(palette),
         row_block(palette, scenario, m::PX_0),
         row_block(palette, scenario, m::PX_1),
         row_block(palette, scenario, m::PX_2),
         drag_block(palette, scenario, m::PX_0),
         drag_block(palette, scenario, m::PX_1),
         drag_block(palette, scenario, m::PX_2),
-        Block::outlined(
-            ACTION_X,
-            ROW_Y,
-            ACTION_WIDTH,
-            ACTION_HEIGHT,
-            control_fill(palette, scenario),
-        ),
-        Block::outlined(
-            ACTION_X,
-            REMOVE_ACTION_Y,
-            ACTION_WIDTH,
-            ACTION_HEIGHT,
-            control_fill(palette, scenario),
-        ),
-        Block::outlined(
-            ACTION_X,
-            REORDER_ACTION_Y,
-            ACTION_WIDTH,
-            ACTION_HEIGHT,
-            reorder_fill(palette, scenario),
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
-        Block::new(
-            ACTION_X + m::PX_8,
-            ROW_Y + m::PX_8,
-            m::PX_42,
-            m::PX_4,
-            palette.accent,
-        ),
+        action_block(ROW_Y, control_fill(palette, scenario)),
+        action_block(REMOVE_ACTION_Y, control_fill(palette, scenario)),
+        action_block(REORDER_ACTION_Y, reorder_fill(palette, scenario)),
+        surface_token_block(palette),
+        status_block(palette),
+        action_emphasis_block(palette),
     ]
+}
+
+fn editor_frame_block(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        ARRAY_EDITOR_X,
+        ARRAY_EDITOR_Y,
+        EDITOR_WIDTH,
+        EDITOR_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn action_block(y: usize, fill: u32) -> Block {
+    Block::outlined(ACTION_X, y, ACTION_WIDTH, ACTION_HEIGHT, fill)
+}
+
+fn surface_token_block(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn status_block(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn action_emphasis_block(palette: &VisualPalette) -> Block {
+    Block::new(
+        ACTION_X + m::PX_8,
+        ROW_Y + m::PX_8,
+        m::PX_42,
+        m::PX_4,
+        palette.accent,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

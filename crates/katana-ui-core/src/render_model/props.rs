@@ -10,8 +10,9 @@ use super::{
 use crate::facade::DEFAULT_FONT_ROLE;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiVisualRole {
+    #[default]
     Content,
     Icon,
     Shortcut,
@@ -26,8 +27,9 @@ pub enum UiVisualRole {
     HoverSurface,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiVariant {
+    #[default]
     Plain,
     Filled,
     Text,
@@ -36,8 +38,9 @@ pub enum UiVariant {
     Outline,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiTone {
+    #[default]
     Neutral,
     Accent,
     Success,
@@ -45,10 +48,11 @@ pub enum UiTone {
     Danger,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiSize {
     XSmall,
     Small,
+    #[default]
     Medium,
     Large,
     XLarge,
@@ -99,7 +103,7 @@ impl UiInteractionState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UiProps {
     pub label: String,
     pub state_id: UiStateId,
@@ -159,53 +163,26 @@ impl UiProps {
         Self {
             label: label.into(),
             state_id,
-            common: UiCommonProps::default(),
-            disabled: false,
-            focusable: false,
-            accessibility_label: String::new(),
-            interaction: UiInteractionState::default(),
-            theme_id: String::new(),
             font_role: DEFAULT_FONT_ROLE.to_string(),
-            style_classes: Vec::new(),
-            visual_role: UiVisualRole::Content,
-            variant: UiVariant::Plain,
-            tone: UiTone::Neutral,
-            size: UiSize::Medium,
-            loading: false,
-            readonly: false,
-            invalid: false,
-            placeholder: String::new(),
-            checked: false,
-            determinate: false,
-            progress_percent: 0,
-            severity: UiTone::Neutral,
-            text: UiTextProps::default(),
-            button: UiButtonProps::default(),
-            color_swatch: UiColorSwatchProps::default(),
-            color_picker: UiColorPickerProps::default(),
-            command_result: UiCommandResultProps::default(),
-            form_field: UiFormFieldProps::default(),
-            shortcut: UiShortcutProps::default(),
-            image_surface: UiImageSurfaceProps::default(),
-            search_control: UiSearchControlProps::default(),
-            text_entry: UiTextEntryProps::default(),
-            text_area: UiTextAreaProps::default(),
-            status: UiStatusProps::default(),
-            loading_indicator: UiLoadingProps::default(),
-            skeleton: UiSkeletonProps::default(),
-            disclosure: UiDisclosureProps::default(),
-            icon: UiIconProps::default(),
-            drag_handle: UiDragHandleProps::default(),
-            drop_indicator: UiDropIndicatorProps::default(),
-            drag_preview: UiDragPreviewProps::default(),
-            panel: UiPanelProps::default(),
-            tree: UiTreeProps::default(),
-            grid: UiGridProps::default(),
-            context_menu: UiContextMenuProps::default(),
-            scroll_area: UiScrollAreaProps::default(),
-            split_pane: UiSplitPaneProps::default(),
-            modal: UiModalProps::default(),
-            popover: UiPopoverProps::default(),
+            ..Self::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_overrides_only_identity_and_font_defaults() {
+        let state_id = UiStateId::new("props-defaults");
+        let expected = UiProps {
+            label: "label".to_string(),
+            state_id: state_id.clone(),
+            font_role: DEFAULT_FONT_ROLE.to_string(),
+            ..UiProps::default()
+        };
+
+        assert_eq!(expected, UiProps::new("label", state_id));
     }
 }

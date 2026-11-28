@@ -1,13 +1,32 @@
 use super::canvas::Canvas;
 use super::ui_tree_canvas::UiTreeCanvasRenderer;
-use super::ui_tree_canvas_hit_metrics::remaining_width;
 use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::ui_tree_canvas_scroll_measure::can_render_partial_media_frame_stack;
 use super::ui_tree_canvas_types::{PhysicalCanvasBlitRequest, UiTreeRenderArea};
-use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiVisualRole};
+use katana_ui_core::render_model::{UiNode, UiNodeKind};
 
-const HOVER_SURFACE_PARTIAL_CLIP_GUARD: usize = 20;
 const HOVER_SURFACE_ALPHA: u8 = 96;
+
+#[path = "ui_tree_canvas_scroll_partial_blit.rs"]
+mod blit;
+#[path = "ui_tree_canvas_scroll_partial_plan.rs"]
+mod plan;
+
+use blit::blit_partial_canvas;
+use plan::{
+    can_render_partial_hover_text_surface, can_render_partial_node_in_viewport,
+    hover_surface_width, partial_node_inner_scroll_y, partial_node_temp_height,
+};
+
+#[derive(Clone, Copy)]
+struct PartialNodeDrawRequest<'a> {
+    node: &'a UiNode,
+    x: usize,
+    node_height: usize,
+    source_y: f32,
+    area: UiTreeRenderArea,
+    palette: UiTreeCanvasPalette,
+}
 
 pub(super) fn draw_partially_visible_node(
     renderer: &UiTreeCanvasRenderer,
@@ -19,90 +38,112 @@ pub(super) fn draw_partially_visible_node(
     area: UiTreeRenderArea,
     palette: UiTreeCanvasPalette,
 ) {
-    let source_y = source_y.max(0.0);
-    if source_y >= node_height as f32 {
+    let request = PartialNodeDrawRequest {
+        node,
+        x,
+        node_height,
+        source_y: source_y.max(0.0),
+        area,
+        palette,
+    };
+    if request.source_y >= request.node_height as f32 {
         return;
     }
-    if node.kind() == UiNodeKind::ImageSurface {
-        draw_partially_visible_image_node(renderer, canvas, node, x, source_y, area, palette);
+    if draw_partially_visible_special_node(renderer, canvas, request) {
         return;
     }
-    if can_render_partial_hover_text_surface(node) {
+    draw_partially_visible_canvas(renderer, canvas, request);
+}
+
+fn draw_partially_visible_special_node(
+    renderer: &UiTreeCanvasRenderer,
+    canvas: &mut Canvas,
+    request: PartialNodeDrawRequest<'_>,
+) -> bool {
+    if request.node.kind() == UiNodeKind::ImageSurface {
+        draw_partially_visible_image_node(
+            renderer,
+            canvas,
+            request.node,
+            request.x,
+            request.source_y,
+            request.area,
+            request.palette,
+        );
+        return true;
+    }
+    if can_render_partial_hover_text_surface(request.node) {
         draw_partially_visible_hover_text_surface(
             renderer,
             canvas,
-            node,
-            x,
-            source_y,
-            area,
-            palette,
-            node_height,
+            request.node,
+            request.x,
+            request.source_y,
+            request.area,
+            request.palette,
+            request.node_height,
         );
-        return;
+        return true;
     }
-    if can_render_partial_media_frame_stack(node) {
+    if can_render_partial_media_frame_stack(request.node) {
         draw_partially_visible_media_frame_stack(
             renderer,
             canvas,
-            node,
-            x,
-            node_height,
-            source_y,
-            area,
-            palette,
+            request.node,
+            request.x,
+            request.node_height,
+            request.source_y,
+            request.area,
+            request.palette,
         );
-        return;
+        return true;
     }
-    let temp_height = partial_node_temp_height(node, node_height, area.height);
+    false
+}
+
+fn draw_partially_visible_canvas(
+    renderer: &UiTreeCanvasRenderer,
+    canvas: &mut Canvas,
+    request: PartialNodeDrawRequest<'_>,
+) {
+    let temp_height =
+        partial_node_temp_height(request.node, request.node_height, request.area.height);
     let mut temp = Canvas::new_scaled_with_logical_phase(
-        area.width,
+        request.area.width,
         temp_height,
         canvas.scale_factor(),
-        canvas.logical_phase_x().saturating_add(area.x),
-        partial_canvas_phase(canvas, area, source_y),
-        palette.background,
+        canvas.logical_phase_x().saturating_add(request.area.x),
+        partial_canvas_phase(canvas, request.area, request.source_y),
+        request.palette.background,
     );
     let mut temp_y = 0;
-    let local_x = x.saturating_sub(area.x);
+    let local_x = request.x.saturating_sub(request.area.x);
     renderer.render_node(
         &mut temp,
-        node,
+        request.node,
         local_x,
         &mut temp_y,
         UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: area.width,
+            width: request.area.width,
             height: temp_height,
-            scroll_y: partial_node_inner_scroll_y(node, source_y),
+            scroll_y: partial_node_inner_scroll_y(request.node, request.source_y),
         },
-        palette,
+        request.palette,
     );
-    let blit_source_y = if can_render_partial_node_in_viewport(node) {
+    let blit_source_y = if can_render_partial_node_in_viewport(request.node) {
         0
     } else {
-        temp.fractional_to_physical_y(source_y)
+        temp.fractional_to_physical_y(request.source_y)
     };
-    canvas.blit_canvas_physical(
+    blit_partial_canvas(
+        canvas,
         &temp,
-        PhysicalCanvasBlitRequest {
-            dest_x: canvas.to_physical_x(area.x),
-            dest_y: canvas.to_physical_y(area.y),
-            dest_logical_x: area.x,
-            dest_logical_y: area.y,
-            width: canvas
-                .to_physical_x(area.x.saturating_add(area.width))
-                .saturating_sub(canvas.to_physical_x(area.x)),
-            height: canvas
-                .to_physical_y(area.y.saturating_add(area.height))
-                .saturating_sub(canvas.to_physical_y(area.y)),
-            source_y: blit_source_y,
-            source_logical_y: if can_render_partial_node_in_viewport(node) {
-                0.0
-            } else {
-                source_y
-            },
-        },
+        request.area,
+        request.source_y,
+        can_render_partial_node_in_viewport(request.node),
+        blit_source_y,
     );
 }
 
@@ -225,56 +266,15 @@ fn draw_partially_visible_media_frame_stack(
     );
 }
 
-fn partial_node_temp_height(node: &UiNode, node_height: usize, viewport_height: usize) -> usize {
-    if can_render_partial_node_in_viewport(node) {
-        return viewport_height.max(1);
-    }
-    if node.props().visual_role == UiVisualRole::HoverSurface {
-        return node_height
-            .saturating_add(HOVER_SURFACE_PARTIAL_CLIP_GUARD)
-            .max(1);
-    }
-    node_height.max(1)
-}
-
 fn partial_canvas_phase(canvas: &Canvas, area: UiTreeRenderArea, source_y: f32) -> f64 {
     canvas.effective_logical_phase_y() + area.y as f64 - f64::from(source_y)
-}
-
-fn partial_node_inner_scroll_y(node: &UiNode, source_y: f32) -> f32 {
-    if can_render_partial_node_in_viewport(node) {
-        return source_y;
-    }
-    0.0
-}
-
-fn can_render_partial_node_in_viewport(node: &UiNode) -> bool {
-    matches!(node.kind(), UiNodeKind::Text | UiNodeKind::ImageSurface)
-        || can_render_partial_media_frame_stack(node)
-}
-
-fn can_render_partial_hover_text_surface(node: &UiNode) -> bool {
-    node.kind() == UiNodeKind::Stack
-        && node.props().visual_role == UiVisualRole::HoverSurface
-        && node.children().len() == 1
-        && node
-            .children()
-            .first()
-            .is_some_and(|child| child.kind() == UiNodeKind::Text)
-}
-
-fn hover_surface_width(node: &UiNode, x: usize, area: UiTreeRenderArea) -> usize {
-    match node.props().common.width {
-        UiDimension::Px(width) if width > 0 => usize::from(width),
-        _ => remaining_width(area, x),
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use katana_ui_core::atom::Text;
-    use katana_ui_core::render_model::{UiPosition, UiScrollAreaProps};
+    use katana_ui_core::render_model::{UiDimension, UiPosition, UiScrollAreaProps, UiVisualRole};
     use katana_ui_core::theme::ThemeSnapshot;
 
     fn render_context() -> (UiTreeCanvasRenderer, UiTreeCanvasPalette, UiTreeRenderArea) {
@@ -297,50 +297,71 @@ mod tests {
         let (renderer, palette, area) = render_context();
         let mut canvas = Canvas::new(96, 48, palette.background);
         let text: UiNode = Text::new("partial text").into();
+        assert_out_of_range_partial_text_is_not_drawn(&renderer, &mut canvas, &text, area, palette);
+        draw_partial_image_and_hover(&renderer, &mut canvas, area, palette);
+        draw_partial_generic_and_empty_hover(&renderer, &mut canvas, &text, area, palette);
+    }
 
-        draw_partially_visible_node(&renderer, &mut canvas, &text, 8, 20, 20.0, area, palette);
+    fn assert_out_of_range_partial_text_is_not_drawn(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        text: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
+        draw_partially_visible_node(renderer, canvas, text, 8, 20, 20.0, area, palette);
         assert!(
             canvas
                 .pixels()
                 .iter()
                 .all(|pixel| *pixel == palette.background)
         );
+    }
 
+    fn draw_partial_image_and_hover(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let image = UiNode::new(UiNodeKind::ImageSurface, "");
-        draw_partially_visible_node(&renderer, &mut canvas, &image, 8, 20, 1.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, &image, 8, 20, 1.0, area, palette);
 
         let hover = UiNode::new(UiNodeKind::Stack, "")
             .visual_role(UiVisualRole::HoverSurface)
             .width(UiDimension::Px(30))
             .child(Text::new("hover"));
-        draw_partially_visible_node(&renderer, &mut canvas, &hover, 8, 24, 4.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, &hover, 8, 24, 4.0, area, palette);
         assert!(
             canvas
                 .pixels()
                 .iter()
                 .any(|pixel| *pixel != palette.background)
         );
+    }
 
+    fn draw_partial_generic_and_empty_hover(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        text: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let generic_hover = UiNode::new(UiNodeKind::Stack, "")
             .visual_role(UiVisualRole::HoverSurface)
             .child(UiNode::new(UiNodeKind::Divider, ""));
-        draw_partially_visible_node(
-            &renderer,
-            &mut canvas,
-            &generic_hover,
-            8,
-            24,
-            4.0,
-            area,
-            palette,
-        );
-        draw_partially_visible_node(&renderer, &mut canvas, &text, 8, 24, 4.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, &generic_hover, 8, 24, 4.0, area, palette);
+        draw_partially_visible_node(renderer, canvas, text, 8, 24, 4.0, area, palette);
 
         let empty_hover =
             UiNode::new(UiNodeKind::Stack, "").visual_role(UiVisualRole::HoverSurface);
+        let hover = UiNode::new(UiNodeKind::Stack, "")
+            .visual_role(UiVisualRole::HoverSurface)
+            .width(UiDimension::Px(30))
+            .child(Text::new("hover"));
         draw_partially_visible_hover_text_surface(
-            &renderer,
-            &mut canvas,
+            renderer,
+            canvas,
             &empty_hover,
             8,
             0.0,
@@ -349,14 +370,7 @@ mod tests {
             0,
         );
         draw_partially_visible_hover_text_surface(
-            &renderer,
-            &mut canvas,
-            &hover,
-            8,
-            0.0,
-            area,
-            palette,
-            0,
+            renderer, canvas, &hover, 8, 0.0, area, palette, 0,
         );
     }
 
@@ -460,6 +474,41 @@ mod tests {
     fn nested_scroll_partial_matches_full_crop_with_destination_logical_phase() {
         let (renderer, palette, area) = render_context();
         let source_y = 0.75;
+        let target_phase_x = 3_usize;
+        let target_phase_y = 2.5;
+        let outer = nested_scroll_node(area);
+        let source = render_nested_scroll_source(
+            &renderer,
+            &outer,
+            area,
+            palette,
+            source_y,
+            target_phase_x,
+            target_phase_y,
+        );
+        let expected = render_expected_nested_crop(
+            &source,
+            area,
+            palette,
+            source_y,
+            target_phase_x,
+            target_phase_y,
+        );
+        let partial = render_nested_partial_crop(
+            &renderer,
+            &outer,
+            area,
+            palette,
+            source_y,
+            target_phase_x,
+            target_phase_y,
+        );
+        assert_nested_partial_matches_expected(&expected, &partial);
+        assert_nested_text_run_bounds(&expected, &partial);
+        assert_nested_text_selection_metadata(&expected, &partial);
+    }
+
+    fn nested_scroll_node(area: UiTreeRenderArea) -> UiNode {
         let inner = UiNode::new(UiNodeKind::ScrollArea, "")
             .scroll_area(UiScrollAreaProps {
                 viewport_width: area.width as u32,
@@ -468,15 +517,24 @@ mod tests {
                 ..UiScrollAreaProps::default()
             })
             .child(Text::new("nested phase-aware scroll content"));
-        let outer = UiNode::new(UiNodeKind::ScrollArea, "")
+        UiNode::new(UiNodeKind::ScrollArea, "")
             .scroll_area(UiScrollAreaProps {
                 viewport_width: area.width as u32,
                 viewport_height: area.height as u32,
                 ..UiScrollAreaProps::default()
             })
-            .child(inner);
-        let target_phase_x = 3_usize;
-        let target_phase_y = 2.5;
+            .child(inner)
+    }
+
+    fn render_nested_scroll_source(
+        renderer: &UiTreeCanvasRenderer,
+        outer: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        source_y: f32,
+        target_phase_x: usize,
+        target_phase_y: f64,
+    ) -> Canvas {
         let mut source = Canvas::new_scaled_with_logical_phase(
             area.width,
             30,
@@ -488,7 +546,7 @@ mod tests {
         let mut source_y_cursor = 0;
         renderer.render_node(
             &mut source,
-            &outer,
+            outer,
             4,
             &mut source_y_cursor,
             UiTreeRenderArea {
@@ -500,6 +558,17 @@ mod tests {
             },
             palette,
         );
+        source
+    }
+
+    fn render_expected_nested_crop(
+        source: &Canvas,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        source_y: f32,
+        target_phase_x: usize,
+        target_phase_y: f64,
+    ) -> Canvas {
         let mut expected = Canvas::new_scaled_with_logical_phase(
             96,
             48,
@@ -508,25 +577,33 @@ mod tests {
             target_phase_y,
             palette.background,
         );
-        let expected_dest_x = expected.to_physical_x(area.x);
-        let expected_dest_y = expected.to_physical_y(area.y);
+        let dest_x = expected.to_physical_x(area.x);
+        let dest_y = expected.to_physical_y(area.y);
         expected.blit_canvas_physical(
-            &source,
+            source,
             PhysicalCanvasBlitRequest {
-                dest_x: expected_dest_x,
-                dest_y: expected_dest_y,
+                dest_x,
+                dest_y,
                 dest_logical_x: area.x,
                 dest_logical_y: area.y,
-                width: expected
-                    .to_physical_x(area.x.saturating_add(area.width))
-                    .saturating_sub(expected_dest_x),
-                height: expected
-                    .to_physical_y(area.y.saturating_add(area.height))
-                    .saturating_sub(expected_dest_y),
+                width: expected.to_physical_x(area.x.saturating_add(area.width)) - dest_x,
+                height: expected.to_physical_y(area.y.saturating_add(area.height)) - dest_y,
                 source_y: source.fractional_to_physical_y(source_y),
                 source_logical_y: source_y,
             },
         );
+        expected
+    }
+
+    fn render_nested_partial_crop(
+        renderer: &UiTreeCanvasRenderer,
+        outer: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        source_y: f32,
+        target_phase_x: usize,
+        target_phase_y: f64,
+    ) -> Canvas {
         let mut partial = Canvas::new_scaled_with_logical_phase(
             96,
             48,
@@ -536,51 +613,34 @@ mod tests {
             palette.background,
         );
         draw_partially_visible_node(
-            &renderer,
+            renderer,
             &mut partial,
-            &outer,
+            outer,
             8,
             30,
             source_y,
             area,
             palette,
         );
+        partial
+    }
 
+    fn assert_nested_partial_matches_expected(expected: &Canvas, partial: &Canvas) {
         assert_eq!(
             expected.pixels(),
             partial.pixels(),
             "nested partial scroll must use the destination canvas logical phase"
         );
-
         assert_eq!(
             expected.text_runs(),
             partial.text_runs(),
             "nested partial scroll must preserve the full crop's selectable text bounds"
         );
-        let expected_runs: Vec<_> = expected
-            .text_runs()
-            .iter()
-            .find(|run| run.text() == "nested phase-aware scroll content")
-            .into_iter()
-            .collect();
-        let partial_runs: Vec<_> = partial
-            .text_runs()
-            .iter()
-            .find(|run| run.text() == "nested phase-aware scroll content")
-            .into_iter()
-            .collect();
-        assert_eq!(
-            1,
-            expected_runs.len(),
-            "full crop must expose the nested text"
-        );
-        assert_eq!(
-            1,
-            partial_runs.len(),
-            "partial crop must expose the nested text"
-        );
-        let expected_run = expected_runs[0];
-        let partial_run = partial_runs[0];
+    }
+
+    fn assert_nested_text_run_bounds(expected: &Canvas, partial: &Canvas) {
+        let expected_run = nested_text_run(expected, "full crop");
+        let partial_run = nested_text_run(partial, "partial crop");
         assert_eq!(
             (
                 expected_run.x(),
@@ -596,6 +656,11 @@ mod tests {
             ),
             "nested partial scroll must retain the logical text-run hit bounds"
         );
+    }
+
+    fn assert_nested_text_selection_metadata(expected: &Canvas, partial: &Canvas) {
+        let expected_run = nested_text_run(expected, "full crop");
+        let partial_run = nested_text_run(partial, "partial crop");
         assert_eq!(
             expected.copy_text_in_selection(
                 Some((expected_run.x(), expected_run.y())),
@@ -607,5 +672,18 @@ mod tests {
             ),
             "nested partial scroll must retain text selection hit metadata"
         );
+    }
+
+    fn nested_text_run<'a>(
+        canvas: &'a Canvas,
+        description: &str,
+    ) -> &'a crate::visual::SelectableTextRun {
+        let runs: Vec<_> = canvas
+            .text_runs()
+            .iter()
+            .filter(|run| run.text() == "nested phase-aware scroll content")
+            .collect();
+        assert_eq!(1, runs.len(), "{description} must expose the nested text");
+        runs[0]
     }
 }

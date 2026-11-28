@@ -34,18 +34,7 @@ fn detach_projects_nonsearch_root_and_keeps_outer_receipt_cardinality() {
     assert_eq!(receipt.event_cardinality(), 1);
     assert_eq!(receipt.event_batch_fingerprint(), expected_fingerprint);
 
-    let nonsearch_batch = EguiTextCommandSurfaceRootEventBatch::new(
-        RootEventPayload {
-            text: vec![TextSurfaceEvent::FocusChanged(true)],
-            toolbar: None,
-            floating: None,
-            search: None,
-            context_menu: None,
-            source_address_submissions: Vec::new(),
-            ..RootEventPayload::empty()
-        },
-        expected_fingerprint,
-    );
+    let nonsearch_batch = nonsearch_batch(expected_fingerprint);
     let mut expected_forwarder = CountingForwarder { calls: 0 };
     let expected_receipt = nonsearch_batch
         .forward_once(&mut expected_forwarder)
@@ -158,4 +147,19 @@ fn detached_root_envelope_excludes_search_events() {
     let serialized = String::from_utf8(serialized).expect("root envelope is UTF-8 JSON");
 
     assert!(serialized.contains("\"search\":null"));
+}
+
+fn nonsearch_batch(expected_fingerprint: String) -> EguiTextCommandSurfaceRootEventBatch {
+    EguiTextCommandSurfaceRootEventBatch::new(
+        RootEventPayload {
+            text: vec![TextSurfaceEvent::FocusChanged(true)],
+            toolbar: None,
+            floating: None,
+            search: None,
+            context_menu: None,
+            source_address_submissions: Vec::new(),
+            ..RootEventPayload::empty()
+        },
+        expected_fingerprint,
+    )
 }

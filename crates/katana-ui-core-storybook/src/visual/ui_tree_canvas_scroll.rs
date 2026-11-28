@@ -116,10 +116,7 @@ fn draw_visible_node(
             palette,
             text_context,
         );
-        let requested_height = dimension_px(&node.props().common.height);
-        if requested_height > 0 {
-            *logical_y = (*logical_y).max(node_top.saturating_add(requested_height));
-        }
+        apply_requested_node_height(logical_y, node, node_top);
         return;
     }
     let node_top = *logical_y;
@@ -146,6 +143,13 @@ fn draw_visible_node(
         area,
         palette,
     );
+}
+
+fn apply_requested_node_height(logical_y: &mut usize, node: &UiNode, node_top: usize) {
+    let requested_height = dimension_px(&node.props().common.height);
+    if requested_height > 0 {
+        *logical_y = (*logical_y).max(node_top.saturating_add(requested_height));
+    }
 }
 
 fn draw_visible_children(

@@ -10,6 +10,9 @@ use super::{render, window_interaction};
 use crate::catalog::StoryPresetLabels;
 use katana_ui_core::theme::ThemeSnapshot;
 
+#[path = "visual_interaction_text_area_scroll_settings_tests.rs"]
+mod settings_tests;
+
 const PAGE: &str = "text-area";
 const SCROLL_DELTA: f32 = 1.0;
 const BODY_DIFF_THRESHOLD: usize = 80;
@@ -144,117 +147,68 @@ fn text_area_scrollbar_visibility_requires_enabled_storybook_axis() -> Result<()
     let horizontal_canvas = render_with_state(&horizontal_state);
     let vertical_bar_canvas = render_with_state(&vertical_bar_state);
     let horizontal_bar_canvas = render_with_state(&horizontal_bar_state);
-
-    assert_ne!(
-        Some(palette.accent),
-        pixel_at(&default_canvas, vertical_thumb.0, vertical_thumb.1)
+    assert_scrollbars_hidden_without_enabled_axis(
+        &palette,
+        &default_canvas,
+        &vertical_canvas,
+        &horizontal_canvas,
+        vertical_thumb,
+        horizontal_thumb,
     );
-    assert_ne!(
-        Some(palette.accent),
-        pixel_at(&default_canvas, horizontal_thumb.0, horizontal_thumb.1)
-    );
-    assert_ne!(
-        Some(palette.accent),
-        pixel_at(&vertical_canvas, vertical_thumb.0, vertical_thumb.1)
-    );
-    assert_ne!(
-        Some(palette.accent),
-        pixel_at(&horizontal_canvas, horizontal_thumb.0, horizontal_thumb.1)
-    );
-    assert_eq!(
-        Some(palette.accent),
-        pixel_at(&vertical_bar_canvas, vertical_thumb.0, vertical_thumb.1)
-    );
-    assert_eq!(
-        Some(palette.accent),
-        pixel_at(
-            &horizontal_bar_canvas,
-            horizontal_thumb.0,
-            horizontal_thumb.1
-        )
+    assert_scrollbars_render_for_enabled_axis(
+        &palette,
+        &vertical_bar_canvas,
+        &horizontal_bar_canvas,
+        vertical_thumb,
+        horizontal_thumb,
     );
     Ok(())
 }
 
-#[test]
-fn text_area_scrollbar_visibility_state_mutation_requires_scroll_enabled_axis() {
-    let mut state = StorybookWindowState {
-        selected_page: PAGE,
-        ..StorybookWindowState::default()
-    };
-
-    state.screen_state.register_settings_contract_change(
-        PAGE,
-        StorybookUiOptionContract::new("text_area.vertical_scrollbar_visible", "false", "true"),
+fn assert_scrollbars_hidden_without_enabled_axis(
+    palette: &VisualPalette,
+    default_canvas: &super::Canvas,
+    vertical_canvas: &super::Canvas,
+    horizontal_canvas: &super::Canvas,
+    vertical_thumb: (usize, usize),
+    horizontal_thumb: (usize, usize),
+) {
+    assert_ne!(
+        Some(palette.accent),
+        pixel_at(default_canvas, vertical_thumb.0, vertical_thumb.1)
     );
-    assert!(!state.screen_state.text_area_vertical_scroll_enabled());
-    assert!(!state.screen_state.text_area_vertical_scrollbar_visible());
+    assert_ne!(
+        Some(palette.accent),
+        pixel_at(default_canvas, horizontal_thumb.0, horizontal_thumb.1)
+    );
+    assert_ne!(
+        Some(palette.accent),
+        pixel_at(vertical_canvas, vertical_thumb.0, vertical_thumb.1)
+    );
+    assert_ne!(
+        Some(palette.accent),
+        pixel_at(horizontal_canvas, horizontal_thumb.0, horizontal_thumb.1)
+    );
+}
+
+fn assert_scrollbars_render_for_enabled_axis(
+    palette: &VisualPalette,
+    vertical_bar_canvas: &super::Canvas,
+    horizontal_bar_canvas: &super::Canvas,
+    vertical_thumb: (usize, usize),
+    horizontal_thumb: (usize, usize),
+) {
     assert_eq!(
-        "text_area.vertical_scrollbar_visible",
-        state.screen_state.last_setting
+        Some(palette.accent),
+        pixel_at(vertical_bar_canvas, vertical_thumb.0, vertical_thumb.1)
     );
-
-    state.screen_state.register_settings_contract_change(
-        PAGE,
-        StorybookUiOptionContract::new("text_area.vertical_scroll_enabled", "false", "true"),
-    );
-    state.screen_state.register_settings_contract_change(
-        PAGE,
-        StorybookUiOptionContract::new("text_area.vertical_scrollbar_visible", "false", "true"),
-    );
-    assert!(state.screen_state.text_area_vertical_scroll_enabled());
-    assert!(state.screen_state.text_area_vertical_scrollbar_visible());
-
-    let mut horizontal_state = StorybookWindowState {
-        selected_page: PAGE,
-        ..StorybookWindowState::default()
-    };
-    horizontal_state
-        .screen_state
-        .register_settings_contract_change(
-            PAGE,
-            StorybookUiOptionContract::new(
-                "text_area.horizontal_scrollbar_visible",
-                "false",
-                "true",
-            ),
-        );
-    assert!(
-        !horizontal_state
-            .screen_state
-            .text_area_horizontal_scroll_enabled()
-    );
-    assert!(
-        !horizontal_state
-            .screen_state
-            .text_area_horizontal_scrollbar_visible()
-    );
-
-    horizontal_state
-        .screen_state
-        .register_settings_contract_change(
-            PAGE,
-            StorybookUiOptionContract::new("text_area.horizontal_scroll_enabled", "false", "true"),
-        );
-    horizontal_state
-        .screen_state
-        .register_settings_contract_change(
-            PAGE,
-            StorybookUiOptionContract::new(
-                "text_area.horizontal_scrollbar_visible",
-                "false",
-                "true",
-            ),
-        );
-    assert!(
-        horizontal_state
-            .screen_state
-            .text_area_horizontal_scroll_enabled()
-    );
-    assert!(
-        horizontal_state
-            .screen_state
-            .text_area_horizontal_scrollbar_visible()
+    assert_eq!(
+        Some(palette.accent),
+        pixel_at(
+            horizontal_bar_canvas,
+            horizontal_thumb.0,
+            horizontal_thumb.1
+        )
     );
 }
 

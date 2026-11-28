@@ -103,19 +103,19 @@ fn split_preset_label(scenario: ScenarioContext<'_>) -> &'static str {
 }
 
 fn status_labels(scenario: ScenarioContext<'_>) -> [&'static str; STATUS_LABEL_COUNT] {
-    if scenario.screen_state.split_pane.dragging() {
+    if scenario.screen_state.live.split_pane.dragging() {
         return ["action drag", "event ratio", "state drag"];
     }
-    if scenario.screen_state.split_pane.resized() {
+    if scenario.screen_state.live.split_pane.resized() {
         return ["action resize", "event ratio", "state clamp"];
     }
-    if scenario.screen_state.split_pane.ratio_percent() != DEFAULT_RATIO_PERCENT {
+    if scenario.screen_state.live.split_pane.ratio_percent() != DEFAULT_RATIO_PERCENT {
         return ["action key", "event ratio", "state ratio"];
     }
-    if scenario.screen_state.split_pane.focused() {
+    if scenario.screen_state.live.split_pane.focused() {
         return ["action focus", "event focus", "state handle"];
     }
-    if scenario.screen_state.split_pane.hovered() {
+    if scenario.screen_state.live.split_pane.hovered() {
         return ["action hover", "event hover", "state handle"];
     }
     if scenario.screen_state.has_widget_action() || scenario.screen_state.has_settings_override() {

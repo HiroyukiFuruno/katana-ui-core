@@ -60,20 +60,7 @@ impl Default for StorybookScreenState {
             tree_view_focused_id: "",
             text_inputs: TextInputStateStore::default(),
             text_areas: TextAreaStateStore::default(),
-            collapsible_panel: Default::default(),
-            command_palette: Default::default(),
-            color_picker: Default::default(),
-            diagnostics_list: Default::default(),
-            settings_list: Default::default(),
-            shortcut_cheatsheet: Default::default(),
-            drag_and_drop: Default::default(),
-            dynamic_array_editor: Default::default(),
-            scroll_area: Default::default(),
-            split_pane: Default::default(),
-            theme_tokens: Default::default(),
-            layout: Default::default(),
-            runtime_structured: Default::default(),
-            virtualization: Default::default(),
+            live: Default::default(),
         }
     }
 }

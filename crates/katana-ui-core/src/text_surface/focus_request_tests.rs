@@ -24,13 +24,7 @@ fn controlled_focus_request_tokens_do_not_forge_or_reset_interaction_state() {
         true,
     ));
     assert!(surface.synchronize_presentation(first));
-    assert_eq!(
-        Some(TextSurfaceFocusRequestAcknowledgement {
-            token: TextSurfaceFocusRequestToken::new("focus-once"),
-            focused: true,
-        }),
-        surface.issue_controlled_focus_request()
-    );
+    assert_focus_request(&mut surface, "focus-once", true);
     assert_eq!(before.text_area, surface.state().text_area);
     assert_eq!(before.scroll_x, surface.state().scroll_x);
     assert_eq!(before.scroll_y, surface.state().scroll_y);
@@ -47,14 +41,18 @@ fn controlled_focus_request_tokens_do_not_forge_or_reset_interaction_state() {
         false,
     ));
     assert!(surface.synchronize_presentation(replacement));
-    assert_eq!(
-        Some(TextSurfaceFocusRequestAcknowledgement {
-            token: TextSurfaceFocusRequestToken::new("blur-once"),
-            focused: false,
-        }),
-        surface.issue_controlled_focus_request()
-    );
+    assert_focus_request(&mut surface, "blur-once", false);
     assert_eq!(after_user_blur.text_area, surface.state().text_area);
     assert_eq!(after_user_blur.scroll_x, surface.state().scroll_x);
     assert_eq!(after_user_blur.scroll_y, surface.state().scroll_y);
+}
+
+fn assert_focus_request(surface: &mut TextSurface, token: &str, focused: bool) {
+    assert_eq!(
+        Some(TextSurfaceFocusRequestAcknowledgement {
+            token: TextSurfaceFocusRequestToken::new(token),
+            focused,
+        }),
+        surface.issue_controlled_focus_request()
+    );
 }

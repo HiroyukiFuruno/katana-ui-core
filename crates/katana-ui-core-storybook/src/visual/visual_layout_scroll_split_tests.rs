@@ -111,6 +111,18 @@ fn scroll_area_live_operations_update_core_scroll_state_and_body() {
         "focus=viewport",
     );
 
+    assert_scroll_area_keyboard_operation();
+
+    assert_scroll_area_live_operation(
+        "scroll_area_resize",
+        apply_scroll_area_resize_for_audit,
+        "scrollbar_visibility_changed",
+        "scroll_area_resized",
+        "resize=viewport",
+    );
+}
+
+fn assert_scroll_area_keyboard_operation() {
     let mut keyboard_state = StorybookWindowState {
         selected_page: SCROLL_AREA_PAGE,
         ..StorybookWindowState::default()
@@ -136,14 +148,6 @@ fn scroll_area_live_operations_update_core_scroll_state_and_body() {
     assert_eq!("keyboard=36", keyboard_state.screen_state.state_label);
     let after = render_layout_window_state(&keyboard_state);
     assert!(component_body_pixel_diff(SCROLL_AREA_PAGE, &before, &after) > LAYOUT_DIFF_THRESHOLD);
-
-    assert_scroll_area_live_operation(
-        "scroll_area_resize",
-        apply_scroll_area_resize_for_audit,
-        "scrollbar_visibility_changed",
-        "scroll_area_resized",
-        "resize=viewport",
-    );
 }
 
 #[test]

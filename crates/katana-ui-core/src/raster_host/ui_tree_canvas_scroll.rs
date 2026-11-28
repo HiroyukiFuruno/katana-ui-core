@@ -7,6 +7,8 @@ use super::ui_tree_canvas_scroll_measure::{
     ContainerPadding, can_render_children_incrementally, child_render_area, container_gap,
 };
 use super::ui_tree_canvas_scroll_partial::draw_partially_visible_node;
+#[path = "ui_tree_canvas_scroll_leaf.rs"]
+mod leaf;
 use super::ui_tree_canvas_text::{UiTreeTextContext, UiTreeTextRenderer};
 use super::ui_tree_canvas_text_metrics::UiTreeTextMetrics;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
@@ -105,105 +107,87 @@ fn draw_visible_node(
     logical_y: &mut f32,
     render_y: &mut f32,
 ) {
+    if can_render_children_incrementally(node) {
+        draw_incremental_node(context, node, x, logical_y, render_y);
+    } else {
+        leaf::draw(context, node, x, logical_y, render_y);
+    }
+}
+
+fn draw_incremental_node(
+    context: &mut ScrollDrawContext<'_, '_>,
+    node: &UiNode,
+    x: usize,
+    logical_y: &mut f32,
+    render_y: &mut f32,
+) {
     let renderer = context.renderer;
     let source_y = context.source_y;
     let area = context.area;
-    let palette = context.palette;
     let text_context = context.text_context;
-    if can_render_children_incrementally(node) {
-        let node_top = *logical_y;
-        let node_height = logical_node_height(renderer, text_context, node, x, area).max(1.0);
-        let node_bottom = node_top + node_height;
-        if node_bottom <= source_y || node_top >= source_y + area.height as f32 {
-            *logical_y = node_bottom;
-            *render_y += node_height;
-            return;
-        }
-        let requested_height = dimension_px(&node.props().common.height);
-        if requested_height > 0 {
-            let child_logical_top = *logical_y;
-            let child_render_top = *render_y;
-            let renderer = context.renderer;
-            let source_y = context.source_y;
-            let child_area = context.area;
-            let palette = context.palette;
-            let text_context = context.text_context;
-            context.canvas.with_clip_at_logical_y(
-                x,
-                child_render_top,
-                child_area
-                    .width
-                    .saturating_sub(x.saturating_sub(child_area.x)),
-                requested_height as f32,
-                &mut |canvas| {
-                    let mut clipped = ScrollDrawContext {
-                        renderer,
-                        canvas,
-                        source_y,
-                        area: child_area,
-                        palette,
-                        text_context,
-                    };
-                    draw_visible_children(&mut clipped, node, x, logical_y, render_y);
-                },
-            );
-            let requested_bottom = node_top + requested_height as f32;
-            *render_y += requested_bottom - *logical_y;
-            *logical_y = requested_bottom;
-            debug_assert!(*logical_y >= child_logical_top);
-        } else {
-            draw_visible_children(context, node, x, logical_y, render_y);
-        }
-        return;
-    }
     let node_top = *logical_y;
-    let node_height = logical_node_height(renderer, text_context, node, x, area).max(1.0);
+    let node_height = logical_node_height(renderer, text_context, node, x, area);
     let node_bottom = node_top + node_height;
-    *logical_y = node_bottom;
     if node_bottom <= source_y || node_top >= source_y + area.height as f32 {
+        *logical_y = node_bottom;
         *render_y += node_height;
         return;
     }
-    if node_top >= source_y {
-        let render_start = *render_y;
-        let render_area = UiTreeRenderArea {
-            scroll_y: 0.0,
-            ..area
-        };
-        if node.kind() == katana_ui_core::render_model::UiNodeKind::Text {
-            UiTreeTextRenderer::draw_node_at_logical_y(
-                context.canvas,
-                text_context,
-                node,
-                x,
-                *render_y,
-                render_area,
-            );
-            *render_y += logical_text_height(renderer, text_context, node, x, area);
-        } else {
-            renderer.render_node_with_logical_cursor(
-                context.canvas,
-                node,
-                x,
-                render_y,
-                render_area,
-                palette,
-            );
-            *logical_y = node_top + (*render_y - render_start);
-        }
+    let requested_height = dimension_px(&node.props().common.height);
+    if requested_height == 0 {
+        draw_visible_children(context, node, x, logical_y, render_y);
         return;
     }
-    draw_partially_visible_node(
-        renderer,
-        context.canvas,
+    draw_clipped_incremental_children(
+        context,
         node,
         x,
-        node_height.ceil() as usize,
-        partial_scroll_source_offset(source_y, node_top),
-        area,
-        palette,
+        logical_y,
+        render_y,
+        node_top,
+        requested_height,
     );
-    *render_y += node_height;
+}
+
+fn draw_clipped_incremental_children(
+    context: &mut ScrollDrawContext<'_, '_>,
+    node: &UiNode,
+    x: usize,
+    logical_y: &mut f32,
+    render_y: &mut f32,
+    node_top: f32,
+    requested_height: usize,
+) {
+    let child_logical_top = *logical_y;
+    let child_render_top = *render_y;
+    let renderer = context.renderer;
+    let source_y = context.source_y;
+    let child_area = context.area;
+    let palette = context.palette;
+    let text_context = context.text_context;
+    context.canvas.with_clip_at_logical_y(
+        x,
+        child_render_top,
+        child_area
+            .width
+            .saturating_sub(x.saturating_sub(child_area.x)),
+        requested_height as f32,
+        &mut |canvas| {
+            let mut clipped = ScrollDrawContext {
+                renderer,
+                canvas,
+                source_y,
+                area: child_area,
+                palette,
+                text_context,
+            };
+            draw_visible_children(&mut clipped, node, x, logical_y, render_y);
+        },
+    );
+    let requested_bottom = node_top + requested_height as f32;
+    *render_y += requested_bottom - *logical_y;
+    *logical_y = requested_bottom;
+    debug_assert!(*logical_y >= child_logical_top);
 }
 
 fn partial_scroll_source_offset(source_y: f32, node_top: f32) -> f32 {
@@ -469,20 +453,6 @@ mod tests {
             height: 80,
             scroll_y: 0.0,
         };
-        let highlighted = |label: &str| {
-            UiNode::from(Text::new(label)).text(UiTextProps {
-                role: "body".to_owned(),
-                spans: vec![UiTextSpan {
-                    text: label.into(),
-                    style: UiTextSpanStyle {
-                        current_highlight: true,
-                        ..UiTextSpanStyle::default()
-                    },
-                    link_target: String::new(),
-                }],
-                ..UiTextProps::default()
-            })
-        };
         let node = UiNode::new(UiNodeKind::ScrollArea, "")
             .scroll_area(UiScrollAreaProps {
                 viewport_width: 160,
@@ -491,19 +461,29 @@ mod tests {
                 content_height: 80,
                 ..UiScrollAreaProps::default()
             })
-            .child(highlighted("first"))
-            .child(highlighted("second"));
+            .child(highlighted_text_node("first"))
+            .child(highlighted_text_node("second"));
         let mut canvas = Canvas::new_scaled(160, 80, 2.0, palette.background);
         let mut y = 0;
 
         draw_scroll_area(&renderer, &mut canvas, &node, 0, &mut y, area, palette);
 
+        assert_fractional_direct_children(&renderer, &mut canvas, &node, area, palette);
+    }
+
+    fn assert_fractional_direct_children(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let mut logical_y = 0.0;
         let mut render_y = 0.0;
         {
             let mut context = ScrollDrawContext {
-                renderer: &renderer,
-                canvas: &mut canvas,
+                renderer,
+                canvas,
                 source_y: 0.0,
                 area,
                 palette,
@@ -516,6 +496,21 @@ mod tests {
         assert_eq!(63.0, logical_y);
         assert_ne!(palette.background, canvas.pixels()[62 * canvas.width()]);
         assert_ne!(palette.background, canvas.pixels()[63 * canvas.width()]);
+    }
+
+    fn highlighted_text_node(label: &str) -> UiNode {
+        UiNode::from(Text::new(label)).text(UiTextProps {
+            role: "body".to_owned(),
+            spans: vec![UiTextSpan {
+                text: label.into(),
+                style: UiTextSpanStyle {
+                    current_highlight: true,
+                    ..UiTextSpanStyle::default()
+                },
+                link_target: String::new(),
+            }],
+            ..UiTextProps::default()
+        })
     }
 
     #[test]

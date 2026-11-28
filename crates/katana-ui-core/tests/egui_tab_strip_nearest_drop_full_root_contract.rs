@@ -775,6 +775,7 @@ fn nearest_scrolled_viewport_uses_visible_boundaries_and_start_port_once() {
                     unit: egui::MouseWheelUnit::Point,
                     delta: egui::vec2(-240.0, 0.0),
                     phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
                     modifiers: egui::Modifiers::NONE,
                 },
             ],

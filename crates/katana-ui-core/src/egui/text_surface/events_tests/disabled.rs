@@ -1,6 +1,25 @@
 use super::*;
 use crate::atom::{TextAreaAction, TextAreaCompositionPhase};
 
+const INTERACTION_X: i32 = 10;
+const INTERACTION_Y: i32 = 10;
+
+fn prime_pending_interaction(surface: &mut TextSurface, layout: &TextSurfaceLayout) {
+    let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
+    let _ = surface.apply_action(TextSurfaceAction::TextArea(TextAreaAction::composition(
+        TextAreaCompositionPhase::Update,
+        "かな",
+        "かな".len(),
+    )));
+    let _ = surface.apply_layout_action(
+        layout,
+        crate::text_surface::TextSurfaceLayoutAction::PointerPress {
+            point: crate::text_surface::TextSurfacePoint::new(INTERACTION_X, INTERACTION_Y),
+            extend_selection: false,
+        },
+    );
+}
+
 #[test]
 fn disabled_surface_does_not_reclaim_focus_from_pointer_input() {
     let context = egui::Context::default();
@@ -97,19 +116,7 @@ fn sizing_pass_skips_input_without_clearing_surface_or_pending_interaction_state
         "sizing-pass-layout",
         UiRect::new(0, 0, 100, TEST_SURFACE_HEIGHT),
     );
-    let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
-    let _ = surface.apply_action(TextSurfaceAction::TextArea(TextAreaAction::composition(
-        TextAreaCompositionPhase::Update,
-        "かな",
-        "かな".len(),
-    )));
-    let _ = surface.apply_layout_action(
-        &layout,
-        crate::text_surface::TextSurfaceLayoutAction::PointerPress {
-            point: crate::text_surface::TextSurfacePoint::new(10, 10),
-            extend_selection: false,
-        },
-    );
+    prime_pending_interaction(&mut surface, &layout);
     let before_state = surface.state().clone();
     let frame = surface.frame(&layout);
     let mut captured = Vec::new();

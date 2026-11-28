@@ -16,7 +16,12 @@ pub(super) fn shortcut_combo_hover_scenario() -> StorybookLiveInteractionScenari
         && state.screen_state.last_action == "shortcut_combo_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=true"
-        && state.screen_state.runtime_structured.shortcut_combo.hovered
+        && state
+            .screen_state
+            .live
+            .runtime_structured
+            .shortcut_combo
+            .hovered
         && body_pixel_diff > 0;
     scenario(
         SHORTCUT_COMBO_PAGE,
@@ -70,6 +75,7 @@ pub(super) fn shortcut_combo_keyboard_scenario() -> StorybookLiveInteractionScen
         && state.screen_state.state_label == "combo=Command+K"
         && state
             .screen_state
+            .live
             .runtime_structured
             .shortcut_combo
             .platform_preview_macos
@@ -97,7 +103,7 @@ pub(super) fn theme_tokens_hover_scenario() -> StorybookLiveInteractionScenario 
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=accent"
         && state.screen_state.preview_hovered
-        && state.screen_state.theme_tokens.hovered()
+        && state.screen_state.live.theme_tokens.hovered()
         && body_pixel_diff > 0;
     scenario(
         THEME_TOKENS_PAGE,
@@ -123,7 +129,7 @@ pub(super) fn theme_tokens_focus_scenario() -> StorybookLiveInteractionScenario 
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=swatch"
         && state.screen_state.is_button_focused()
-        && state.screen_state.theme_tokens.focused()
+        && state.screen_state.live.theme_tokens.focused()
         && body_pixel_diff > 0;
     scenario(
         THEME_TOKENS_PAGE,
@@ -150,7 +156,11 @@ pub(super) fn theme_tokens_keyboard_scenario() -> StorybookLiveInteractionScenar
         && state.screen_state.last_action == "theme_token_keyboard_light"
         && state.screen_state.last_event == "theme_changed"
         && state.screen_state.state_label == "keyboard=light"
-        && state.screen_state.theme_tokens.keyboard_selected_light()
+        && state
+            .screen_state
+            .live
+            .theme_tokens
+            .keyboard_selected_light()
         && body_pixel_diff > 0;
     scenario(
         THEME_TOKENS_PAGE,
@@ -178,7 +188,7 @@ pub(super) fn theme_tokens_resize_scenario() -> StorybookLiveInteractionScenario
         && state.screen_state.last_action == "theme_token_resize_spacing"
         && state.screen_state.last_event == "theme_spacing_changed"
         && state.screen_state.state_label == "resize=spacing"
-        && state.screen_state.theme_tokens.resized()
+        && state.screen_state.live.theme_tokens.resized()
         && body_pixel_diff > 0;
     scenario(
         THEME_TOKENS_PAGE,

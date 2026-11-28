@@ -30,6 +30,11 @@ impl DiagnosticsTargetIdentity {
     }
 
     #[must_use]
+    pub fn control(kind: &str, key: &str) -> String {
+        opaque_target_identity(kind, key)
+    }
+
+    #[must_use]
     pub fn scope(scope_key: &str) -> String {
         opaque_target_identity("scope", scope_key)
     }

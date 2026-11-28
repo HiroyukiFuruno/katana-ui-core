@@ -11,6 +11,8 @@ use katana_ui_core::render_model::{
 use katana_ui_core::theme::ThemeSnapshot;
 
 const CONTROL_SIZE: u16 = 28;
+const CANVAS_WIDTH: usize = 128;
+const CANVAS_HEIGHT: usize = 100;
 
 #[test]
 fn fractional_button_hits_contain_the_complete_hover_border_at_both_scales() {
@@ -22,8 +24,8 @@ fn fractional_button_hits_contain_the_complete_hover_border_at_both_scales() {
     let area = UiTreeRenderArea {
         x: 0,
         y: 0,
-        width: 128,
-        height: 100,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
         scroll_y: 0.0,
     };
     for kind in [
@@ -56,31 +58,39 @@ fn fractional_button_hits_contain_the_complete_hover_border_at_both_scales() {
             "hit envelope must not change layout advance"
         );
         for scale in [1.0, 2.0] {
-            let mut normal_canvas = Canvas::new_scaled(128, 100, scale, 0);
-            let mut hovered_canvas = Canvas::new_scaled(128, 100, scale, 0);
-            host.render(&mut normal_canvas, &normal, area);
-            host.render(&mut hovered_canvas, &hovered, area);
-            let changed = normal_canvas
-                .pixels()
-                .iter()
-                .zip(hovered_canvas.pixels())
-                .enumerate()
-                .filter(|(_, (normal, hovered))| normal != hovered)
-                .map(|(index, _)| index)
-                .collect::<Vec<_>>();
-            assert!(!changed.is_empty(), "hover must paint a real border");
-            for index in changed {
-                let x = ((index % hovered_canvas.width()) as f32 / scale).floor() as usize;
-                let y = ((index / hovered_canvas.width()) as f32 / scale).floor() as usize;
-                assert!(
-                    x >= rect.x
-                        && x < rect.x + rect.width
-                        && y >= rect.y
-                        && y < rect.y + rect.height,
-                    "hover paint must fit the hit envelope at every scale"
-                );
-            }
+            assert_hover_paint_within_hit_rect(&host, &normal, &hovered, area, &rect, scale);
         }
+    }
+}
+
+fn assert_hover_paint_within_hit_rect(
+    host: &UiTreeSurfaceHost,
+    normal: &UiNode,
+    hovered: &UiNode,
+    area: UiTreeRenderArea,
+    rect: &crate::raster_host::UiTreeHitRect,
+    scale: f32,
+) {
+    let mut normal_canvas = Canvas::new_scaled(CANVAS_WIDTH, CANVAS_HEIGHT, scale, 0);
+    let mut hovered_canvas = Canvas::new_scaled(CANVAS_WIDTH, CANVAS_HEIGHT, scale, 0);
+    host.render(&mut normal_canvas, normal, area);
+    host.render(&mut hovered_canvas, hovered, area);
+    let changed = normal_canvas
+        .pixels()
+        .iter()
+        .zip(hovered_canvas.pixels())
+        .enumerate()
+        .filter(|(_, (normal, hovered))| normal != hovered)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    assert!(!changed.is_empty(), "hover must paint a real border");
+    for index in changed {
+        let x = ((index % hovered_canvas.width()) as f32 / scale).floor() as usize;
+        let y = ((index / hovered_canvas.width()) as f32 / scale).floor() as usize;
+        assert!(
+            x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height,
+            "hover paint must fit the hit envelope at every scale"
+        );
     }
 }
 

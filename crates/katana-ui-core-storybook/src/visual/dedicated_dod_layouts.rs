@@ -37,7 +37,7 @@ pub(super) fn row(
     x: usize,
     y: usize,
 ) {
-    let accent = if scenario.screen_state.layout.is_page(ROW_PAGE)
+    let accent = if scenario.screen_state.live.layout.is_page(ROW_PAGE)
         || scenario.screen_state.has_settings_override()
     {
         common::SUCCESS
@@ -180,7 +180,7 @@ fn draw_status(
 }
 
 fn status_labels(scenario: ScenarioContext<'_>) -> [&'static str; STATUS_LABEL_COUNT] {
-    if scenario.screen_state.layout.is_page(ROW_PAGE) {
+    if scenario.screen_state.live.layout.is_page(ROW_PAGE) {
         return [
             scenario.screen_state.last_action,
             scenario.screen_state.last_event,

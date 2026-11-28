@@ -148,7 +148,40 @@ fn catalog_face_artifact_fails_closed_without_raw_hash() {
 
 #[test]
 fn canonical_hash_is_deterministic_for_stable_artifact() {
-    let artifact = KucUnicodeColorGlyphEvidence {
+    let artifact = stable_hash_artifact();
+    let first = canonical_hash(&artifact).expect("canonical hash should be computed");
+    let second = canonical_hash(&artifact).expect("canonical hash should be stable");
+    assert_eq!(first, second);
+    assert_eq!(first.len(), 64);
+}
+
+#[test]
+fn canonical_hash_uses_the_real_json_serialization_route() {
+    let artifact = json_route_artifact();
+    let serialized = serde_json::to_vec(&artifact).expect("artifact is serializable");
+    let expected = hex::encode(sha2::Sha256::digest(serialized));
+    assert_eq!(
+        canonical_hash(&artifact).expect("hash route succeeds"),
+        expected
+    );
+}
+
+#[test]
+fn serialization_error_conversion_preserves_a_real_json_serializer_failure() {
+    let invalid_json_map = BTreeMap::from([(vec![1_u8, 2], "value")]);
+    let source =
+        serde_json::to_vec(&invalid_json_map).expect_err("JSON object keys cannot be byte arrays");
+    let expected_source = source.source().map(ToString::to_string);
+    let error = serialization_error(source);
+    assert!(matches!(
+        error,
+        KucUnicodeColorGlyphEvidenceError::Serialization(message)
+            if !message.is_empty() && expected_source.is_none_or(|source| message.contains(&source))
+    ));
+}
+
+fn stable_hash_artifact() -> KucUnicodeColorGlyphEvidence {
+    KucUnicodeColorGlyphEvidence {
         schema: "kana-unicode-evidence".to_string(),
         schema_version: 1,
         profile: KucUnicodeColorGlyphEvidenceProfileArtifact {
@@ -163,12 +196,7 @@ fn canonical_hash_is_deterministic_for_stable_artifact() {
             catalog_fingerprint: "f1".to_string(),
         },
         graphemes: Vec::new(),
-        ime: KucImeArtifact {
-            preedit_scalar_sequence: vec![0xD83D, 0xDE00],
-            commit_scalar_sequence: vec![0xD83D, 0xDE01],
-            preedit_event_seen: true,
-            commit_event_seen: true,
-        },
+        ime: surrogate_ime_artifact(),
         caret: KucCaretArtifact {
             bounds: KucBounds::new(0, 0, 1, 1),
         },
@@ -190,7 +218,7 @@ fn canonical_hash_is_deterministic_for_stable_artifact() {
             role: "MultilineTextInput".to_string(),
             value: "value".to_string(),
             scalar_sequence: vec![1],
-            bounds: KucBounds::new(0, 0, 10, 10),
+            bounds: KucBounds::new(0, 0, CANONICAL_NODE_SIZE, CANONICAL_NODE_SIZE),
         },
         chromatic_pixel_delta: 1,
         accesskit_text_snapshot_hash: "snap".to_string(),
@@ -198,29 +226,18 @@ fn canonical_hash_is_deterministic_for_stable_artifact() {
         root_record_hash: "record".to_string(),
         root_rgba_hash: "rgba".to_string(),
         artifact_sha256: String::new(),
-    };
-    let first = canonical_hash(&artifact).expect("canonical hash should be computed");
-    let second = canonical_hash(&artifact).expect("canonical hash should be stable");
-    assert_eq!(first, second);
-    assert_eq!(first.len(), 64);
+    }
 }
 
-#[test]
-fn canonical_hash_uses_the_real_json_serialization_route() {
-    let artifact = KucUnicodeColorGlyphEvidence {
+fn json_route_artifact() -> KucUnicodeColorGlyphEvidence {
+    KucUnicodeColorGlyphEvidence {
         schema: "schema".to_string(),
         schema_version: 1,
         profile: KucUnicodeColorGlyphEvidenceProfileArtifact {
             profile_id: "profile".to_string(),
             catalog_fingerprint: "catalog".to_string(),
         },
-        catalog_face: KucColorEmojiFaceArtifact {
-            profile_id: "profile".to_string(),
-            family: "family".to_string(),
-            source_file_path: "font.ttf".to_string(),
-            raw_file_sha256: "raw".to_string(),
-            catalog_fingerprint: "catalog".to_string(),
-        },
+        catalog_face: json_route_catalog_face(),
         graphemes: Vec::new(),
         ime: KucImeArtifact {
             preedit_scalar_sequence: Vec::new(),
@@ -257,25 +274,27 @@ fn canonical_hash_uses_the_real_json_serialization_route() {
         root_record_hash: "record".to_string(),
         root_rgba_hash: "rgba".to_string(),
         artifact_sha256: String::new(),
-    };
-    let serialized = serde_json::to_vec(&artifact).expect("artifact is serializable");
-    let expected = hex::encode(sha2::Sha256::digest(serialized));
-    assert_eq!(
-        canonical_hash(&artifact).expect("hash route succeeds"),
-        expected
-    );
+    }
 }
 
-#[test]
-fn serialization_error_conversion_preserves_a_real_json_serializer_failure() {
-    let invalid_json_map = BTreeMap::from([(vec![1_u8, 2], "value")]);
-    let source =
-        serde_json::to_vec(&invalid_json_map).expect_err("JSON object keys cannot be byte arrays");
-    let expected_source = source.source().map(ToString::to_string);
-    let error = serialization_error(source);
-    assert!(matches!(
-        error,
-        KucUnicodeColorGlyphEvidenceError::Serialization(message)
-            if !message.is_empty() && expected_source.is_none_or(|source| message.contains(&source))
-    ));
+const PREEDIT_SURROGATE_SEQUENCE: [u32; 2] = [0xD83D, 0xDE00];
+const COMMIT_SURROGATE_SEQUENCE: [u32; 2] = [0xD83D, 0xDE01];
+const CANONICAL_NODE_SIZE: u32 = 10;
+fn surrogate_ime_artifact() -> KucImeArtifact {
+    KucImeArtifact {
+        preedit_scalar_sequence: PREEDIT_SURROGATE_SEQUENCE.to_vec(),
+        commit_scalar_sequence: COMMIT_SURROGATE_SEQUENCE.to_vec(),
+        preedit_event_seen: true,
+        commit_event_seen: true,
+    }
+}
+
+fn json_route_catalog_face() -> KucColorEmojiFaceArtifact {
+    KucColorEmojiFaceArtifact {
+        profile_id: "profile".to_string(),
+        family: "family".to_string(),
+        source_file_path: "font.ttf".to_string(),
+        raw_file_sha256: "raw".to_string(),
+        catalog_fingerprint: "catalog".to_string(),
+    }
 }

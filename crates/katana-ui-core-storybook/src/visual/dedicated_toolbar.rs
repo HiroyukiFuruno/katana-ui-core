@@ -1,9 +1,9 @@
 use super::canvas::Canvas;
-use super::dedicated_dod_common::{self as common, Block, Rect, TextSpec};
+use super::dedicated_dod_common::{self as common, Block, Rect};
 use super::dedicated_dod_metrics as m;
+use super::dedicated_toolbar_labels;
 use super::dedicated_toolbar_style::{
-    accelerator_fill, accelerator_label, action_fill, action_text, bar_fill, density_fill,
-    more_fill, split_fill, state_label,
+    accelerator_fill, action_fill, bar_fill, density_fill, more_fill, split_fill,
 };
 use super::layout_metrics::LayoutRect;
 use super::palette::VisualPalette;
@@ -14,39 +14,41 @@ pub(super) const BAR_X: usize = 44;
 pub(super) const BAR_Y: usize = 42;
 pub(super) const BAR_WIDTH: usize = 390;
 const BAR_HEIGHT: usize = 40;
-const SAVE_X: usize = 58;
-const SEARCH_X: usize = 160;
-const EXPORT_X: usize = 240;
-const MORE_X: usize = 334;
-const ACTION_Y: usize = 50;
+pub(super) const SAVE_X: usize = 58;
+pub(super) const SEARCH_X: usize = 160;
+pub(super) const EXPORT_X: usize = 240;
+pub(super) const MORE_X: usize = 334;
+pub(super) const ACTION_Y: usize = 50;
 const ACTION_WIDTH: usize = 70;
 const ACTION_HEIGHT: usize = 22;
-const SPLIT_X: usize = 128;
+pub(super) const SPLIT_X: usize = 128;
 const SPLIT_WIDTH: usize = 20;
 const MORE_WIDTH: usize = 64;
-const KEYCAP_X: usize = 58;
-const KEYCAP_Y: usize = 94;
+pub(super) const KEYCAP_X: usize = 58;
+pub(super) const KEYCAP_Y: usize = 94;
 const KEYCAP_WIDTH: usize = 72;
 const KEYCAP_HEIGHT: usize = 20;
-const STATUS_X: usize = 148;
-const STATUS_Y: usize = 94;
+pub(super) const STATUS_X: usize = 148;
+pub(super) const STATUS_Y: usize = 94;
 const STATUS_WIDTH: usize = 180;
 const STATUS_HEIGHT: usize = 20;
-const DENSITY_X: usize = 344;
-const DENSITY_Y: usize = 94;
+pub(super) const DENSITY_X: usize = 344;
+pub(super) const DENSITY_Y: usize = 94;
 const DENSITY_WIDTH: usize = 76;
 const DENSITY_HEIGHT: usize = 20;
-const LABEL_X_OFFSET: usize = 8;
-const LABEL_Y_OFFSET: usize = 7;
-const STATUS_TEXT_Y_OFFSET: usize = 6;
+pub(super) const LABEL_X_OFFSET: usize = 8;
+pub(super) const LABEL_Y_OFFSET: usize = 7;
+pub(super) const STATUS_TEXT_Y_OFFSET: usize = 6;
 const BLOCK_COUNT: usize = 9;
-const LABEL_COUNT: usize = 8;
+pub(super) const LABEL_COUNT: usize = 8;
 const SAVE_ACTION_INDEX: usize = 0;
 const SPLIT_ACTION_INDEX: usize = 1;
 const SEARCH_ACTION_INDEX: usize = 2;
 const EXPORT_ACTION_INDEX: usize = 3;
 const MORE_ACTION_INDEX: usize = 4;
 const ACTION_COUNT: usize = 5;
+const ACTION_BLOCK_COUNT: usize = 5;
+const STATUS_BLOCK_COUNT: usize = 3;
 
 pub(super) fn toolbar(
     canvas: &mut Canvas,
@@ -63,7 +65,7 @@ pub(super) fn toolbar(
         Rect::new(x, y, m::PX_0, m::PX_0),
         "Toolbar",
         &blocks(palette, scenario),
-        &labels(palette, scenario),
+        &dedicated_toolbar_labels::labels(palette, scenario),
     );
     draw_hover_border(canvas, palette, scenario, x, y);
 }
@@ -105,64 +107,90 @@ fn draw_hover_border(
 }
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
+    let [save, split, search, export, more] = toolbar_action_blocks(palette, scenario);
+    let [keycap, status, density] = toolbar_status_blocks(palette, scenario);
     [
-        Block::outlined(
+        outlined_block(
             BAR_X,
             BAR_Y,
             BAR_WIDTH,
             BAR_HEIGHT,
             bar_fill(palette, scenario),
         ),
-        Block::outlined(
+        save,
+        split,
+        search,
+        export,
+        more,
+        keycap,
+        status,
+        density,
+    ]
+}
+
+fn toolbar_action_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; ACTION_BLOCK_COUNT] {
+    [
+        outlined_block(
             SAVE_X,
             ACTION_Y,
             ACTION_WIDTH,
             ACTION_HEIGHT,
             action_fill(palette, scenario),
         ),
-        Block::outlined(
+        outlined_block(
             SPLIT_X,
             ACTION_Y,
             SPLIT_WIDTH,
             ACTION_HEIGHT,
             split_fill(palette, scenario),
         ),
-        Block::outlined(
+        outlined_block(
             SEARCH_X,
             ACTION_Y,
             ACTION_WIDTH,
             ACTION_HEIGHT,
             action_fill(palette, scenario),
         ),
-        Block::outlined(
+        outlined_block(
             EXPORT_X,
             ACTION_Y,
             ACTION_WIDTH,
             ACTION_HEIGHT,
             action_fill(palette, scenario),
         ),
-        Block::outlined(
+        outlined_block(
             MORE_X,
             ACTION_Y,
             MORE_WIDTH,
             ACTION_HEIGHT,
             more_fill(palette, scenario),
         ),
-        Block::outlined(
+    ]
+}
+
+fn toolbar_status_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [Block; STATUS_BLOCK_COUNT] {
+    [
+        outlined_block(
             KEYCAP_X,
             KEYCAP_Y,
             KEYCAP_WIDTH,
             KEYCAP_HEIGHT,
             accelerator_fill(palette, scenario),
         ),
-        Block::outlined(
+        outlined_block(
             STATUS_X,
             STATUS_Y,
             STATUS_WIDTH,
             STATUS_HEIGHT,
             palette.panel,
         ),
-        Block::outlined(
+        outlined_block(
             DENSITY_X,
             DENSITY_Y,
             DENSITY_WIDTH,
@@ -170,6 +198,10 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
             density_fill(palette, scenario),
         ),
     ]
+}
+
+fn outlined_block(x: usize, y: usize, width: usize, height: usize, fill: u32) -> Block {
+    Block::outlined(x, y, width, height, fill)
 }
 
 fn action_layout_rect(origin_x: usize, origin_y: usize, index: usize) -> LayoutRect {
@@ -191,67 +223,6 @@ const fn action_rect(index: usize) -> Rect {
         MORE_ACTION_INDEX => Rect::new(MORE_X, ACTION_Y, MORE_WIDTH, ACTION_HEIGHT),
         _ => Rect::new(SAVE_X, ACTION_Y, ACTION_WIDTH, ACTION_HEIGHT),
     }
-}
-
-fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
-    [
-        TextSpec::new(
-            SAVE_X + LABEL_X_OFFSET,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            action_text(palette, scenario),
-            "Save",
-        ),
-        TextSpec::new(
-            SPLIT_X + m::PX_6,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "v",
-        ),
-        TextSpec::new(
-            SEARCH_X + LABEL_X_OFFSET,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            action_text(palette, scenario),
-            "Search",
-        ),
-        TextSpec::new(
-            EXPORT_X + LABEL_X_OFFSET,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            action_text(palette, scenario),
-            "Export",
-        ),
-        TextSpec::new(
-            MORE_X + LABEL_X_OFFSET,
-            ACTION_Y + LABEL_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "More",
-        ),
-        TextSpec::new(
-            KEYCAP_X + LABEL_X_OFFSET,
-            KEYCAP_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            accelerator_label(scenario),
-        ),
-        TextSpec::new(
-            STATUS_X + LABEL_X_OFFSET,
-            STATUS_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            state_label(scenario),
-        ),
-        TextSpec::new(
-            DENSITY_X + LABEL_X_OFFSET,
-            DENSITY_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "density",
-        ),
-    ]
 }
 
 #[cfg(test)]

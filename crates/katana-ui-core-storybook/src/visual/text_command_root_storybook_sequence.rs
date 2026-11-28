@@ -65,6 +65,10 @@ pub(super) fn validate_sequence(sequence: &FullRootSequence) -> Result<(), FullR
             "a root event batch was not forwarded exactly once".into(),
         ));
     }
+    validate_required_steps(sequence)
+}
+
+fn validate_required_steps(sequence: &FullRootSequence) -> Result<(), FullRootArtifactError> {
     for required in scenario::required_step_names() {
         let step = sequence
             .steps

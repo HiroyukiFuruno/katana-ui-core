@@ -67,52 +67,8 @@ impl LegacyDodReports {
         let mut reports: Vec<SettingsMutationReport> =
             examples.iter().map(settings_mutation).collect();
         reports.extend(parity_settings_mutations(examples));
-        reports.extend(legacy_dod_drag_settings::drag_and_drop_settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_banner_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_context_menu::settings_mutations(examples));
-        reports.extend(legacy_dod_card_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_chip_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_color_picker_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_command_palette_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_collapsible_panel_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_diagnostics_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_empty_state_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_motion_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_overlay_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_status_bar_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_startup_state_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_shortcut_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_search_control_strip_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_scroll_area_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_split_pane_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_settings_list::settings_mutations(examples));
-        reports.extend(legacy_dod_text_area_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_toast_stack_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_toolbar_settings::settings_mutations(examples));
-        reports.extend(legacy_dod_window_control_settings::settings_mutations(
-            examples,
-        ));
-        reports.extend(legacy_dod_closeable_tab_strip_settings::settings_mutations(
-            examples,
-        ));
+        reports.extend(interaction_settings_mutations(examples));
+        reports.extend(panel_settings_mutations(examples));
         reports
     }
 
@@ -128,6 +84,56 @@ impl LegacyDodReports {
             .map(preset_difference)
             .collect()
     }
+}
+
+fn interaction_settings_mutations(examples: &[StoryExample]) -> Vec<SettingsMutationReport> {
+    let mut reports = legacy_dod_drag_settings::drag_and_drop_settings_mutations(examples);
+    reports.extend(legacy_dod_banner_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_context_menu::settings_mutations(examples));
+    reports.extend(legacy_dod_card_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_chip_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_color_picker_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_command_palette_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_collapsible_panel_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_diagnostics_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_empty_state_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_motion_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_overlay_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_status_bar_settings::settings_mutations(examples));
+    reports
+}
+
+fn panel_settings_mutations(examples: &[StoryExample]) -> Vec<SettingsMutationReport> {
+    let mut reports = legacy_dod_startup_state_settings::settings_mutations(examples);
+    reports.extend(legacy_dod_shortcut_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_search_control_strip_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_scroll_area_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_split_pane_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_settings_list::settings_mutations(examples));
+    reports.extend(legacy_dod_text_area_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_toast_stack_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_toolbar_settings::settings_mutations(examples));
+    reports.extend(legacy_dod_window_control_settings::settings_mutations(
+        examples,
+    ));
+    reports.extend(legacy_dod_closeable_tab_strip_settings::settings_mutations(
+        examples,
+    ));
+    reports
 }
 
 fn settings_mutation(example: &StoryExample) -> SettingsMutationReport {

@@ -5,7 +5,9 @@ use crate::text_raster::model::{
     PlatformTextMetricsRequest, PlatformTextRasterError, PlatformTextRasterRequest,
     RGBA_CHANNEL_COUNT,
 };
-use cosmic_text::{Align, Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Wrap};
+use cosmic_text::{
+    Align, Attrs, BorrowedWithFontSystem, Buffer, FontSystem, Metrics, Shaping, SwashCache, Wrap,
+};
 
 mod attributes;
 mod metrics;
@@ -48,12 +50,7 @@ impl TextLayoutRasterizer {
         emoji_face: &PlatformColorEmojiFaceRecord,
         text_faces: &ResolvedTextFaces,
     ) -> Result<PlatformTextLineMetrics, PlatformTextRasterError> {
-        if request.spans.iter().all(|span| span.text.is_empty()) {
-            return Err(PlatformTextRasterError::EmptyText);
-        }
-        if !request.scale_factor.is_finite() || !request.font.size.is_finite() {
-            return Err(PlatformTextRasterError::NonFiniteLayoutExtent);
-        }
+        validate_line_metrics_request(request)?;
         let scale = request.normalized_scale_factor();
         let metrics = Metrics::new(
             request.font.size.max(MIN_FONT_SIZE_PX) * scale,
@@ -108,12 +105,7 @@ impl TextLayoutRasterizer {
         emoji_face: &PlatformColorEmojiFaceRecord,
         text_faces: &ResolvedTextFaces,
     ) -> Result<PlatformTextMetrics, PlatformTextRasterError> {
-        if request.text.is_empty() {
-            return Err(PlatformTextRasterError::EmptyText);
-        }
-        if !request.scale_factor.is_finite() || !request.font.size.is_finite() {
-            return Err(PlatformTextRasterError::NonFiniteLayoutExtent);
-        }
+        validate_metrics_request(request)?;
         let scale = request.normalized_scale_factor();
         let font_size_px = request.font.size.max(MIN_FONT_SIZE_PX);
         let metrics = Metrics::new(font_size_px * scale, font_size_px * scale);
@@ -142,18 +134,7 @@ impl TextLayoutRasterizer {
             Shaping::Advanced,
             Some(Align::Left),
         );
-        let first_line = buffer
-            .line_layout(0)
-            .and_then(|lines| lines.first())
-            .map(|line| {
-                (
-                    line.max_ascent,
-                    line.max_descent,
-                    line.max_ascent + line.max_descent,
-                )
-            })
-            .ok_or(PlatformTextRasterError::EmptyText);
-        let (ascent, descent, line_height) = first_line?;
+        let (ascent, descent, line_height) = first_line_metrics(&mut buffer)?;
         let advance_px = buffer.layout_runs().map(|run| run.line_w).sum();
         let grapheme_advances = collect_grapheme_advances(&mut buffer, &request.text);
         Ok(PlatformTextMetrics {
@@ -220,6 +201,46 @@ impl TextLayoutRasterizer {
             grapheme_bounds,
         })
     }
+}
+
+fn validate_line_metrics_request(
+    request: &PlatformTextRasterRequest,
+) -> Result<(), PlatformTextRasterError> {
+    if request.spans.iter().all(|span| span.text.is_empty()) {
+        return Err(PlatformTextRasterError::EmptyText);
+    }
+    if !request.scale_factor.is_finite() || !request.font.size.is_finite() {
+        return Err(PlatformTextRasterError::NonFiniteLayoutExtent);
+    }
+    Ok(())
+}
+
+fn validate_metrics_request(
+    request: &PlatformTextMetricsRequest,
+) -> Result<(), PlatformTextRasterError> {
+    if request.text.is_empty() {
+        return Err(PlatformTextRasterError::EmptyText);
+    }
+    if !request.scale_factor.is_finite() || !request.font.size.is_finite() {
+        return Err(PlatformTextRasterError::NonFiniteLayoutExtent);
+    }
+    Ok(())
+}
+
+fn first_line_metrics(
+    buffer: &mut BorrowedWithFontSystem<'_, Buffer>,
+) -> Result<(f32, f32, f32), PlatformTextRasterError> {
+    buffer
+        .line_layout(0)
+        .and_then(|lines| lines.first())
+        .map(|line| {
+            (
+                line.max_ascent,
+                line.max_descent,
+                line.max_ascent + line.max_descent,
+            )
+        })
+        .ok_or(PlatformTextRasterError::EmptyText)
 }
 
 fn raster_alignment(request: &PlatformTextRasterRequest) -> Option<Align> {

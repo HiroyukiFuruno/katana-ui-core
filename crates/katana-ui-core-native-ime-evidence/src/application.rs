@@ -1,3 +1,5 @@
+mod ime;
+
 mod artifact;
 mod deadline;
 mod input_method_binding;
@@ -249,39 +251,8 @@ impl ApplicationHandler<egui_winit::accesskit_winit::Event> for NativeApplicatio
                     let _ = std::io::stderr().flush();
                 }
             }
-            WindowEvent::Ime(Ime::Preedit(text, _)) => {
-                if !text.is_empty() {
-                    self.transcript.preedit = text;
-                    self.transcript.commit_sequence = self
-                        .transcript
-                        .commit_sequence
-                        .max(self.transcript.preedit_sequence)
-                        + 1;
-                    self.transcript.preedit_sequence = self.transcript.commit_sequence;
-                    self.transcript.native_event_observed = true;
-                    if !self.capture_frame() {
-                        event_loop.exit();
-                    }
-                }
-            }
-            WindowEvent::Ime(Ime::Commit(text)) => {
-                if !text.is_empty() {
-                    self.transcript.commit.push_str(&text);
-                    self.transcript.commit_sequence = self
-                        .transcript
-                        .preedit_sequence
-                        .max(self.transcript.commit_sequence)
-                        + 1;
-                    self.transcript.native_event_observed = true;
-                    if !self.capture_frame() {
-                        event_loop.exit();
-                    }
-                }
-                /* WHY: commit 済み root observation を保存した時点で一実行を終了する。 */
-                if !self.transcript.preedit.is_empty() && !self.transcript.commit.is_empty() {
-                    event_loop.exit();
-                }
-            }
+            WindowEvent::Ime(Ime::Preedit(text, _)) => self.record_preedit(event_loop, text),
+            WindowEvent::Ime(Ime::Commit(text)) => self.record_commit(event_loop, text),
             WindowEvent::CloseRequested => event_loop.exit(),
             _ => {}
         }

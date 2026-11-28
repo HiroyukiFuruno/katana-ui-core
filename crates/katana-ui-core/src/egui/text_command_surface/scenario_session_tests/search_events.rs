@@ -7,12 +7,42 @@ use crate::molecule::structured::{
 };
 
 const RESULT_COUNT: usize = 4;
+const SEARCH_EVENT_FIXTURE_COUNT: usize = 10;
 const ACTIVE_RESULT_INDEX: usize = 2;
 
 #[test]
 fn search_event_projection_retains_all_supported_search_fields() {
     let mut update = ScenarioSessionUpdate::default();
-    let events = [
+    let events = search_event_fixture();
+    for event in &events {
+        update.apply_search_event(event);
+    }
+
+    let text = String::from("original text");
+    let mut state = ScenarioSessionState::default();
+    state.apply(update, &text);
+    assert_eq!(state.search_visible, Some(false));
+    assert_eq!(state.search_query.as_deref(), Some("日本語 ⭐️"));
+    assert_eq!(
+        state.search_options,
+        Some(SearchOptions {
+            match_case: true,
+            whole_word: true,
+            use_regex: true,
+        })
+    );
+    assert_eq!(state.replace_mode, Some(ReplaceMode::Visible));
+    assert_eq!(state.replace_value.as_deref(), Some("replace ⭐️"));
+    assert_eq!(
+        state.result_position,
+        Some((RESULT_COUNT, Some(ACTIVE_RESULT_INDEX)))
+    );
+
+    assert_reopened_search_state(&mut state, &text);
+}
+
+fn search_event_fixture() -> [CommandChromeSearchEvent; SEARCH_EVENT_FIXTURE_COUNT] {
+    [
         CommandChromeSearchEvent::Strip {
             event: SearchControlStripEvent::SearchQueryChanged(String::from("日本語 ⭐️")),
         },
@@ -58,37 +88,16 @@ fn search_event_projection_retains_all_supported_search_fields() {
             },
         },
         CommandChromeSearchEvent::CloseRequested,
-    ];
-    for event in &events {
-        update.apply_search_event(event);
-    }
+    ]
+}
 
-    let text = String::from("original text");
-    let mut state = ScenarioSessionState::default();
-    state.apply(update, &text);
-    assert_eq!(state.search_visible, Some(false));
-    assert_eq!(state.search_query.as_deref(), Some("日本語 ⭐️"));
-    assert_eq!(
-        state.search_options,
-        Some(SearchOptions {
-            match_case: true,
-            whole_word: true,
-            use_regex: true,
-        })
-    );
-    assert_eq!(state.replace_mode, Some(ReplaceMode::Visible));
-    assert_eq!(state.replace_value.as_deref(), Some("replace ⭐️"));
-    assert_eq!(
-        state.result_position,
-        Some((RESULT_COUNT, Some(ACTIVE_RESULT_INDEX)))
-    );
-
+fn assert_reopened_search_state(state: &mut ScenarioSessionState, text: &str) {
     state.apply(
         ScenarioSessionUpdate {
             search_visible: Some(true),
             ..ScenarioSessionUpdate::default()
         },
-        &text,
+        text,
     );
     let search = state
         .presentation(FullTextCommandSurfaceScenarioId::Find)

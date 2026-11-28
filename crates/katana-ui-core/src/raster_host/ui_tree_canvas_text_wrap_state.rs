@@ -6,6 +6,9 @@ use katana_ui_core::render_model::UiTextSpan;
 mod segments;
 use segments::{segment_with_text, span_segments_with_source_metadata};
 
+#[path = "ui_tree_canvas_text_wrap_state_separator.rs"]
+mod separator;
+
 #[cfg(test)]
 pub(super) fn span_segments(span: &UiTextSpan) -> Vec<UiTextSpan> {
     segments::span_segments(span)
@@ -82,7 +85,7 @@ impl SpanWrapState {
     fn push_with_source_adjacency(
         &mut self,
         renderers: SpanTextRenderers<'_>,
-        mut segment: UiTextSpan,
+        segment: UiTextSpan,
         metrics: UiTreeTextMetrics,
         source_adjacent_to_carriage_return: bool,
         whitespace_before_separator: &str,
@@ -91,34 +94,22 @@ impl SpanWrapState {
             segment.text.as_str(),
             "\n" | "\r" | "\r\n" | "\u{2028}" | "\u{2029}"
         ) {
-            let separator_prefix = if !source_adjacent_to_carriage_return
-                && self.current_separator_is_explicit
-                && self.current_separator_before.ends_with('\r')
-                && segment.text == "\n"
-            {
-                /* WHY: CR と LF の間にある空白は既存の段落区切り正規化に従ってコピーへ含めない。 */
-                ""
-            } else {
-                whitespace_before_separator
-            };
-            let source_separator = if self.current_line.is_empty()
-                && self.current_separator_is_automatic_wrap
-                && self.current_separator_before != "\n"
-            {
-                format!(
-                    "{}{separator_prefix}{}",
-                    self.current_separator_before, segment.text
-                )
-            } else {
-                format!("{separator_prefix}{}", segment.text)
-            };
-            self.start_new_line_with_source_adjacency(
-                source_separator.as_str(),
-                true,
+            self.push_separator(
+                segment.text.as_str(),
                 source_adjacent_to_carriage_return,
+                whitespace_before_separator,
             );
             return;
         }
+        self.push_content_segment(renderers, segment, metrics);
+    }
+
+    fn push_content_segment(
+        &mut self,
+        renderers: SpanTextRenderers<'_>,
+        mut segment: UiTextSpan,
+        metrics: UiTreeTextMetrics,
+    ) {
         let preserve_segment_whitespace =
             self.preserve_whitespace || segment.style.inline_code || segment.style.monospace;
         if !preserve_segment_whitespace && self.current_width == 0 {

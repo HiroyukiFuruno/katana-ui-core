@@ -23,6 +23,7 @@ impl RootEventPayload {
             status_bar: None,
             diagnostics_list: None,
             source_address_submissions: Vec::new(),
+            navigation_submissions: Vec::new(),
         }
     }
 
@@ -50,6 +51,7 @@ impl RootEventPayload {
                 .as_ref()
                 .map(|value| value.events().to_vec()),
             source_address_submissions: Vec::new(),
+            navigation_submissions: output.navigation_submissions.clone(),
         }
     }
 
@@ -64,6 +66,7 @@ impl RootEventPayload {
             + self.status_bar.as_ref().map_or(0, Vec::len)
             + self.diagnostics_list.as_ref().map_or(0, Vec::len)
             + self.source_address_submissions.len()
+            + self.navigation_submissions.len()
     }
 }
 
@@ -150,6 +153,12 @@ impl RootEventFingerprint {
                 .to_string()
                 .as_bytes(),
         );
+        if !payload.navigation_submissions.is_empty() {
+            bytes.extend_from_slice(b"|kuc-navigation-targets|");
+            for submission in &payload.navigation_submissions {
+                bytes.extend_from_slice(&serialize_value(&submission.target)?);
+            }
+        }
         Ok(hex::encode(Sha256::digest(bytes)))
     }
 }

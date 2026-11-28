@@ -50,31 +50,38 @@ fn inspector_rows_select_matching_preset_tabs_for_option_focused_pages() {
             ][..],
         ),
     ] {
-        for &(setting, preset_index) in expected {
-            let index = option_index(page, setting);
-            assert!(index.is_some(), "{page} option `{setting}` is missing");
-            let Some(index) = index else {
-                continue;
-            };
-            let mut state = StorybookWindowState {
-                selected_page: page,
-                ..StorybookWindowState::default()
-            };
-            let row = layout_metrics::inspector_setting_row_hit_rect(index);
-
-            assert!(
-                apply_click(&mut state, row.x + 1, row.y + 1),
-                "{page} Inspector option `{setting}` was not clickable"
-            );
-            assert_eq!(
-                preset_index, state.preset_index,
-                "{page} Inspector option `{setting}` did not select the matching preset tab"
-            );
-        }
+        assert_expected_preset_tabs(page, expected);
     }
 }
 
-fn option_index(page: &str, setting: &str) -> Option<usize> {
+fn assert_expected_preset_tabs(page: &'static str, expected: &[(&str, usize)]) {
+    for &(setting, preset_index) in expected {
+        assert_text_entry_preset_tab(page, setting, preset_index);
+    }
+}
+
+fn assert_text_entry_preset_tab(page: &'static str, setting: &str, preset_index: usize) {
+    let index = option_index(page, setting);
+    assert!(index.is_some(), "{page} option `{setting}` is missing");
+    let Some(index) = index else {
+        return;
+    };
+    let mut state = StorybookWindowState {
+        selected_page: page,
+        ..StorybookWindowState::default()
+    };
+    let row = layout_metrics::inspector_setting_row_hit_rect(index);
+    assert!(
+        apply_click(&mut state, row.x + 1, row.y + 1),
+        "{page} Inspector option `{setting}` was not clickable"
+    );
+    assert_eq!(
+        preset_index, state.preset_index,
+        "{page} Inspector option `{setting}` did not select the matching preset tab"
+    );
+}
+
+fn option_index(page: &'static str, setting: &str) -> Option<usize> {
     storybook_ui_option_contract::options_for_page(page)
         .iter()
         .position(|option| option.setting == setting)

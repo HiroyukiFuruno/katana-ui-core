@@ -6,6 +6,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 const ROOT_CHILD_RECORD_SLOT_COUNT: usize = 8;
+const ADDITIONAL_CHILD_RECORD_SLOT_COUNT: usize = 3;
 
 /// Root dimensions without child coordinates or geometry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +119,39 @@ pub(super) fn build_frame(
         width: bounds.width,
         height: bounds.height,
     };
+    let additional = additional_record_hashes(output)?;
+    let material = RootRecordMaterial {
+        identity,
+        state_revision,
+        dimensions: EguiTextCommandSurfaceRootDimensionsWire {
+            width: dimensions.width,
+            height: dimensions.height,
+        },
+        rgba_hash: &composite.pixel_hash,
+        paint_plan_hash: &composite.paint_plan_hash,
+        child_record_hashes: child_record_hashes(
+            output,
+            additional.each_ref().map(Option::as_deref),
+        ),
+        accessibility_hash: &accessibility_hash,
+    };
+    let record_hash = hash_serialized(&material)?;
+    Ok(EguiTextCommandSurfaceRootFrame {
+        identity: identity.to_string(),
+        state_revision,
+        dimensions,
+        rgba_hash: composite.pixel_hash.clone(),
+        paint_plan_hash: composite.paint_plan_hash.clone(),
+        record_hash,
+        accessibility: EguiTextCommandSurfaceRootAccessKitReference {
+            snapshot_hash: accessibility_hash,
+        },
+    })
+}
+
+fn additional_record_hashes(
+    output: &EguiTextCommandSurfaceOutput,
+) -> Result<[Option<String>; ADDITIONAL_CHILD_RECORD_SLOT_COUNT], String> {
     let status_bar_hash = output
         .status_bar
         .as_ref()
@@ -133,55 +167,39 @@ pub(super) fn build_frame(
         .as_ref()
         .map(|value| hash_serialized(&value.paint_plan))
         .transpose()?;
-    let material = RootRecordMaterial {
-        identity,
-        state_revision,
-        dimensions: EguiTextCommandSurfaceRootDimensionsWire {
-            width: dimensions.width,
-            height: dimensions.height,
-        },
-        rgba_hash: &composite.pixel_hash,
-        paint_plan_hash: &composite.paint_plan_hash,
-        child_record_hashes: [
-            Some(output.text.artifact.frame_record_hash.as_str()),
-            output
-                .toolbar
+    Ok([status_bar_hash, diagnostics_list_hash, preview_hash])
+}
+
+fn child_record_hashes<'a>(
+    output: &'a EguiTextCommandSurfaceOutput,
+    additional: [Option<&'a str>; ADDITIONAL_CHILD_RECORD_SLOT_COUNT],
+) -> [Option<&'a str>; ROOT_CHILD_RECORD_SLOT_COUNT] {
+    [
+        Some(output.text.artifact.frame_record_hash.as_str()),
+        output
+            .toolbar
+            .as_ref()
+            .map(|value| value.artifact.frame_record_hash.as_str()),
+        output
+            .search
+            .as_ref()
+            .map(|value| value.artifact.frame_record_hash.as_str()),
+        output.floating.as_ref().and_then(|value| {
+            value
+                .artifact
                 .as_ref()
-                .map(|value| value.artifact.frame_record_hash.as_str()),
-            output
-                .search
+                .map(|artifact| artifact.frame_record_hash.as_str())
+        }),
+        output.context_menu.as_ref().and_then(|value| {
+            value
+                .artifact
                 .as_ref()
-                .map(|value| value.artifact.frame_record_hash.as_str()),
-            output.floating.as_ref().and_then(|value| {
-                value
-                    .artifact
-                    .as_ref()
-                    .map(|artifact| artifact.frame_record_hash.as_str())
-            }),
-            output.context_menu.as_ref().and_then(|value| {
-                value
-                    .artifact
-                    .as_ref()
-                    .map(|artifact| artifact.frame_record_hash.as_str())
-            }),
-            status_bar_hash.as_deref(),
-            diagnostics_list_hash.as_deref(),
-            preview_hash.as_deref(),
-        ],
-        accessibility_hash: &accessibility_hash,
-    };
-    let record_hash = hash_serialized(&material)?;
-    Ok(EguiTextCommandSurfaceRootFrame {
-        identity: identity.to_string(),
-        state_revision,
-        dimensions,
-        rgba_hash: composite.pixel_hash.clone(),
-        paint_plan_hash: composite.paint_plan_hash.clone(),
-        record_hash,
-        accessibility: EguiTextCommandSurfaceRootAccessKitReference {
-            snapshot_hash: accessibility_hash,
-        },
-    })
+                .map(|artifact| artifact.frame_record_hash.as_str())
+        }),
+        additional[0],
+        additional[1],
+        additional[2],
+    ]
 }
 
 fn hash_serialized(value: &impl Serialize) -> Result<String, String> {

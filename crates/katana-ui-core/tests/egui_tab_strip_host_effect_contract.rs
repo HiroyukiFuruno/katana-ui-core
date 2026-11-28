@@ -26,6 +26,88 @@ use tab_host_effects::{
     root_with_port,
 };
 
+const CLIPPED_VIEWPORT_SIZE: egui::Vec2 = egui::vec2(4.0, 4.0);
+const FOREGROUND_POINTER_OFFSET: egui::Vec2 = egui::vec2(4.0, 4.0);
+const FOREGROUND_POINTER_SIZE: egui::Vec2 = egui::vec2(32.0, 24.0);
+
+fn parent_enabled_frame(
+    context: &egui::Context,
+    root: &mut katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+    enabled: bool,
+    events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    let mut output = context.run_ui(input(events), |ui| {
+        ui.add_enabled_ui(enabled, |ui| {
+            root.show(ui).unwrap();
+        });
+    });
+    output.textures_delta.clear();
+    output
+}
+
+fn clipped_frame(
+    context: &egui::Context,
+    root: &mut katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+    events: Vec<egui::Event>,
+) {
+    let mut output = context.run_ui(input(events), |ui| {
+        ui.set_clip_rect(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            CLIPPED_VIEWPORT_SIZE,
+        ));
+        root.show(ui).unwrap();
+    });
+    output.textures_delta.clear();
+}
+
+fn foreground_frame(
+    context: &egui::Context,
+    root: &mut katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+    events: Vec<egui::Event>,
+    point: egui::Pos2,
+) {
+    let mut output = context.run_ui(input(events), |ui| {
+        root.show(ui).unwrap();
+        let _ = egui::Area::new(foreground_layer_id().id)
+            .order(egui::Order::Foreground)
+            .fixed_pos(point - FOREGROUND_POINTER_OFFSET)
+            .show(ui.ctx(), |ui| {
+                let _ = ui.allocate_exact_size(FOREGROUND_POINTER_SIZE, egui::Sense::click());
+            });
+    });
+    output.textures_delta.clear();
+}
+
+fn foreground_layer_id() -> egui::LayerId {
+    egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::unique("tab-strip-foreground-pointer-owner"),
+    )
+}
+
+fn accesskit_click(output: &egui::FullOutput, label: &str) -> Result<egui::Event, String> {
+    let update = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .ok_or_else(|| "missing AccessKit update".to_owned())?;
+    let (id, _) = update
+        .nodes
+        .iter()
+        .find(|(_, node)| {
+            node.label() == Some(label) && node.role() == egui::accesskit::Role::Button
+        })
+        .ok_or_else(|| format!("missing AccessKit button {label}"))?;
+    Ok(egui::Event::AccessKitActionRequest(
+        egui::accesskit::ActionRequest {
+            target_tree: egui::accesskit::TreeId::ROOT,
+            action: egui::accesskit::Action::Click,
+            target_node: *id,
+            data: None,
+        },
+    ))
+}
+
 #[test]
 fn public_root_actions_update_host_state_for_distinct_opaque_same_label_tabs() {
     let tab_a = TabStripTabTarget::from_opaque_bytes(b"tab-a");
@@ -80,6 +162,207 @@ fn public_root_actions_update_host_state_for_distinct_opaque_same_label_tabs() {
     let state = host.lock().unwrap();
     assert!(state.selected == Some(tab_a) || state.selected == Some(tab_b));
     assert_eq!(state.operations, 1);
+}
+
+#[test]
+fn disabled_parent_rejects_tab_strip_accesskit_until_reenabled() -> Result<(), String> {
+    let tab_a = TabStripTabTarget::from_opaque_bytes(b"parent-disabled-ax-a");
+    let tab_b = TabStripTabTarget::from_opaque_bytes(b"parent-disabled-ax-b");
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            tab_a,
+            tab_b,
+            TabStripGroupTarget::from_opaque_bytes(b"parent-disabled-ax"),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let disabled = parent_enabled_frame(&context, &mut root, false, Vec::new());
+    let disabled_click = accesskit_click(&disabled, "同じ名前")?;
+
+    let _ = parent_enabled_frame(&context, &mut root, false, vec![disabled_click]);
+    if host.lock().map_err(|error| error.to_string())?.operations != 0 {
+        return Err("a disabled parent forwarded a tab AccessKit action".to_owned());
+    }
+    let enabled = parent_enabled_frame(&context, &mut root, true, Vec::new());
+    let _ = parent_enabled_frame(
+        &context,
+        &mut root,
+        true,
+        vec![accesskit_click(&enabled, "同じ名前")?],
+    );
+    if host.lock().map_err(|error| error.to_string())?.operations != 1 {
+        return Err("the reenabled parent did not forward exactly one tab action".to_owned());
+    }
+    Ok(())
+}
+
+#[test]
+fn disabled_parent_discards_tab_strip_pointer_capture() -> Result<(), String> {
+    let tab_a = TabStripTabTarget::from_opaque_bytes(b"parent-disabled-pointer-a");
+    let tab_b = TabStripTabTarget::from_opaque_bytes(b"parent-disabled-pointer-b");
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            tab_a,
+            tab_b,
+            TabStripGroupTarget::from_opaque_bytes(b"parent-disabled-pointer"),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let point = button_bounds(&frame(&context, &mut root, Vec::new()), "同じ名前").center();
+
+    let _ = parent_enabled_frame(
+        &context,
+        &mut root,
+        false,
+        vec![primary_button(point, true)],
+    );
+    let _ = parent_enabled_frame(
+        &context,
+        &mut root,
+        true,
+        vec![primary_button(point, false)],
+    );
+    if host.lock().map_err(|error| error.to_string())?.operations != 0 {
+        return Err("a disabled parent retained a tab pointer capture".to_owned());
+    }
+    let _ = parent_enabled_frame(&context, &mut root, true, vec![primary_button(point, true)]);
+    let _ = parent_enabled_frame(
+        &context,
+        &mut root,
+        true,
+        vec![primary_button(point, false)],
+    );
+    if host.lock().map_err(|error| error.to_string())?.operations != 1 {
+        return Err(
+            "a reenabled parent did not dispatch exactly one tab pointer action".to_owned(),
+        );
+    }
+    Ok(())
+}
+
+fn primary_button(point: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: point,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn primary_gesture(point: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+    vec![
+        egui::Event::PointerMoved(point),
+        primary_button(point, pressed),
+    ]
+}
+
+fn visible_tab_pointer_dispatches_once(identity: &[u8]) -> Result<(), String> {
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            TabStripTabTarget::from_opaque_bytes([identity, b"-a"].concat()),
+            TabStripTabTarget::from_opaque_bytes([identity, b"-b"].concat()),
+            TabStripGroupTarget::from_opaque_bytes([identity, b"-group"].concat()),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let point = button_bounds(&frame(&context, &mut root, Vec::new()), "同じ名前").center();
+    frame(&context, &mut root, primary_gesture(point, true));
+    frame(&context, &mut root, primary_gesture(point, false));
+    (host.lock().map_err(|error| error.to_string())?.operations == 1)
+        .then_some(())
+        .ok_or_else(|| "a visible tab response did not dispatch exactly once".to_owned())
+}
+
+#[test]
+fn clipped_pointer_cannot_activate_a_tab_strip_response() -> Result<(), String> {
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            TabStripTabTarget::from_opaque_bytes(b"clipped-pointer-a"),
+            TabStripTabTarget::from_opaque_bytes(b"clipped-pointer-b"),
+            TabStripGroupTarget::from_opaque_bytes(b"clipped-pointer"),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let point = button_bounds(&frame(&context, &mut root, Vec::new()), "同じ名前").center();
+
+    clipped_frame(&context, &mut root, primary_gesture(point, true));
+    clipped_frame(&context, &mut root, primary_gesture(point, false));
+    if host.lock().map_err(|error| error.to_string())?.operations != 0 {
+        return Err("a clipped tab response accepted a pointer capture".to_owned());
+    }
+    visible_tab_pointer_dispatches_once(b"clipped-visible")
+}
+
+#[test]
+fn foreground_owned_pointer_cannot_activate_a_tab_strip_response() -> Result<(), String> {
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            TabStripTabTarget::from_opaque_bytes(b"foreground-pointer-a"),
+            TabStripTabTarget::from_opaque_bytes(b"foreground-pointer-b"),
+            TabStripGroupTarget::from_opaque_bytes(b"foreground-pointer"),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let point = button_bounds(&frame(&context, &mut root, Vec::new()), "同じ名前").center();
+    foreground_frame(&context, &mut root, Vec::new(), point);
+    foreground_frame(&context, &mut root, Vec::new(), point);
+    if context.layer_id_at(point) != Some(foreground_layer_id()) {
+        return Err("the foreground control did not own the pointer coordinate".to_owned());
+    }
+    foreground_frame(&context, &mut root, primary_gesture(point, true), point);
+    foreground_frame(&context, &mut root, primary_gesture(point, false), point);
+    if host.lock().map_err(|error| error.to_string())?.operations != 0 {
+        return Err("a foreground-owned pointer activated a tab response".to_owned());
+    }
+    visible_tab_pointer_dispatches_once(b"foreground-visible")
+}
+
+#[test]
+fn outside_primary_release_clears_a_tab_strip_pointer_capture() -> Result<(), String> {
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(
+        projection(
+            1,
+            TabStripTabTarget::from_opaque_bytes(b"outside-release-a"),
+            TabStripTabTarget::from_opaque_bytes(b"outside-release-b"),
+            TabStripGroupTarget::from_opaque_bytes(b"outside-release"),
+        ),
+        Arc::clone(&host),
+    );
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let point = button_bounds(&frame(&context, &mut root, Vec::new()), "同じ名前").center();
+    frame(&context, &mut root, primary_gesture(point, true));
+    foreground_frame(&context, &mut root, Vec::new(), point);
+    foreground_frame(&context, &mut root, Vec::new(), point);
+    if context.layer_id_at(point) != Some(foreground_layer_id()) {
+        return Err("the foreground control did not own the pointer coordinate".to_owned());
+    }
+    foreground_frame(&context, &mut root, primary_gesture(point, false), point);
+    frame(&context, &mut root, primary_gesture(point, false));
+    (host.lock().map_err(|error| error.to_string())?.operations == 0)
+        .then_some(())
+        .ok_or_else(|| "an outside release left a tab pointer capture behind".to_owned())
 }
 
 #[test]
@@ -895,7 +1178,28 @@ fn ax_button_id(output: &egui::FullOutput, label: &str) -> egui::accesskit::Node
             (node.role() == egui::accesskit::Role::Button && node.label() == Some(label))
                 .then_some(*id)
         })
-        .expect("AX button")
+        .unwrap_or_else(|| panic!("AX button missing: {label}"))
+}
+
+fn rightmost_ax_button_id(output: &egui::FullOutput, label: &str) -> egui::accesskit::NodeId {
+    output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .unwrap()
+        .nodes
+        .iter()
+        .filter(|(_, node)| {
+            node.role() == egui::accesskit::Role::Button && node.label() == Some(label)
+        })
+        .max_by(|(_, left), (_, right)| {
+            left.bounds()
+                .expect("left bounds")
+                .x0
+                .total_cmp(&right.bounds().expect("right bounds").x0)
+        })
+        .map(|(id, _)| *id)
+        .expect("rightmost AX button")
 }
 
 fn ax_activate(target_node: egui::accesskit::NodeId) -> Vec<egui::Event> {
@@ -907,6 +1211,266 @@ fn ax_activate(target_node: egui::accesskit::NodeId) -> Vec<egui::Event> {
             data: None,
         },
     )]
+}
+
+#[test]
+fn public_root_accesskit_opens_operationless_japanese_submenu_without_host_effect() {
+    let group = TabStripGroupTarget::from_opaque_bytes(b"ax-submenu-group");
+    let popup = TabStripGroupPopupPresentation::new().entry(
+        TabStripMenuEntry::submenu(TabStripText::new("親⭐️"), TabStripText::new("親⭐️")).child(
+            TabStripMenuEntry::action(
+                TabStripText::new("子"),
+                TabStripText::new("子"),
+                TabStripMenuOperation::CloseGroup,
+            ),
+        ),
+    );
+    let projection = TabStripProjection::new(
+        1,
+        TabStripCorrelation::from_opaque_bytes(b"ax-submenu-correlation"),
+    )
+    .group(
+        TabStripGroupDescriptor::new(group.clone(), TabStripText::new("親グループ"))
+            .capabilities(
+                TabStripGroupCapabilities::new()
+                    .menu_available(true)
+                    .closeable(true),
+            )
+            .popup(popup),
+    );
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(projection, Arc::clone(&host));
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let group_bounds = button_bounds(&frame(&context, &mut root, Vec::new()), "親グループ");
+    frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: group_bounds.center(),
+            button: egui::PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: group_bounds.center(),
+            button: egui::PointerButton::Secondary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    let parent_frame = frame(&context, &mut root, Vec::new());
+    assert!(button_bounds(&parent_frame, "親⭐️").is_positive());
+    let parent = ax_button_id(&parent_frame, "親⭐️");
+    frame(&context, &mut root, ax_activate(parent));
+    assert_eq!(0, host.lock().unwrap().operations);
+    let child_frame = frame(&context, &mut root, Vec::new());
+    let child = ax_button_id(&child_frame, "子");
+    frame(&context, &mut root, ax_activate(child));
+    assert_eq!(host.lock().unwrap().closed_groups, vec![group]);
+    assert_eq!(1, host.lock().unwrap().operations);
+}
+
+#[test]
+fn public_root_operationless_submenus_reject_disabled_stale_and_removed_targets() {
+    let group = TabStripGroupTarget::from_opaque_bytes(b"ax-submenu-matrix-group");
+    let popup = TabStripGroupPopupPresentation::new()
+        .entry(TabStripMenuEntry::submenu(
+            TabStripText::new("空"),
+            TabStripText::new("空"),
+        ))
+        .entry(
+            TabStripMenuEntry::submenu(TabStripText::new("無効"), TabStripText::new("無効"))
+                .enabled(false)
+                .child(TabStripMenuEntry::action(
+                    TabStripText::new("無効の子"),
+                    TabStripText::new("無効の子"),
+                    TabStripMenuOperation::CloseGroup,
+                )),
+        )
+        .entry(
+            TabStripMenuEntry::submenu(TabStripText::new("同じ⭐️"), TabStripText::new("同じ⭐️"))
+                .child(
+                    TabStripMenuEntry::submenu(
+                        TabStripText::new("同じ⭐️"),
+                        TabStripText::new("同じ⭐️"),
+                    )
+                    .child(TabStripMenuEntry::action(
+                        TabStripText::new("同じ⭐️"),
+                        TabStripText::new("同じ⭐️"),
+                        TabStripMenuOperation::CloseGroup,
+                    )),
+                ),
+        );
+    let projection = TabStripProjection::new(
+        1,
+        TabStripCorrelation::from_opaque_bytes(b"ax-submenu-matrix-correlation"),
+    )
+    .group(
+        TabStripGroupDescriptor::new(group.clone(), TabStripText::new("親グループ"))
+            .capabilities(
+                TabStripGroupCapabilities::new()
+                    .menu_available(true)
+                    .closeable(true),
+            )
+            .popup(popup),
+    );
+    let host = Arc::new(Mutex::new(tab_host_effects::HostState::default()));
+    let mut root = root_with_host(projection, Arc::clone(&host));
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let group_bounds = button_bounds(&frame(&context, &mut root, Vec::new()), "親グループ");
+    frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: group_bounds.center(),
+            button: egui::PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: group_bounds.center(),
+            button: egui::PointerButton::Secondary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    let root_menu = frame(&context, &mut root, Vec::new());
+    assert!(
+        !root_menu
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .any(|(_, node)| {
+                node.role() == egui::accesskit::Role::Button && node.label() == Some("空")
+            }),
+        "an empty operationless row must not publish an actionable AX button"
+    );
+    assert_eq!(
+        host.lock().unwrap().operations,
+        0,
+        "empty parent is local only"
+    );
+
+    let disabled = button_bounds(&root_menu, "無効").center();
+    frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: disabled,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    let disabled_release = frame(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerButton {
+            pos: disabled,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert!(
+        !disabled_release
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .any(|(_, node)| node.label() == Some("無効の子")),
+        "a disabled submenu parent must not expose its child after pointer activation"
+    );
+    assert_eq!(
+        host.lock().unwrap().operations,
+        0,
+        "disabled parent is inert"
+    );
+
+    let parent = rightmost_ax_button_id(&root_menu, "同じ⭐️");
+    assert_eq!(
+        root_menu
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == parent)
+            .unwrap()
+            .1
+            .is_expanded(),
+        Some(false)
+    );
+    frame(&context, &mut root, ax_activate(parent));
+    assert_eq!(
+        host.lock().unwrap().operations,
+        0,
+        "parent does not emit an operation"
+    );
+    let nested = frame(&context, &mut root, Vec::new());
+    assert_eq!(
+        nested
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == parent)
+            .unwrap()
+            .1
+            .is_expanded(),
+        Some(true)
+    );
+    let child_parent = rightmost_ax_button_id(&nested, "同じ⭐️");
+    frame(&context, &mut root, ax_activate(child_parent));
+    assert_eq!(
+        host.lock().unwrap().operations,
+        0,
+        "nested parent does not emit an operation"
+    );
+    let leaf_frame = frame(&context, &mut root, Vec::new());
+    let leaf = rightmost_ax_button_id(&leaf_frame, "同じ⭐️");
+    frame(&context, &mut root, ax_activate(leaf));
+    assert_eq!(host.lock().unwrap().closed_groups, vec![group.clone()]);
+    assert_eq!(
+        host.lock().unwrap().operations,
+        1,
+        "child is delivered exactly once"
+    );
+
+    root.synchronize_with_lease(lease_for(
+        2,
+        TabStripProjection::new(
+            2,
+            TabStripCorrelation::from_opaque_bytes(b"replacement-correlation"),
+        ),
+        HostPort(Arc::clone(&host)),
+    ))
+    .unwrap();
+    frame(&context, &mut root, Vec::new());
+    frame(&context, &mut root, ax_activate(leaf));
+    assert_eq!(
+        host.lock().unwrap().operations,
+        1,
+        "removed stale leaf is rejected"
+    );
 }
 
 #[test]

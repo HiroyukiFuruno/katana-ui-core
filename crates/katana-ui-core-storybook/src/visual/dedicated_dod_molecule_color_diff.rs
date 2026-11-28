@@ -5,6 +5,10 @@ use super::palette::VisualPalette;
 use super::render_context::ScenarioContext;
 use super::text::TextRenderer;
 
+#[path = "dedicated_dod_molecule_color_diff_appearance.rs"]
+mod appearance;
+use appearance::ColorPickerAppearance;
+
 const PICKED: u32 = 0x40a6ff;
 const VALUE_PRESET_INDEX: usize = 1;
 const OPEN_PRESET_INDEX: usize = 2;
@@ -20,6 +24,9 @@ const TRIGGER_BORDER_PRESET_INDEX: usize = 11;
 const EYEDROPPER_PRESET_INDEX: usize = 12;
 const READONLY_PRESET_INDEX: usize = 13;
 const DISABLED_PRESET_INDEX: usize = 14;
+const COLOR_SLIDER_COUNT: usize = 4;
+const TRIGGER_COUNT: usize = 3;
+const COLOR_PICKER_DETAIL_BLOCK_COUNT: usize = 8;
 
 pub(super) fn color_picker(
     canvas: &mut Canvas,
@@ -61,41 +68,65 @@ fn color_picker_blocks(
     palette: &VisualPalette,
     scenario: ScenarioContext<'_>,
 ) -> [Block; m::PX_16] {
-    let preview_color = if scenario.screen_state.is_button_focused() {
-        common::TOKEN
-    } else if scenario.screen_state.preview_hovered {
-        m::COLOR_HUE_CYAN
-    } else if should_show_picked_color(scenario) {
-        PICKED
-    } else {
-        palette.accent
-    };
-    let floating_panel_fill = if matches!(
-        scenario.preset_index,
-        OPEN_PRESET_INDEX | PANEL_SCALE_PRESET_INDEX
-    ) {
-        palette.panel
-    } else {
-        palette.surface
-    };
-    let size_marker_color = if scenario.preset_index == TRIGGER_SIZE_PRESET_INDEX {
-        common::TOKEN
-    } else {
-        preview_color
-    };
-    let variant_color = color_picker_variant_color(scenario.preset_index, palette);
+    let appearance = ColorPickerAppearance::from(palette, scenario);
+    let [red, green, blue, alpha] = color_slider_blocks(palette);
+    let [small, medium, large] = trigger_blocks(&appearance, scenario);
+    let [
+        panel,
+        variant,
+        shadow,
+        token,
+        danger,
+        warning,
+        success,
+        purple,
+    ] = color_picker_detail_blocks(&appearance);
     [
-        Block::new(m::PX_14, m::PX_34, m::PX_68, m::PX_50, preview_color),
+        Block::new(
+            m::PX_14,
+            m::PX_34,
+            m::PX_68,
+            m::PX_50,
+            appearance.preview_color,
+        ),
+        red,
+        green,
+        blue,
+        alpha,
+        small,
+        medium,
+        large,
+        panel,
+        variant,
+        shadow,
+        token,
+        danger,
+        warning,
+        success,
+        purple,
+    ]
+}
+
+fn color_slider_blocks(palette: &VisualPalette) -> [Block; COLOR_SLIDER_COUNT] {
+    [
         Block::new(m::PX_90, m::PX_34, m::PX_64, m::PX_8, common::DANGER),
         Block::new(m::PX_90, m::PX_50, m::PX_64, m::PX_8, common::WARN),
         Block::new(m::PX_90, m::PX_66, m::PX_64, m::PX_8, common::PURPLE),
         Block::new(m::PX_90, m::PX_82, m::PX_64, m::PX_8, palette.border),
+    ]
+}
+
+fn trigger_blocks(
+    appearance: &ColorPickerAppearance,
+    scenario: ScenarioContext<'_>,
+) -> [Block; TRIGGER_COUNT] {
+    [
         trigger_block(
             m::PX_174,
             m::PX_32,
             m::PX_22,
             m::PX_22,
-            preview_color,
+            appearance.preview_color,
             scenario,
         ),
         trigger_block(
@@ -103,7 +134,7 @@ fn color_picker_blocks(
             m::PX_32,
             m::PX_30,
             m::PX_30,
-            size_marker_color,
+            appearance.size_marker_color,
             scenario,
         ),
         trigger_block(
@@ -111,23 +142,36 @@ fn color_picker_blocks(
             m::PX_32,
             m::PX_38,
             m::PX_38,
-            size_marker_color,
+            appearance.size_marker_color,
             scenario,
         ),
+    ]
+}
+
+fn color_picker_detail_blocks(
+    appearance: &ColorPickerAppearance,
+) -> [Block; COLOR_PICKER_DETAIL_BLOCK_COUNT] {
+    [
         Block::outlined(
             m::PX_176,
             m::PX_74,
             m::PX_134,
             m::PX_28,
-            floating_panel_fill,
+            appearance.floating_panel_fill,
         ),
-        Block::new(m::PX_28, m::PX_48, m::PX_18, m::PX_18, variant_color),
+        Block::new(
+            m::PX_28,
+            m::PX_48,
+            m::PX_18,
+            m::PX_18,
+            appearance.variant_color,
+        ),
         Block::new(
             m::PX_50,
             m::PX_58,
             m::PX_18,
             m::PX_18,
-            color_picker_variant_shadow(scenario.preset_index, palette),
+            appearance.variant_shadow,
         ),
         Block::new(m::PX_64, m::PX_42, m::PX_10, m::PX_10, common::TOKEN),
         Block::new(m::PX_182, m::PX_84, m::PX_10, m::PX_8, common::DANGER),
@@ -168,44 +212,6 @@ fn color_picker_note(preset_index: usize) -> &'static str {
         READONLY_PRESET_INDEX => "readonly blocks writes",
         DISABLED_PRESET_INDEX => "disabled blocks focus",
         _ => "rgba panel / seamless hue",
-    }
-}
-
-fn should_show_picked_color(scenario: ScenarioContext<'_>) -> bool {
-    scenario.screen_state.color_picker.has_committed_color()
-        || scenario.screen_state.has_settings_override()
-        || matches!(
-            scenario.preset_index,
-            VALUE_PRESET_INDEX | COLOR_AREA_PRESET_INDEX | EYEDROPPER_PRESET_INDEX
-        )
-}
-
-fn color_picker_variant_color(preset_index: usize, palette: &VisualPalette) -> u32 {
-    match preset_index {
-        VALUE_PRESET_INDEX => PICKED,
-        OPEN_PRESET_INDEX => palette.panel,
-        HUE_PRESET_INDEX => m::COLOR_HUE_ORANGE,
-        ALPHA_PRESET_INDEX => common::PURPLE,
-        BLEND_PRESET_INDEX => common::SUCCESS,
-        COLOR_AREA_PRESET_INDEX => common::TOKEN,
-        TRIGGER_SIZE_PRESET_INDEX => common::WARN,
-        TITLE_PRESET_INDEX => palette.text,
-        RGB_MODE_PRESET_INDEX => m::COLOR_HUE_CYAN,
-        PANEL_SCALE_PRESET_INDEX => palette.accent,
-        TRIGGER_BORDER_PRESET_INDEX => palette.border,
-        EYEDROPPER_PRESET_INDEX => common::DANGER,
-        READONLY_PRESET_INDEX => palette.muted,
-        DISABLED_PRESET_INDEX => palette.muted,
-        _ => common::DANGER,
-    }
-}
-
-fn color_picker_variant_shadow(preset_index: usize, palette: &VisualPalette) -> u32 {
-    match preset_index {
-        ALPHA_PRESET_INDEX | DISABLED_PRESET_INDEX => palette.surface,
-        OPEN_PRESET_INDEX | PANEL_SCALE_PRESET_INDEX => palette.panel,
-        TRIGGER_BORDER_PRESET_INDEX | READONLY_PRESET_INDEX => palette.border,
-        _ => common::WARN,
     }
 }
 

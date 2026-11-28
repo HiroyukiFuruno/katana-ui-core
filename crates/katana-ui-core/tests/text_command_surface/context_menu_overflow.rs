@@ -269,6 +269,7 @@ impl Fixture {
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, WHEEL_TO_END),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             },
         ])?;
@@ -528,7 +529,14 @@ fn assert_accesskit(
     });
     require(
         has_text && has_menu && has_item,
-        "AccessKit did not expose text, menu, and visible item roles",
+        &format!(
+            "AccessKit did not expose text, menu, and visible item roles: {:?}",
+            update
+                .nodes
+                .iter()
+                .map(|(_, node)| (node.role(), node.label()))
+                .collect::<Vec<_>>()
+        ),
     )?;
     let escaped = update.nodes.iter().find_map(|(_, node)| {
         node.bounds()

@@ -117,7 +117,7 @@ fn shortcut_cheatsheet_live_hover_focus_keyboard_and_scroll_use_core_selection()
     assert_eq!("shortcut_cheatsheet_hover", hover.screen_state.last_action);
     assert_eq!("hover_start", hover.screen_state.last_event);
     assert_eq!("hover=true", hover.screen_state.state_label);
-    assert!(hover.screen_state.shortcut_cheatsheet.hovered);
+    assert!(hover.screen_state.live.shortcut_cheatsheet.hovered);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
 
     let mut keyboard = state_for();

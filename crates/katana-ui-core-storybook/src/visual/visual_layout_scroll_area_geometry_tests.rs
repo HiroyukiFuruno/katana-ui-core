@@ -18,6 +18,36 @@ fn scroll_area_geometry_guard_keeps_debug_status_outside_viewport() {
     let scrollbar = dedicated_dod_layout_scroll_area::scrollbar_drag_rect(frame.x, frame.y);
     let resize = dedicated_dod_layout_scroll_area::resize_handle_rect(frame.x, frame.y);
 
+    assert_scroll_viewport_geometry(frame, expected_frame, viewport, content);
+
+    assert_scroll_status_geometry(frame, viewport, scrollbar);
+
+    assert_scroll_text_geometry(&rendered, frame, viewport, scrollbar, resize);
+}
+
+fn render_layout_window_state(state: &StorybookWindowState) -> super::Canvas {
+    render::render_storybook_canvas_with_options(render::StorybookRenderOptions {
+        theme_id: state.theme_id,
+        selected_page: state.selected_page,
+        selected_instance_id: state.selected_instance_id,
+        preset_index: state.preset_index,
+        preset_tab_scroll_x: state.preset_tab_scroll_x,
+        scroll_y: state.scroll_y,
+        scrollbar_visible: state.scrollbar_visible,
+        panel_scroll: state.panel_scroll,
+        tree_expansion: state.tree_expansion,
+        show_navigation_lines: state.show_navigation_lines,
+        show_navigation_text_connectors: state.show_navigation_text_connectors,
+        screen_state: state.screen_state.clone(),
+    })
+}
+
+fn assert_scroll_viewport_geometry(
+    frame: super::layout_metrics::LayoutRect,
+    expected_frame: super::layout_metrics::LayoutRect,
+    viewport: super::layout_metrics::LayoutRect,
+    content: super::layout_metrics::LayoutRect,
+) {
     assert_eq!(
         expected_frame, frame,
         "scroll-area hit rect must cover the rendered component frame"
@@ -35,14 +65,21 @@ fn scroll_area_geometry_guard_keeps_debug_status_outside_viewport() {
             && content.bottom() <= viewport.bottom(),
         "scroll content clip must stay inside the viewport"
     );
+}
 
+const SCROLL_STATUS_VIEWPORT_GAP: usize = 8;
+fn assert_scroll_status_geometry(
+    frame: super::layout_metrics::LayoutRect,
+    viewport: super::layout_metrics::LayoutRect,
+    scrollbar: super::layout_metrics::LayoutRect,
+) {
     for status in dedicated_dod_layout_scroll_area::status_rects(frame.x, frame.y) {
         assert!(
             status.bottom() <= frame.bottom(),
             "status/debug row must fit inside the component frame"
         );
         assert!(
-            status.y >= viewport.bottom() + 8,
+            status.y >= viewport.bottom() + SCROLL_STATUS_VIEWPORT_GAP,
             "status/debug row must not be visually attached to the viewport body"
         );
         assert!(
@@ -54,7 +91,15 @@ fn scroll_area_geometry_guard_keeps_debug_status_outside_viewport() {
             "status/debug row must not overlap scrollbar"
         );
     }
+}
 
+fn assert_scroll_text_geometry(
+    rendered: &super::Canvas,
+    frame: super::layout_metrics::LayoutRect,
+    viewport: super::layout_metrics::LayoutRect,
+    scrollbar: super::layout_metrics::LayoutRect,
+    resize: super::layout_metrics::LayoutRect,
+) {
     for run in rendered
         .text_runs()
         .iter()
@@ -91,21 +136,4 @@ fn scroll_area_geometry_guard_keeps_debug_status_outside_viewport() {
             );
         }
     }
-}
-
-fn render_layout_window_state(state: &StorybookWindowState) -> super::Canvas {
-    render::render_storybook_canvas_with_options(render::StorybookRenderOptions {
-        theme_id: state.theme_id,
-        selected_page: state.selected_page,
-        selected_instance_id: state.selected_instance_id,
-        preset_index: state.preset_index,
-        preset_tab_scroll_x: state.preset_tab_scroll_x,
-        scroll_y: state.scroll_y,
-        scrollbar_visible: state.scrollbar_visible,
-        panel_scroll: state.panel_scroll,
-        tree_expansion: state.tree_expansion,
-        show_navigation_lines: state.show_navigation_lines,
-        show_navigation_text_connectors: state.show_navigation_text_connectors,
-        screen_state: state.screen_state.clone(),
-    })
 }

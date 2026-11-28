@@ -1,5 +1,8 @@
 use super::CommandChromeIcon;
 use super::CommandChromeIconData;
+#[cfg(test)]
+#[path = "icon_catalog_data_tests.rs"]
+mod icon_catalog_data_tests;
 
 const fn icon_catalog_entry(
     svg_source: &'static str,
@@ -15,6 +18,27 @@ const fn icon_catalog_entry(
 
 impl CommandChromeIconData {
     pub(crate) fn entry(icon: CommandChromeIcon) -> CommandChromeIconData {
+        match icon {
+            CommandChromeIcon::EmphasisStrong
+            | CommandChromeIcon::EmphasisItalic
+            | CommandChromeIcon::Strike
+            | CommandChromeIcon::InlineCode => Self::emphasis_entry(icon),
+            CommandChromeIcon::HeadingOne
+            | CommandChromeIcon::HeadingTwo
+            | CommandChromeIcon::HeadingThree => Self::heading_entry(icon),
+            CommandChromeIcon::ListUnordered
+            | CommandChromeIcon::ListOrdered
+            | CommandChromeIcon::Quote
+            | CommandChromeIcon::Rule
+            | CommandChromeIcon::CodeBlock
+            | CommandChromeIcon::TaskList => Self::block_entry(icon),
+            CommandChromeIcon::Link | CommandChromeIcon::Table | CommandChromeIcon::Image => {
+                Self::content_entry(icon)
+            }
+        }
+    }
+
+    fn emphasis_entry(icon: CommandChromeIcon) -> CommandChromeIconData {
         match icon {
             CommandChromeIcon::EmphasisStrong => icon_catalog_entry(
                 r#"<svg><path fill="currentColor" d="M3 2h5.2c2.1 0 3.5 1.1 3.5 2.8 0 1-.5 1.8-1.4 2.3 1.3.5 2.1 1.4 2.1 2.7 0 2-1.6 3.2-4 3.2H3V2Zm2.4 2v2.4h2.5c.9 0 1.4-.4 1.4-1.2S8.8 4 7.9 4H5.4Zm0 4.4V11h3c1 0 1.6-.4 1.6-1.3S9.4 8.4 8.4 8.4h-3Z"/></svg>"#,
@@ -36,6 +60,12 @@ impl CommandChromeIconData {
                 "command.icon.inline-code",
                 "inline-angle-brackets",
             ),
+            _ => unreachable!("emphasis icon dispatch is exhaustive"),
+        }
+    }
+
+    fn heading_entry(icon: CommandChromeIcon) -> CommandChromeIconData {
+        match icon {
             CommandChromeIcon::HeadingOne => icon_catalog_entry(
                 r#"<svg><path fill="currentColor" d="M2 2h2v5h3V2h2v12H7V9H4v5H2V2Zm9 3 2-1h1v10h-2V6.4l-1 .5V5Z"/></svg>"#,
                 "command.icon.heading-one",
@@ -51,6 +81,12 @@ impl CommandChromeIconData {
                 "command.icon.heading-three",
                 "heading-h3",
             ),
+            _ => unreachable!("heading icon dispatch is exhaustive"),
+        }
+    }
+
+    fn block_entry(icon: CommandChromeIcon) -> CommandChromeIconData {
+        match icon {
             CommandChromeIcon::ListUnordered => icon_catalog_entry(
                 r#"<svg><path fill="currentColor" d="M2 3h2v2H2V3Zm4 0h8v2H6V3ZM2 7h2v2H2V7Zm4 0h8v2H6V7Zm-4 4h2v2H2v-2Zm4 0h8v2H6v-2Z"/></svg>"#,
                 "command.icon.list-unordered",
@@ -81,6 +117,12 @@ impl CommandChromeIconData {
                 "command.icon.task-list",
                 "task-list",
             ),
+            _ => unreachable!("block icon dispatch is exhaustive"),
+        }
+    }
+
+    fn content_entry(icon: CommandChromeIcon) -> CommandChromeIconData {
+        match icon {
             CommandChromeIcon::Link => icon_catalog_entry(
                 r#"<svg><path fill="currentColor" d="M6.5 10.8H5a3 3 0 0 1 0-6h2.5v1.7H5a1.3 1.3 0 0 0 0 2.6h1.5v1.7Zm3-5.6H11a3 3 0 0 1 0 6H8.5V9.5H11a1.3 1.3 0 0 0 0-2.6H9.5V5.2ZM6 7h4v2H6V7Z"/></svg>"#,
                 "command.icon.link",
@@ -96,6 +138,7 @@ impl CommandChromeIconData {
                 "command.icon.image",
                 "image-frame-mountain-and-point",
             ),
+            _ => unreachable!("content icon dispatch is exhaustive"),
         }
     }
 }

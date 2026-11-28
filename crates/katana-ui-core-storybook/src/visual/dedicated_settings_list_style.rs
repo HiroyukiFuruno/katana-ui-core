@@ -60,10 +60,10 @@ pub(super) fn control_fill(palette: &VisualPalette, scenario: ScenarioContext<'_
     if scenario.screen_state.last_action == "settings_keyboard_next" {
         return common::PURPLE;
     }
-    if scenario.screen_state.settings_list.hovered {
+    if scenario.screen_state.live.settings_list.hovered {
         return common::TOKEN;
     }
-    if scenario.screen_state.settings_list.focused {
+    if scenario.screen_state.live.settings_list.focused {
         return common::SUCCESS;
     }
     if scenario.screen_state.has_widget_action()
@@ -85,7 +85,7 @@ pub(super) fn control_fill(palette: &VisualPalette, scenario: ScenarioContext<'_
 }
 
 pub(super) fn query_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.settings_list.scroll_offset > 0 {
+    if scenario.screen_state.live.settings_list.scroll_offset > 0 {
         return common::WARN;
     }
     if matches!(

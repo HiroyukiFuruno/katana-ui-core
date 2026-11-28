@@ -16,6 +16,15 @@ pub enum DiagnosticsListEvent {
     NavigateRequested {
         id: DiagnosticId,
     },
+    SupplementalActionRequested {
+        id: DiagnosticId,
+        action_id: String,
+    },
+    GroupExpansionChanged {
+        key: String,
+        expanded: bool,
+    },
+    BulkFixPreviewCancelled,
     BulkFixPreviewOpened,
     BulkFixApplied {
         applied_ids: Vec<DiagnosticId>,

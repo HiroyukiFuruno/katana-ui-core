@@ -102,40 +102,8 @@ fn readonly_raw_text_and_ime_do_not_mutate_but_pointer_selection_remains_availab
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, true)]);
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, false)]);
     let (_, focused) = run_root_frame_events(&context, &mut root, Vec::new());
-    assert!(
-        focused
-            .output
-            .evidence_text
-            .record
-            .frame
-            .accessibility
-            .root
-            .focused
-    );
-    for events in [
-        vec![egui::Event::Text("追加入力 ⭐️".to_string())],
-        vec![egui::Event::Ime(egui::ImeEvent::Preedit {
-            text: "下書き ⭐️".to_string(),
-            active_range_chars: None,
-        })],
-        vec![egui::Event::Ime(egui::ImeEvent::Commit(
-            "確定 ⭐️".to_string(),
-        ))],
-    ] {
-        let (_, frame) = run_root_frame_events(&context, &mut root, events);
-        assert_eq!(root.process.input.snapshot, "本文 ⭐️");
-        assert!(!frame.output.evidence_text.events.iter().any(|event| {
-            matches!(
-                event,
-                crate::text_surface::TextSurfaceEvent::TextArea(
-                    crate::atom::TextAreaEvent::TextInput(_)
-                        | crate::atom::TextAreaEvent::ImeComposition(_)
-                        | crate::atom::TextAreaEvent::ImeCommit(_)
-                        | crate::atom::TextAreaEvent::Change(_)
-                )
-            )
-        }));
-    }
+    assert_readonly_input_focused(&focused);
+    assert_readonly_rejects_text_and_ime(&context, &mut root);
 
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, true)]);
     let _ = run_root_frame_events(
@@ -206,4 +174,47 @@ fn readonly_does_not_assign_semantics_to_an_enabled_opaque_command() {
         .expect("opaque command forwards");
     assert_eq!(*calls.borrow(), 1);
     assert_eq!(root.process.input.snapshot, "本文 ⭐️");
+}
+
+fn assert_readonly_rejects_text_and_ime(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+) {
+    for events in [
+        vec![egui::Event::Text("追加入力 ⭐️".to_string())],
+        vec![egui::Event::Ime(egui::ImeEvent::Preedit {
+            text: "下書き ⭐️".to_string(),
+            active_range_chars: None,
+        })],
+        vec![egui::Event::Ime(egui::ImeEvent::Commit(
+            "確定 ⭐️".to_string(),
+        ))],
+    ] {
+        let (_, frame) = run_root_frame_events(context, root, events);
+        assert_eq!(root.process.input.snapshot, "本文 ⭐️");
+        assert!(!frame.output.evidence_text.events.iter().any(|event| {
+            matches!(
+                event,
+                crate::text_surface::TextSurfaceEvent::TextArea(
+                    crate::atom::TextAreaEvent::TextInput(_)
+                        | crate::atom::TextAreaEvent::ImeComposition(_)
+                        | crate::atom::TextAreaEvent::ImeCommit(_)
+                        | crate::atom::TextAreaEvent::Change(_)
+                )
+            )
+        }));
+    }
+}
+
+fn assert_readonly_input_focused(focused: &super::SanitizedDocumentRootFrame) {
+    assert!(
+        focused
+            .output
+            .evidence_text
+            .record
+            .frame
+            .accessibility
+            .root
+            .focused
+    );
 }

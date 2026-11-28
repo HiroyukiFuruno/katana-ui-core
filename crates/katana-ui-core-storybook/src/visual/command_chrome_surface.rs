@@ -53,8 +53,14 @@ pub(super) fn show_command_chrome(
     ui.add_space(TOOLBAR_TO_FLOATING_GAP_PX);
     let floating = adapter.show_floating_toolbar(ui, floating, &raster_style(), &paint_style())?;
     ui.add_space(FLOATING_TO_SEARCH_GAP_PX);
-    let search =
-        adapter.show_search_strip(ui, search, &raster_style(), &paint_style(), &search_style())?;
+    let search = adapter.show_search_strip(
+        ui,
+        search,
+        &raster_style(),
+        &paint_style(),
+        &search_style(),
+        false,
+    )?;
     Ok(CommandChromeSurfaceFrame {
         toolbar,
         floating,
@@ -95,3 +101,7 @@ impl CommandChromeSurface {
 #[cfg(test)]
 #[path = "command_chrome_surface_integration_tests.rs"]
 mod command_chrome_surface_integration_tests;
+
+#[cfg(test)]
+#[path = "command_chrome_surface_tests.rs"]
+mod command_chrome_surface_tests;

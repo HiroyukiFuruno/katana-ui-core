@@ -158,7 +158,7 @@ mod tests {
         .iter()
         .enumerate()
         {
-            let response = egui::Id::new(("disabled-capability", index));
+            let response = egui::Id::unique(("disabled-capability", index));
             disabled.register_response(
                 path,
                 response,

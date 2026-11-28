@@ -3,15 +3,26 @@
 pub(crate) mod accesskit_evidence;
 pub(crate) mod accesskit_projection;
 mod artifact;
+mod breadcrumb_render;
 mod composition;
 #[cfg(feature = "storybook-artifacts")]
 mod consumer_artifact_plan;
 mod context_menu;
 mod context_menu_enabled_resolver;
+mod editor_preview_scroll;
 mod editor_viewport_projection_lease;
 mod editor_viewport_render;
 mod host_root;
 mod model;
+mod navigation_paint;
+mod navigation_projection;
+mod ordered_history_port;
+mod preview_controls_projection;
+mod preview_controls_render;
+mod preview_controls_state;
+mod preview_observation;
+mod preview_outline_render;
+mod preview_outline_scroll;
 #[path = "text_command_surface/root.rs"]
 mod root;
 mod sanitized_document_root;
@@ -30,12 +41,16 @@ mod text_command_surface_style_factory;
 mod types;
 mod unicode_evidence;
 
+pub use crate::molecule::command_chrome::SearchNavigationFocusScope;
 pub use artifact::EguiTextCommandSurfaceArtifactError;
 #[cfg(feature = "storybook-artifacts")]
 pub use consumer_artifact_plan::{
-    ConsumerArtifactEvidence, ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId,
-    ConsumerArtifactPlanError, ConsumerArtifactPlanExecutionError, ConsumerArtifactPlanIssuer,
-    ConsumerArtifactPlanV1, ConsumerArtifactPlanV2, ConsumerArtifactStageBinding,
+    ConsumerArtifactClipboardOperation, ConsumerArtifactClipboardPort,
+    ConsumerArtifactClipboardPortError, ConsumerArtifactClipboardReceipt,
+    ConsumerArtifactClipboardRequest, ConsumerArtifactClipboardResponse, ConsumerArtifactEvidence,
+    ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId, ConsumerArtifactPlanError,
+    ConsumerArtifactPlanExecutionError, ConsumerArtifactPlanIssuer, ConsumerArtifactPlanV1,
+    ConsumerArtifactPlanV2, ConsumerArtifactSearchNavigationKey, ConsumerArtifactStageBinding,
     GenericEffectClass, GenericInteractionClass, IssuedConsumerArtifactPlan,
 };
 pub(crate) use context_menu_enabled_resolver::ContextMenuEnabledResolver;
@@ -52,6 +67,10 @@ pub use host_root::{
     KucLiveUnicodeObservation, KucUiSelectionAvailability, KucUiSelectionObservation,
     KucUiSelectionPhase, KucUiSelectionRestoreError, KucUiSelectionRestoreRequest,
     KucUiSelectionSnapshot,
+};
+pub use ordered_history_port::{
+    KucOrderedHistoryDelivery, KucOrderedHistoryPort, KucOrderedHistoryPortError,
+    KucOrderedHistoryRequest, KucOrderedHistoryResponse,
 };
 /// A generic, one-shot host effect deferred until root event dispatch completes.
 pub use root::KucOpaqueHostEffectBatch;
@@ -133,7 +152,7 @@ pub use tab_strip_projection_lease::{
     TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget, TabStripText,
 };
 pub use tab_strip_proposal_port::{
-    TabStripGroupPlacement, TabStripInlineRenameStarted, TabStripProposal,
+    TabStripGroupPlacement, TabStripInlineRenameStarted, TabStripProposal, TabStripProposalBatch,
     TabStripProposalOperation, TabStripProposalOrigin, TabStripProposalPort,
     TabStripProposalPortError, TabStripProposalPortHandle, TabStripTabPlacement,
 };
@@ -157,3 +176,14 @@ pub use unicode_evidence::{
 
 #[cfg(feature = "native-ime-evidence")]
 pub use unicode_evidence::{KucNativeUnicodeEvidenceFrame, KucNativeUnicodeEvidenceSession};
+
+pub use navigation_projection::{
+    BreadcrumbProjectionLease, NavigationActionPort, NavigationEntry, NavigationPortError,
+    NavigationTarget,
+};
+
+pub use preview_controls_projection::{PreviewControlsProjectionLease, PreviewOperation};
+
+#[cfg(test)]
+#[path = "text_command_surface/protocol_metadata_tests.rs"]
+mod protocol_metadata_tests;

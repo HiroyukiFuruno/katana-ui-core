@@ -19,7 +19,7 @@ fn tabs_window_interaction_keeps_instance_state_isolated() -> Result<(), String>
     click_control(&mut state, TabsScreenAction::AddTab)?;
     let primary = state.screen_state.clone();
     let primary_canvas = render_state(&state);
-    assert!(primary.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
+    assert_primary_tab_state(&primary);
 
     state.select_instance(SECONDARY_INSTANCE);
     assert!(
@@ -33,29 +33,14 @@ fn tabs_window_interaction_keeps_instance_state_isolated() -> Result<(), String>
     click_control(&mut state, TabsScreenAction::TogglePinActive)?;
     let secondary = state.screen_state.clone();
     let secondary_canvas = render_state(&state);
-    assert!(!secondary.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
-    assert!(secondary.tabs.active_tab().is_some_and(|tab| tab.pinned));
+    assert_secondary_tab_state(&secondary);
 
     state.select_instance(PRIMARY_INSTANCE);
+    assert_primary_tab_state(&state.screen_state);
     assert_eq!(primary.tabs.tabs, state.screen_state.tabs.tabs);
     assert_eq!(
         primary.tabs.active_tab_id,
         state.screen_state.tabs.active_tab_id
-    );
-    assert!(
-        state
-            .screen_state
-            .tabs
-            .tabs
-            .iter()
-            .any(|tab| tab.id == "notes.md")
-    );
-    assert!(
-        !state
-            .screen_state
-            .tabs
-            .active_tab()
-            .is_some_and(|tab| tab.pinned)
     );
     assert!(
         component_body_pixel_diff(PAGE, &primary_canvas, &secondary_canvas) > 80,
@@ -63,6 +48,16 @@ fn tabs_window_interaction_keeps_instance_state_isolated() -> Result<(), String>
     );
 
     Ok(())
+}
+
+fn assert_primary_tab_state(state: &super::screen_state::StorybookScreenState) {
+    assert!(state.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
+    assert!(!state.tabs.active_tab().is_some_and(|tab| tab.pinned));
+}
+
+fn assert_secondary_tab_state(state: &super::screen_state::StorybookScreenState) {
+    assert!(!state.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
+    assert!(state.tabs.active_tab().is_some_and(|tab| tab.pinned));
 }
 
 fn click_control(state: &mut StorybookWindowState, action: TabsScreenAction) -> Result<(), String> {

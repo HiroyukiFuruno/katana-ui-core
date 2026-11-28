@@ -13,6 +13,7 @@ pub(super) fn key_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -
     }
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .shortcut_combo
         .hovered
@@ -21,6 +22,7 @@ pub(super) fn key_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -
     }
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .shortcut_combo
         .focused

@@ -36,69 +36,71 @@ fn report(option: SplitPaneOption, state_id: &str) -> SettingsMutationReport {
     }
 }
 
+const SPLIT_PANE_OPTIONS: &[SplitPaneOption] = &[
+    SplitPaneOption {
+        name: "split_pane.axis",
+        value_type: "SplitPaneAxis",
+        before: "Horizontal",
+        after: "Vertical",
+    },
+    SplitPaneOption {
+        name: "split_pane.gap",
+        value_type: "Length",
+        before: "0",
+        after: "12",
+    },
+    SplitPaneOption {
+        name: "split_pane.alignment",
+        value_type: "Alignment",
+        before: "Start",
+        after: "Center",
+    },
+    SplitPaneOption {
+        name: "split_pane.overflow",
+        value_type: "OverflowBehavior",
+        before: "Fit",
+        after: "Scroll",
+    },
+    SplitPaneOption {
+        name: "split_pane.ratio_percent",
+        value_type: "Percent",
+        before: "50",
+        after: "64",
+    },
+    SplitPaneOption {
+        name: "split_pane.min_percent",
+        value_type: "Percent",
+        before: "20",
+        after: "24",
+    },
+    SplitPaneOption {
+        name: "split_pane.max_percent",
+        value_type: "Percent",
+        before: "80",
+        after: "76",
+    },
+    SplitPaneOption {
+        name: "split_pane.reset_percent",
+        value_type: "Percent",
+        before: "50",
+        after: "55",
+    },
+    SplitPaneOption {
+        name: "split_pane.handle_width_px",
+        value_type: "Pixels",
+        before: "8",
+        after: "10",
+    },
+    SplitPaneOption {
+        name: "split_pane.resize_mode",
+        value_type: "SplitPaneResizeMode",
+        before: "PointerAndKeyboard",
+        after: "KeyboardOnly",
+    },
+];
+
 fn split_pane_options() -> Vec<SplitPaneOption> {
-    vec![
-        SplitPaneOption {
-            name: "split_pane.axis",
-            value_type: "SplitPaneAxis",
-            before: "Horizontal",
-            after: "Vertical",
-        },
-        SplitPaneOption {
-            name: "split_pane.gap",
-            value_type: "Length",
-            before: "0",
-            after: "12",
-        },
-        SplitPaneOption {
-            name: "split_pane.alignment",
-            value_type: "Alignment",
-            before: "Start",
-            after: "Center",
-        },
-        SplitPaneOption {
-            name: "split_pane.overflow",
-            value_type: "OverflowBehavior",
-            before: "Fit",
-            after: "Scroll",
-        },
-        SplitPaneOption {
-            name: "split_pane.ratio_percent",
-            value_type: "Percent",
-            before: "50",
-            after: "64",
-        },
-        SplitPaneOption {
-            name: "split_pane.min_percent",
-            value_type: "Percent",
-            before: "20",
-            after: "24",
-        },
-        SplitPaneOption {
-            name: "split_pane.max_percent",
-            value_type: "Percent",
-            before: "80",
-            after: "76",
-        },
-        SplitPaneOption {
-            name: "split_pane.reset_percent",
-            value_type: "Percent",
-            before: "50",
-            after: "55",
-        },
-        SplitPaneOption {
-            name: "split_pane.handle_width_px",
-            value_type: "Pixels",
-            before: "8",
-            after: "10",
-        },
-        SplitPaneOption {
-            name: "split_pane.resize_mode",
-            value_type: "SplitPaneResizeMode",
-            before: "PointerAndKeyboard",
-            after: "KeyboardOnly",
-        },
-    ]
+    SPLIT_PANE_OPTIONS.to_vec()
 }
 
 #[derive(Debug, Clone, Copy)]

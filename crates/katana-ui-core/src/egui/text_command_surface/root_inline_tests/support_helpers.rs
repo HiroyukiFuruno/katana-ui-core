@@ -87,8 +87,7 @@ fn selected_surface() -> crate::text_surface::TextSurface {
         TextSurfaceViewport::new(0, 0, ROOT_FRAME_WIDTH_PX, ROOT_FRAME_HEIGHT_PX),
     );
     props.accessibility_label = "selected text".to_owned();
-    let mut presentation =
-        crate::text_surface::TextSurfacePresentation::from_props(&props);
+    let mut presentation = crate::text_surface::TextSurfacePresentation::from_props(&props);
     presentation.selection_start = 0;
     presentation.selection_end = value.len();
     let mut surface = TextSurface::new(props);
@@ -215,6 +214,29 @@ fn search_strip() -> CommandChromeSearchStrip {
                 indexed_result: "{active} / {count}".into(),
                 count_results: "{count}".into(),
             },
+        },
+    )
+}
+
+fn click_primary_action(
+    context: &egui::Context,
+    root: &mut EguiTextCommandSurfaceRoot,
+    position: egui::Pos2,
+) -> Result<EguiTextCommandSurfaceRootOutput, EguiTextCommandSurfaceRootError> {
+    render_with_input(
+        context,
+        root,
+        egui::RawInput {
+            events: vec![pointer_button(position, true)],
+            ..egui::RawInput::default()
+        },
+    )?;
+    render_with_input(
+        context,
+        root,
+        egui::RawInput {
+            events: vec![pointer_button(position, false)],
+            ..egui::RawInput::default()
         },
     )
 }

@@ -47,6 +47,7 @@ impl SanitizedDocumentRootEventTransport {
                 EguiTextCommandSurfaceRootEventBatchDispatchError::AlreadyConsumed
                 | EguiTextCommandSurfaceRootEventBatchDispatchError::OpaqueHostEffect
                 | EguiTextCommandSurfaceRootEventBatchDispatchError::StaleGlobalAction
+                | EguiTextCommandSurfaceRootEventBatchDispatchError::NavigationPort(_)
                 | EguiTextCommandSurfaceRootEventBatchDispatchError::SourceAddressPort(_),
             ) => Err(SanitizedDocumentRootEventDispatchError::OpaqueHostEffect),
         }
@@ -123,32 +124,7 @@ where
     let receipt = output
         .events()
         .forward_once(&mut bridge)
-        .map_err(|error| match error {
-            EguiTextCommandSurfaceRootEventBatchForwardError::AlreadyConsumed => {
-                SanitizedDocumentRootEventForwardError::AlreadyConsumed
-            }
-            EguiTextCommandSurfaceRootEventBatchForwardError::GlobalAuthorizationRequired
-            | EguiTextCommandSurfaceRootEventBatchForwardError::GlobalAuthorizationFailed => {
-                SanitizedDocumentRootEventForwardError::StaleFrame
-            }
-            EguiTextCommandSurfaceRootEventBatchForwardError::Forwarder(error) => match error {
-                RootEventForwarderBridgeError::InconsistentTabEventBatch => {
-                    SanitizedDocumentRootEventForwardError::InconsistentTabEventBatch
-                }
-                RootEventForwarderBridgeError::InconsistentSearchEventBatch => {
-                    SanitizedDocumentRootEventForwardError::InconsistentSearchEventBatch
-                }
-                RootEventForwarderBridgeError::InconsistentCommandEventBatch => {
-                    SanitizedDocumentRootEventForwardError::InconsistentCommandEventBatch
-                }
-                RootEventForwarderBridgeError::InconsistentContextMenuEventBatch => {
-                    SanitizedDocumentRootEventForwardError::InconsistentContextMenuEventBatch
-                }
-                RootEventForwarderBridgeError::Forwarder(error) => {
-                    SanitizedDocumentRootEventForwardError::Forwarder(error)
-                }
-            },
-        })?;
+        .map_err(map_forward_error)?;
     Ok(SanitizedDocumentRootEventForwardingReceipt::from_root(
         receipt,
         &bridge.tab_event_fingerprint,
@@ -160,6 +136,37 @@ where
         &bridge.context_menu_event_fingerprint,
         bridge.context_menu_event_count,
     ))
+}
+
+fn map_forward_error<E>(
+    error: EguiTextCommandSurfaceRootEventBatchForwardError<RootEventForwarderBridgeError<E>>,
+) -> SanitizedDocumentRootEventForwardError<E> {
+    match error {
+        EguiTextCommandSurfaceRootEventBatchForwardError::AlreadyConsumed => {
+            SanitizedDocumentRootEventForwardError::AlreadyConsumed
+        }
+        EguiTextCommandSurfaceRootEventBatchForwardError::GlobalAuthorizationRequired
+        | EguiTextCommandSurfaceRootEventBatchForwardError::GlobalAuthorizationFailed => {
+            SanitizedDocumentRootEventForwardError::StaleFrame
+        }
+        EguiTextCommandSurfaceRootEventBatchForwardError::Forwarder(error) => match error {
+            RootEventForwarderBridgeError::InconsistentTabEventBatch => {
+                SanitizedDocumentRootEventForwardError::InconsistentTabEventBatch
+            }
+            RootEventForwarderBridgeError::InconsistentSearchEventBatch => {
+                SanitizedDocumentRootEventForwardError::InconsistentSearchEventBatch
+            }
+            RootEventForwarderBridgeError::InconsistentCommandEventBatch => {
+                SanitizedDocumentRootEventForwardError::InconsistentCommandEventBatch
+            }
+            RootEventForwarderBridgeError::InconsistentContextMenuEventBatch => {
+                SanitizedDocumentRootEventForwardError::InconsistentContextMenuEventBatch
+            }
+            RootEventForwarderBridgeError::Forwarder(error) => {
+                SanitizedDocumentRootEventForwardError::Forwarder(error)
+            }
+        },
+    }
 }
 
 impl<Forwarder> KucRootEventBatchForwarder for RootEventForwarderBridge<'_, Forwarder>
@@ -192,20 +199,12 @@ where
             .borrow_mut()
             .take()
             .ok_or(RootEventForwarderBridgeError::InconsistentContextMenuEventBatch)?;
-        for event in &tab_closed_events {
-            event.read_for_transport();
-        }
-        for event in &search_events {
-            event.read_for_transport();
-        }
-        self.tab_event_count = tab_closed_events.len();
-        self.tab_event_fingerprint = tab_event_fingerprint(&tab_closed_events);
-        self.search_event_count = search_events.len();
-        self.search_event_fingerprint = search_event_fingerprint(&search_events);
-        self.command_event_count = command_events.len();
-        self.command_event_fingerprint = command_event_fingerprint(&command_events);
-        self.context_menu_event_count = context_menu_events.len();
-        self.context_menu_event_fingerprint = context_menu_event_fingerprint(&context_menu_events);
+        self.record_event_fingerprints(
+            &tab_closed_events,
+            &search_events,
+            &command_events,
+            &context_menu_events,
+        );
         let effect_batch = KucOpaqueHostEffectBatch::from_handler(move || {
             for mut event in command_events {
                 event.invoke_once().map_err(|_| KucOpaqueHostEffectError)?;
@@ -226,6 +225,31 @@ where
         self.forwarder
             .forward_sanitized_document_root_event(transport)
             .map_err(RootEventForwarderBridgeError::Forwarder)
+    }
+}
+
+impl<F> RootEventForwarderBridge<'_, F> {
+    fn record_event_fingerprints(
+        &mut self,
+        tab_closed_events: &[SanitizedTabProjectionClosedEvent],
+        search_events: &[SanitizedSearchEventTransport],
+        command_events: &[SanitizedCommandActivationTransport],
+        context_menu_events: &[SanitizedContextMenuActivationTransport],
+    ) {
+        for event in tab_closed_events {
+            event.read_for_transport();
+        }
+        for event in search_events {
+            event.read_for_transport();
+        }
+        self.tab_event_count = tab_closed_events.len();
+        self.tab_event_fingerprint = tab_event_fingerprint(tab_closed_events);
+        self.search_event_count = search_events.len();
+        self.search_event_fingerprint = search_event_fingerprint(search_events);
+        self.command_event_count = command_events.len();
+        self.command_event_fingerprint = command_event_fingerprint(command_events);
+        self.context_menu_event_count = context_menu_events.len();
+        self.context_menu_event_fingerprint = context_menu_event_fingerprint(context_menu_events);
     }
 }
 

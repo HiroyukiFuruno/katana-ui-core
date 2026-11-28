@@ -13,6 +13,42 @@ impl SelectionDialogRetainedState {
         events: &mut Vec<SelectionDialogEvent>,
     ) -> Result<(), String> {
         let allowed = !self.lease.disabled && !self.lease.readonly && files.failure.is_none();
+        self.file_failure(ui, files, style, operations, events)?;
+        let candidates = files
+            .items
+            .iter()
+            .filter(|item| !item.disabled && (item.selectable || item.navigable))
+            .map(|item| item.target.clone())
+            .collect::<Vec<_>>();
+        let keyboard_selected = self.navigate_rows(ui, &candidates, allowed);
+        let keyboard_focus_id = self.file_rows(
+            ui,
+            files,
+            allowed,
+            keyboard_selected.as_ref(),
+            style,
+            operations,
+            events,
+        )?;
+        self.file_selection_control(ui, files, allowed, style, operations, events)?;
+        if let Some(id) = keyboard_focus_id {
+            ui.memory_mut(|memory| {
+                memory.request_focus(id);
+                /* WHY: 行移動をこの一覧で消費するため、egui の方向キー移動で Cancel に戻さない。 */
+                memory.move_focus(egui::FocusDirection::None);
+            });
+        }
+        Ok(())
+    }
+
+    fn file_failure(
+        &mut self,
+        ui: &mut egui::Ui,
+        files: &FileSelectionProjection,
+        style: &TextCommandSurfaceStyle,
+        operations: &mut Vec<TextSurfacePaintOperation>,
+        events: &mut Vec<SelectionDialogEvent>,
+    ) -> Result<(), String> {
         if let Some(message) = &files.failure {
             self.painter.label(
                 ui,
@@ -34,13 +70,19 @@ impl SelectionDialogRetainedState {
                 self.failure_reported = true;
             }
         }
-        let candidates = files
-            .items
-            .iter()
-            .filter(|item| !item.disabled && (item.selectable || item.navigable))
-            .map(|item| item.target.clone())
-            .collect::<Vec<_>>();
-        let keyboard_selected = self.navigate_rows(ui, &candidates, allowed);
+        Ok(())
+    }
+
+    fn file_rows(
+        &mut self,
+        ui: &mut egui::Ui,
+        files: &FileSelectionProjection,
+        allowed: bool,
+        keyboard_selected: Option<&KucDialogTarget>,
+        style: &TextCommandSurfaceStyle,
+        operations: &mut Vec<TextSurfacePaintOperation>,
+        events: &mut Vec<SelectionDialogEvent>,
+    ) -> Result<Option<egui::Id>, String> {
         let mut keyboard_focus_id = None;
         for item in &files.items {
             let enabled = allowed && !item.disabled && (item.selectable || item.navigable);
@@ -56,7 +98,7 @@ impl SelectionDialogRetainedState {
                 style,
                 operations,
             )?;
-            if keyboard_selected.as_ref() == Some(&item.target) {
+            if keyboard_selected == Some(&item.target) {
                 response.request_focus();
                 keyboard_focus_id = Some(response.id);
                 response.scroll_to_me(Some(egui::Align::Center));
@@ -81,6 +123,18 @@ impl SelectionDialogRetainedState {
                 }
             }
         }
+        Ok(keyboard_focus_id)
+    }
+
+    fn file_selection_control(
+        &mut self,
+        ui: &mut egui::Ui,
+        files: &FileSelectionProjection,
+        allowed: bool,
+        style: &TextCommandSurfaceStyle,
+        operations: &mut Vec<TextSurfacePaintOperation>,
+        events: &mut Vec<SelectionDialogEvent>,
+    ) -> Result<(), String> {
         let selected = files.items.iter().find(|item| {
             self.selected.as_ref() == Some(&item.target) && item.selectable && !item.disabled
         });
@@ -107,13 +161,6 @@ impl SelectionDialogRetainedState {
                 },
             );
             self.lease.open = false;
-        }
-        if let Some(id) = keyboard_focus_id {
-            ui.memory_mut(|memory| {
-                memory.request_focus(id);
-                /* WHY: 行移動をこの一覧で消費するため、egui の方向キー移動で Cancel に戻さない。 */
-                memory.move_focus(egui::FocusDirection::None);
-            });
         }
         Ok(())
     }

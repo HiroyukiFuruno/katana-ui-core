@@ -1,6 +1,6 @@
-use super::super::execution::interaction_error;
+use super::super::execution_frame::interaction_error;
 #[cfg(target_os = "linux")]
-use super::super::execution::{forward_stage_events, show_frame};
+use super::super::execution_frame::{forward_stage_events, show_frame};
 use super::super::support::{map_root_error, sha256};
 use super::super::text_interactions::{ensure_record_changed, ensure_scroll_changed};
 use super::super::unicode_evidence::{
@@ -12,12 +12,252 @@ use super::{binding, binding_from_encoder_with_interaction, complete_bindings, t
 use super::{binding_from_encoder, complete_semantic_bindings};
 use crate::egui::text_command_surface::EguiTextCommandSurfaceRootFactoryError;
 use crate::egui::text_command_surface::{
-    EguiTextCommandSurfaceHostProjectionEncoder, KucUnicodeColorGlyphEvidenceError,
-    KucUnicodeColorGlyphEvidenceOptions, TextCommandSurfaceStyle,
+    EguiTextCommandSurfaceHostProjectionEncoder, FullTextCommandSurfaceScenarioSession,
+    KucUnicodeColorGlyphEvidenceError, KucUnicodeColorGlyphEvidenceOptions,
+    TextCommandSurfaceStyle,
 };
 
 #[cfg(target_os = "linux")]
 const SHA256_HEX_LENGTH: usize = 64;
+
+fn consecutive_search_lease_bindings() -> Vec<ConsumerArtifactStageBinding> {
+    let session = FullTextCommandSurfaceScenarioSession::new_consumer_artifact();
+    [
+        session.retain_lease().expect("initial search lease"),
+        session.synchronize_lease().expect("next search lease"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, lease)| {
+        ConsumerArtifactStageBinding::from_host_projection_lease(
+            ConsumerArtifactLeafId::new(format!("search-lease-{index}")).expect("leaf"),
+            "search",
+            GenericInteractionClass::Search,
+            GenericEffectClass::NoHostEffect,
+            lease,
+        )
+    })
+    .collect()
+}
+
+#[test]
+fn issuer_v2_accepts_preissued_consecutive_search_leases() {
+    let plan = ConsumerArtifactPlanIssuer::new()
+        .issue_v2(ConsumerArtifactPlanV2::new(
+            1,
+            consecutive_search_lease_bindings(),
+        ))
+        .expect("consecutive search lease plan");
+
+    assert_eq!(plan.remaining_stage_count(), 2);
+}
+
+#[test]
+fn issuer_rejects_search_navigation_on_a_non_search_stage() {
+    let binding =
+        binding("not-search", 1).search_navigation_key(ConsumerArtifactSearchNavigationKey::Enter);
+    assert!(matches!(
+        ConsumerArtifactPlanIssuer::new().issue_v2(ConsumerArtifactPlanV2::new(1, vec![binding])),
+        Err(ConsumerArtifactPlanError::SearchNavigationRequiresSearchStage)
+    ));
+}
+
+#[test]
+fn issuer_rejects_a_clipboard_class_without_its_typed_operation_binding() {
+    let binding = binding_from_encoder_with_interaction(
+        "missing-clipboard-operation",
+        1,
+        b"clipboard-target".to_vec(),
+        GenericInteractionClass::Clipboard,
+    );
+    assert!(matches!(
+        ConsumerArtifactPlanIssuer::new().issue_v2(ConsumerArtifactPlanV2::new(1, vec![binding])),
+        Err(ConsumerArtifactPlanError::UnsupportedClipboardBinding)
+    ));
+}
+
+#[cfg(target_os = "linux")]
+fn clipboard_bindings() -> Vec<ConsumerArtifactStageBinding> {
+    let session = FullTextCommandSurfaceScenarioSession::new_consumer_artifact();
+    let leases = [
+        session.retain_lease().expect("initial clipboard lease"),
+        session.synchronize_lease().expect("cut clipboard lease"),
+        session.synchronize_lease().expect("paste clipboard lease"),
+    ];
+    [
+        ConsumerArtifactClipboardOperation::Copy,
+        ConsumerArtifactClipboardOperation::Cut,
+        ConsumerArtifactClipboardOperation::Paste,
+    ]
+    .into_iter()
+    .zip(leases)
+    .enumerate()
+    .map(|(index, (operation, lease))| {
+        ConsumerArtifactStageBinding::clipboard_from_host_projection_lease(
+            ConsumerArtifactLeafId::new(format!("clipboard-stage-{index}")).expect("leaf"),
+            operation,
+            GenericEffectClass::NoHostEffect,
+            lease,
+        )
+    })
+    .collect()
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+struct ClipboardFixture {
+    delivered: Vec<ConsumerArtifactClipboardOperation>,
+    writes: usize,
+}
+
+#[cfg(target_os = "linux")]
+impl ConsumerArtifactClipboardPort for ClipboardFixture {
+    fn deliver(
+        &mut self,
+        request: ConsumerArtifactClipboardRequest,
+    ) -> Result<ConsumerArtifactClipboardResponse, ConsumerArtifactClipboardPortError> {
+        self.delivered.push(request.operation());
+        match request.operation() {
+            ConsumerArtifactClipboardOperation::Copy | ConsumerArtifactClipboardOperation::Cut => {
+                self.writes += 1;
+                Ok(ConsumerArtifactClipboardResponse::acknowledged(&request))
+            }
+            ConsumerArtifactClipboardOperation::Paste => Ok(
+                ConsumerArtifactClipboardResponse::paste(&request, "host-owned paste"),
+            ),
+        }
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn clipboard_stages_execute_real_raw_input_and_publish_one_shot_receipts() {
+    let mut plan = ConsumerArtifactPlanIssuer::new()
+        .issue_v2(ConsumerArtifactPlanV2::new(1, clipboard_bindings()))
+        .expect("clipboard plan");
+    let context = egui::Context::default();
+    let output_dir = temp_dir("clipboard-stages");
+    let mut host = ClipboardFixture::default();
+
+    let copy = plan
+        .execute_next_with_clipboard_port(&context, &output_dir, &mut host)
+        .expect("copy stage");
+    let cut = plan
+        .execute_next_with_clipboard_port(&context, &output_dir, &mut host)
+        .expect("cut stage");
+    let paste = plan
+        .execute_next_with_clipboard_port(&context, &output_dir, &mut host)
+        .expect("paste stage");
+
+    assert!(copy.clipboard_receipt().is_some_and(|receipt| {
+        receipt.operation() == ConsumerArtifactClipboardOperation::Copy
+            && !receipt.document_changed()
+    }));
+    assert!(cut.clipboard_receipt().is_some_and(|receipt| {
+        receipt.operation() == ConsumerArtifactClipboardOperation::Cut && receipt.document_changed()
+    }));
+    assert!(paste.clipboard_receipt().is_some_and(|receipt| {
+        receipt.operation() == ConsumerArtifactClipboardOperation::Paste
+            && receipt.document_changed()
+    }));
+    assert_eq!(
+        host.delivered,
+        vec![
+            ConsumerArtifactClipboardOperation::Copy,
+            ConsumerArtifactClipboardOperation::Cut,
+            ConsumerArtifactClipboardOperation::Paste,
+        ]
+    );
+    assert_eq!(host.writes, 2);
+    assert_eq!(plan.remaining_stage_count(), 0);
+
+    let receipt = copy.into_forwarding_receipt();
+    assert_eq!(plan.consume_forwarding_receipt_once(receipt), Ok(()));
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+struct StaleClipboardFixture {
+    first: Option<ConsumerArtifactClipboardRequest>,
+}
+
+#[cfg(target_os = "linux")]
+impl ConsumerArtifactClipboardPort for StaleClipboardFixture {
+    fn deliver(
+        &mut self,
+        request: ConsumerArtifactClipboardRequest,
+    ) -> Result<ConsumerArtifactClipboardResponse, ConsumerArtifactClipboardPortError> {
+        if let Some(first) = &self.first {
+            return Ok(ConsumerArtifactClipboardResponse::acknowledged(first));
+        }
+        self.first = Some(request.clone());
+        Ok(ConsumerArtifactClipboardResponse::acknowledged(&request))
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn clipboard_stage_rejects_a_stale_or_reused_host_response() {
+    let mut plan = ConsumerArtifactPlanIssuer::new()
+        .issue_v2(ConsumerArtifactPlanV2::new(
+            1,
+            clipboard_bindings().into_iter().take(2).collect(),
+        ))
+        .expect("clipboard plan");
+    let context = egui::Context::default();
+    let output_dir = temp_dir("clipboard-stale-response");
+    let mut host = StaleClipboardFixture::default();
+
+    plan.execute_next_with_clipboard_port(&context, &output_dir, &mut host)
+        .expect("first response is current");
+    assert!(matches!(
+        plan.execute_next_with_clipboard_port(&context, &output_dir, &mut host),
+        Err(ConsumerArtifactPlanError::StaleClipboardResponse)
+    ));
+}
+
+#[cfg(target_os = "linux")]
+struct RejectingClipboardFixture;
+
+#[cfg(target_os = "linux")]
+impl ConsumerArtifactClipboardPort for RejectingClipboardFixture {
+    fn deliver(
+        &mut self,
+        request: ConsumerArtifactClipboardRequest,
+    ) -> Result<ConsumerArtifactClipboardResponse, ConsumerArtifactClipboardPortError> {
+        assert_eq!(
+            request.operation(),
+            ConsumerArtifactClipboardOperation::Copy
+        );
+        assert!(request.selection_end() >= request.selection_start());
+        assert_eq!(request.root_revision(), 1);
+        assert_eq!(request.leaf().as_str(), "clipboard-stage-0");
+        Err(ConsumerArtifactClipboardPortError::rejected(
+            "host policy rejected clipboard copy",
+        ))
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn clipboard_stage_surfaces_a_typed_host_rejection_without_mutating_the_plan() {
+    let mut plan = ConsumerArtifactPlanIssuer::new()
+        .issue_v2(ConsumerArtifactPlanV2::new(
+            1,
+            clipboard_bindings().into_iter().take(1).collect(),
+        ))
+        .expect("clipboard plan");
+    let context = egui::Context::default();
+    let output_dir = temp_dir("clipboard-port-rejection");
+    let mut host = RejectingClipboardFixture;
+
+    assert!(matches!(
+        plan.execute_next_with_clipboard_port(&context, &output_dir, &mut host),
+        Err(ConsumerArtifactPlanError::ClipboardPort(message))
+            if message == "host policy rejected clipboard copy"
+    ));
+    assert_eq!(plan.remaining_stage_count(), 1);
+}
 
 #[cfg(target_os = "linux")]
 fn assert_stage_evidence(
@@ -49,6 +289,50 @@ fn assert_stage_evidence(
             .join(format!("{stage_id}.unicode-evidence.json"))
             .is_file()
     );
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn v2_plan_reopens_search_for_a_second_preissued_lease() {
+    let mut plan = ConsumerArtifactPlanIssuer::new()
+        .issue_v2(ConsumerArtifactPlanV2::new(
+            1,
+            consecutive_search_lease_bindings(),
+        ))
+        .expect("consecutive search lease plan");
+    let context = egui::Context::default();
+    let output_dir = temp_dir("consecutive-search-leases");
+
+    let first = plan
+        .execute_next(&context, output_dir.as_path())
+        .expect("first search stage");
+    assert_stage_evidence(
+        &first,
+        output_dir.as_path(),
+        "consumer-stage-0000",
+        "search-lease-0",
+        1,
+    );
+    assert_eq!(
+        plan.consume_forwarding_receipt_once(first.into_forwarding_receipt()),
+        Ok(())
+    );
+
+    let second = plan
+        .execute_next(&context, output_dir.as_path())
+        .expect("second search stage reopens the retained search strip");
+    assert_stage_evidence(
+        &second,
+        output_dir.as_path(),
+        "consumer-stage-0001",
+        "search-lease-1",
+        2,
+    );
+    assert_eq!(
+        plan.consume_forwarding_receipt_once(second.into_forwarding_receipt()),
+        Ok(())
+    );
+    assert_eq!(plan.remaining_stage_count(), 0);
 }
 
 #[test]
@@ -269,6 +553,7 @@ fn issued_plan_records_a_successful_receipt_without_a_platform_raster() {
         accesskit_snapshot_hash: String::from("accesskit"),
         unicode_evidence_hash: String::from("unicode"),
         unicode_evidence_json: Vec::new(),
+        clipboard_receipt: None,
         receipt: ConsumerArtifactForwardingReceipt {
             leaf,
             stage_id: String::from("consumer-stage-0000"),

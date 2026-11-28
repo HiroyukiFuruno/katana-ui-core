@@ -99,54 +99,82 @@ fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLO
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {
     [
-        TextSpec::new(
-            SHORTCUT_X + TEXT_X_OFFSET,
-            SHORTCUT_Y + TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            modifier_label(scenario),
-        ),
-        TextSpec::new(
-            SHORTCUT_X + KEY_GAP + TEXT_X_OFFSET,
-            SHORTCUT_Y + TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.text,
-            "K",
-        ),
-        TextSpec::new(
-            SEP_X + m::PX_6,
-            SHORTCUT_Y + TEXT_Y_OFFSET,
-            m::FONT_8,
-            palette.muted,
-            separator_label(scenario),
-        ),
-        TextSpec::new(
-            LABEL_X,
-            LABEL_Y,
-            m::FONT_8,
-            palette.muted,
-            platform_label(scenario),
-        ),
-        TextSpec::new(
-            SURFACE_TOKEN_X + TEXT_X_OFFSET,
-            SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            "surface token",
-        ),
-        TextSpec::new(
-            STATUS_X + TEXT_X_OFFSET,
-            STATUS_Y + STATUS_TEXT_Y_OFFSET,
-            m::FONT_7,
-            palette.muted,
-            status_label(scenario),
-        ),
-        TextSpec::new(
-            LABEL_X,
-            LABEL_Y + m::PX_16,
-            m::FONT_7,
-            palette.muted,
-            "Open command palette",
-        ),
+        modifier_spec(palette, scenario),
+        key_spec(palette),
+        separator_spec(palette, scenario),
+        platform_spec(palette, scenario),
+        surface_token_spec(palette),
+        status_spec(palette, scenario),
+        description_spec(palette),
     ]
+}
+
+fn modifier_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        SHORTCUT_X + TEXT_X_OFFSET,
+        SHORTCUT_Y + TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        modifier_label(scenario),
+    )
+}
+
+fn key_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SHORTCUT_X + KEY_GAP + TEXT_X_OFFSET,
+        SHORTCUT_Y + TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.text,
+        "K",
+    )
+}
+
+fn separator_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        SEP_X + m::PX_6,
+        SHORTCUT_Y + TEXT_Y_OFFSET,
+        m::FONT_8,
+        palette.muted,
+        separator_label(scenario),
+    )
+}
+
+fn platform_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        LABEL_X,
+        LABEL_Y,
+        m::FONT_8,
+        palette.muted,
+        platform_label(scenario),
+    )
+}
+
+fn surface_token_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        SURFACE_TOKEN_X + TEXT_X_OFFSET,
+        SURFACE_TOKEN_Y + TOKEN_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        "surface token",
+    )
+}
+
+fn status_spec(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> TextSpec {
+    TextSpec::new(
+        STATUS_X + TEXT_X_OFFSET,
+        STATUS_Y + STATUS_TEXT_Y_OFFSET,
+        m::FONT_7,
+        palette.muted,
+        status_label(scenario),
+    )
+}
+
+fn description_spec(palette: &VisualPalette) -> TextSpec {
+    TextSpec::new(
+        LABEL_X,
+        LABEL_Y + m::PX_16,
+        m::FONT_7,
+        palette.muted,
+        "Open command palette",
+    )
 }

@@ -1,6 +1,9 @@
 use super::action::UiAction;
 use super::action_name::value_name;
 use crate::render_model::UiStateId;
+#[cfg(test)]
+#[path = "action_accessors_tests.rs"]
+mod action_accessors_tests;
 
 impl UiAction {
     #[must_use]
@@ -54,6 +57,10 @@ impl UiAction {
 
     #[must_use]
     pub fn name(&self) -> &'static str {
+        self.tab_name().unwrap_or_else(|| self.non_tab_name())
+    }
+
+    fn non_tab_name(&self) -> &'static str {
         match self {
             Self::Press { source, .. } => source.press_name(),
             Self::SetFocus { focused, .. } => focus_name(*focused),
@@ -85,6 +92,12 @@ impl UiAction {
             Self::SplitPaneResetRatio { .. } => "split_pane_reset_ratio",
             Self::SplitPaneStartResize { .. } => "split_pane_start_resize",
             Self::SplitPaneEndResize { .. } => "split_pane_end_resize",
+            _ => "tab_action",
+        }
+    }
+
+    fn tab_name(&self) -> Option<&'static str> {
+        Some(match self {
             Self::TabSelect { .. } => "tab_select",
             Self::TabAdd { .. } => "tab_add",
             Self::TabClose { .. } => "tab_close",
@@ -115,7 +128,8 @@ impl UiAction {
             Self::TabUngroup { .. } => "tab_ungroup",
             Self::TabCloseGroup { .. } => "tab_close_group",
             Self::TabToggleGroupCollapse { .. } => "tab_toggle_group_collapse",
-        }
+            _ => return None,
+        })
     }
 
     #[must_use]

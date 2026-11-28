@@ -1,14 +1,3 @@
-/// An opaque KUC-owned frame in the full-surface motion catalogue.
-#[derive(Clone)]
-pub struct FullTextCommandSurfaceMotionFrame {
-    scenario_id: FullTextCommandSurfaceScenarioId,
-    stage: FullTextCommandSurfaceRawInputStage,
-    provenance_id: String,
-    selection_transition: SelectionMotionTransition,
-    find_transition: FindMotionTransition,
-    dropdown_transition: DropdownMotionTransition,
-}
-
 impl FullTextCommandSurfaceMotionFrame {
     /// Returns the KUC-owned scenario identity required to retain the matching root lease.
     #[must_use]
@@ -44,41 +33,8 @@ impl FullTextCommandSurfaceMotionFrame {
         locator: &KucInteractionLocator,
         continuation: &mut Option<KucOpaqueMotionContinuation>,
     ) -> Result<(), FullTextCommandSurfaceMotionPlanError> {
-        match self.dropdown_transition {
-            DropdownMotionTransition::None => {}
-            transition
-            @ (DropdownMotionTransition::BeginTrigger
-            | DropdownMotionTransition::BeginItem) => {
-                if continuation.is_some() {
-                    return Err(FullTextCommandSurfaceMotionPlanError::UnexpectedContinuation);
-                }
-                let selector = if matches!(transition, DropdownMotionTransition::BeginTrigger) {
-                    KucInteractionSelector::new(
-                        "kuc.rich.block-code",
-                        KucInteractionActionClass::DropdownTrigger,
-                    )
-                } else {
-                    KucInteractionSelector::new(
-                        "kuc.generic-language-00",
-                        KucInteractionActionClass::DropdownItem,
-                    )
-                };
-                *continuation = Some(KucOpaqueMotionContinuation::click(
-                    locator
-                        .begin_click(selector)
-                        .map_err(FullTextCommandSurfaceMotionPlanError::Dropdown)?,
-                ));
-                return Ok(());
-            }
-            DropdownMotionTransition::Advance => {
-                let current = continuation
-                    .take()
-                    .ok_or(FullTextCommandSurfaceMotionPlanError::MissingContinuation)?;
-                *continuation = current
-                    .advance(locator)
-                    .map_err(FullTextCommandSurfaceMotionPlanError::Continuation)?;
-                return Ok(());
-            }
+        if self.capture_dropdown_continuation(locator, continuation)? {
+            return Ok(());
         }
         match (self.selection_transition, self.find_transition) {
             (SelectionMotionTransition::None, FindMotionTransition::None) => {
@@ -120,6 +76,49 @@ impl FullTextCommandSurfaceMotionFrame {
         Ok(())
     }
 
+    fn capture_dropdown_continuation(
+        &self,
+        locator: &KucInteractionLocator,
+        continuation: &mut Option<KucOpaqueMotionContinuation>,
+    ) -> Result<bool, FullTextCommandSurfaceMotionPlanError> {
+        match self.dropdown_transition {
+            DropdownMotionTransition::None => {}
+            transition @ (DropdownMotionTransition::BeginTrigger
+            | DropdownMotionTransition::BeginItem) => {
+                if continuation.is_some() {
+                    return Err(FullTextCommandSurfaceMotionPlanError::UnexpectedContinuation);
+                }
+                let selector = if matches!(transition, DropdownMotionTransition::BeginTrigger) {
+                    KucInteractionSelector::new(
+                        "kuc.rich.block-code",
+                        KucInteractionActionClass::DropdownTrigger,
+                    )
+                } else {
+                    KucInteractionSelector::new(
+                        "kuc.generic-language-00",
+                        KucInteractionActionClass::DropdownItem,
+                    )
+                };
+                *continuation = Some(KucOpaqueMotionContinuation::click(
+                    locator
+                        .begin_click(selector)
+                        .map_err(FullTextCommandSurfaceMotionPlanError::Dropdown)?,
+                ));
+                return Ok(true);
+            }
+            DropdownMotionTransition::Advance => {
+                let current = continuation
+                    .take()
+                    .ok_or(FullTextCommandSurfaceMotionPlanError::MissingContinuation)?;
+                *continuation = current
+                    .advance(locator)
+                    .map_err(FullTextCommandSurfaceMotionPlanError::Continuation)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Returns the stable KUC-issued provenance for artifact manifests.
     #[must_use]
     pub fn provenance_id(&self) -> &str {
@@ -142,12 +141,6 @@ impl std::fmt::Debug for FullTextCommandSurfaceMotionFrame {
             .field("event_count", &self.event_count())
             .finish()
     }
-}
-
-/// A complete KUC-owned motion catalogue for the generic full-surface root.
-#[derive(Debug)]
-pub struct FullTextCommandSurfaceMotionPlan {
-    frames: Vec<FullTextCommandSurfaceMotionFrame>,
 }
 
 impl FullTextCommandSurfaceMotionPlan {
@@ -203,19 +196,6 @@ impl FullTextCommandSurfaceMotionPlan {
     pub fn frames(&self) -> &[FullTextCommandSurfaceMotionFrame] {
         &self.frames
     }
-}
-
-/// Errors while issuing a KUC-owned motion plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FullTextCommandSurfaceMotionPlanError {
-    IncompleteCatalogue { requested: usize, minimum: usize },
-    MissingContinuation,
-    UnexpectedContinuation,
-    InvalidTransition,
-    Selection(KucTextSelectionContinuationError),
-    Search(KucSearchTraceContinuationError),
-    Dropdown(KucInteractionLocatorError),
-    Continuation(KucOpaqueMotionContinuationError),
 }
 
 impl std::fmt::Display for FullTextCommandSurfaceMotionPlanError {

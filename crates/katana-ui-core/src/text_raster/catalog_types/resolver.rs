@@ -2,8 +2,11 @@ use super::policy::PlatformFontCatalogPolicy;
 use super::resolver_types::{
     PlatformColorEmojiAvailability, PlatformColorEmojiError, PlatformColorEmojiFaceRecord,
     PlatformColorEmojiUnavailableReason, PlatformEmojiFontLoadError, PlatformEmojiFontLoader,
+    PlatformEmojiFontObservation,
 };
-use super::types::{PlatformFontCatalogFingerprint, PlatformFontProfile};
+use super::types::{
+    PlatformEmojiFontCandidate, PlatformFontCatalogFingerprint, PlatformFontProfile,
+};
 
 pub struct PlatformColorEmojiFaceResolver;
 
@@ -35,71 +38,86 @@ impl PlatformColorEmojiFaceResolver {
             );
         }
 
-        let mut missing_candidates = Vec::new();
-        let mut last_error = None;
-        for candidate in &policy.emoji_candidates {
-            match loader.load(candidate) {
-                Ok(observation) => {
-                    if policy.platform_profile == PlatformFontProfile::Linux
-                        && candidate.expected_raw_file_sha256.is_none()
-                    {
-                        last_error = Some(PlatformColorEmojiError::MissingExpectedHash {
-                            source_file_path: candidate.source_file_path.clone(),
-                            platform_profile: policy.platform_profile,
-                        });
-                        continue;
-                    }
-                    if let Some(expected) = candidate.expected_raw_file_sha256
-                        && expected != observation.raw_file_sha256
-                    {
-                        last_error = Some(PlatformColorEmojiError::HashMismatch {
-                            source_file_path: candidate.source_file_path.clone(),
-                            expected,
-                            actual: observation.raw_file_sha256,
-                        });
-                        continue;
-                    }
-                    if candidate.expected_family != observation.actual_family {
-                        last_error = Some(PlatformColorEmojiError::FamilyMismatch {
-                            source_file_path: candidate.source_file_path.clone(),
-                            expected: candidate.expected_family.clone(),
-                            actual: observation.actual_family,
-                        });
-                        continue;
-                    }
-                    return PlatformColorEmojiFaceRecord {
-                        platform_profile: policy.platform_profile,
-                        family_identity: candidate.expected_family.clone(),
-                        source_file_path: Some(observation.source_file_path),
-                        raw_file_sha256: Some(observation.raw_file_sha256),
-                        catalog_fingerprint: fingerprint,
-                        availability: PlatformColorEmojiAvailability::Resolved,
-                    };
-                }
-                Err(PlatformEmojiFontLoadError::Missing { source_file_path }) => {
-                    missing_candidates.push(source_file_path);
-                }
-                Err(error) => {
-                    last_error = Some(PlatformColorEmojiError::CandidateLoad {
-                        source_file_path: candidate.source_file_path.clone(),
-                        error,
-                    });
-                }
+        resolve_candidates(policy, loader, expected_family, fingerprint)
+    }
+}
+
+fn resolve_candidates<L: PlatformEmojiFontLoader>(
+    policy: &PlatformFontCatalogPolicy,
+    loader: &mut L,
+    expected_family: String,
+    fingerprint: PlatformFontCatalogFingerprint,
+) -> PlatformColorEmojiFaceRecord {
+    let mut missing_candidates = Vec::new();
+    let mut last_error = None;
+    for candidate in &policy.emoji_candidates {
+        match loader.load(candidate) {
+            Ok(observation) => match resolved_record(policy, candidate, observation, fingerprint) {
+                Ok(record) => return record,
+                Err(error) => last_error = Some(error),
+            },
+            Err(PlatformEmojiFontLoadError::Missing { source_file_path }) => {
+                missing_candidates.push(source_file_path);
+            }
+            Err(error) => {
+                last_error = Some(PlatformColorEmojiError::CandidateLoad {
+                    source_file_path: candidate.source_file_path.clone(),
+                    error,
+                });
             }
         }
-
-        if let Some(error) = last_error {
-            return error_record(policy, expected_family, fingerprint, error);
-        }
-        unavailable_record(
-            policy,
-            expected_family,
-            fingerprint,
-            PlatformColorEmojiUnavailableReason::MissingCandidates {
-                source_file_paths: missing_candidates,
-            },
-        )
     }
+    if let Some(error) = last_error {
+        return error_record(policy, expected_family, fingerprint, error);
+    }
+    unavailable_record(
+        policy,
+        expected_family,
+        fingerprint,
+        PlatformColorEmojiUnavailableReason::MissingCandidates {
+            source_file_paths: missing_candidates,
+        },
+    )
+}
+
+fn resolved_record(
+    policy: &PlatformFontCatalogPolicy,
+    candidate: &PlatformEmojiFontCandidate,
+    observation: PlatformEmojiFontObservation,
+    fingerprint: PlatformFontCatalogFingerprint,
+) -> Result<PlatformColorEmojiFaceRecord, PlatformColorEmojiError> {
+    if policy.platform_profile == PlatformFontProfile::Linux
+        && candidate.expected_raw_file_sha256.is_none()
+    {
+        return Err(PlatformColorEmojiError::MissingExpectedHash {
+            source_file_path: candidate.source_file_path.clone(),
+            platform_profile: policy.platform_profile,
+        });
+    }
+    if let Some(expected) = candidate.expected_raw_file_sha256
+        && expected != observation.raw_file_sha256
+    {
+        return Err(PlatformColorEmojiError::HashMismatch {
+            source_file_path: candidate.source_file_path.clone(),
+            expected,
+            actual: observation.raw_file_sha256,
+        });
+    }
+    if candidate.expected_family != observation.actual_family {
+        return Err(PlatformColorEmojiError::FamilyMismatch {
+            source_file_path: candidate.source_file_path.clone(),
+            expected: candidate.expected_family.clone(),
+            actual: observation.actual_family,
+        });
+    }
+    Ok(PlatformColorEmojiFaceRecord {
+        platform_profile: policy.platform_profile,
+        family_identity: candidate.expected_family.clone(),
+        source_file_path: Some(observation.source_file_path),
+        raw_file_sha256: Some(observation.raw_file_sha256),
+        catalog_fingerprint: fingerprint,
+        availability: PlatformColorEmojiAvailability::Resolved,
+    })
 }
 
 fn unavailable_record(

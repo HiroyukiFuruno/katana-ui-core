@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import shlex
@@ -16,6 +17,103 @@ STRICT_COVERAGE = REPO / "scripts/run-strict-coverage.sh"
 
 
 class CoverageCiStorageTests(unittest.TestCase):
+    def test_host_debug_storage_budget_does_not_change_container_coverage_profile(self) -> None:
+        for workflow in (RELEASE_PREFLIGHT, REPO / ".github/workflows/release.yml"):
+            source = workflow.read_text()
+            self.assertIn("CARGO_PROFILE_DEV_DEBUG: line-tables-only", source)
+            self.assertIn("CARGO_PROFILE_TEST_DEBUG: line-tables-only", source)
+        container = (REPO / "scripts/coverage/run-container.sh").read_text()
+        self.assertNotIn("--env CARGO_PROFILE_DEV_DEBUG", container)
+        self.assertNotIn("--env CARGO_PROFILE_TEST_DEBUG", container)
+        self.assertIn("export CARGO_PROFILE_TEST_OPT_LEVEL=0", STRICT_COVERAGE.read_text())
+        self.assertIn(
+            '{{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh',
+            (REPO / "Justfile").read_text(),
+        )
+
+    def test_github_hosted_cleanup_removes_only_fixture_target(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = (Path(directory) / "fixture-repository").resolve()
+            source = fixture / "src"
+            evidence = fixture / "evidence"
+            source.mkdir(parents=True)
+            evidence.mkdir()
+            (fixture / "Cargo.toml").write_text(
+                "[package]\nname = \"cleanup-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+                encoding="utf-8",
+            )
+            (source / "lib.rs").write_text("pub fn fixture() {}\n", encoding="utf-8")
+            (evidence / "release-check.txt").write_text("keep this evidence\n", encoding="utf-8")
+            (fixture / "outside-target.txt").write_text("keep this source-adjacent file\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "init", "--quiet", str(fixture)], check=True,
+                capture_output=True, text=True,
+            )
+            subprocess.run(
+                ["cargo", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")],
+                check=True, capture_output=True, text=True,
+            )
+            target = fixture / "target" / "debug" / "build" / "egui"
+            target.mkdir(parents=True)
+            (target / "libegui.rlib").write_bytes(b"stale build artifact")
+
+            environment = dict(os.environ)
+            for name in ("CARGO_TARGET_DIR", "GITHUB_WORKSPACE", "RUNNER_OS", "RUNNER_ENVIRONMENT", "GITHUB_ACTIONS"):
+                environment.pop(name, None)
+            environment.update(
+                KUC_COVERAGE_EPHEMERAL_CLEANUP="1",
+                GITHUB_ACTIONS="true",
+                RUNNER_ENVIRONMENT="github-hosted",
+                RUNNER_OS="Linux",
+                GITHUB_WORKSPACE=str(fixture),
+            )
+            result = subprocess.run(
+                ["bash", str(SCRIPT), str(fixture)], cwd=fixture,
+                env=environment, capture_output=True, text=True, check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((fixture / "target").exists(), result.stdout)
+            self.assertTrue((fixture / "Cargo.toml").is_file())
+            self.assertTrue((source / "lib.rs").is_file())
+            self.assertEqual((evidence / "release-check.txt").read_text(encoding="utf-8"), "keep this evidence\n")
+            self.assertEqual((fixture / "outside-target.txt").read_text(encoding="utf-8"), "keep this source-adjacent file\n")
+
+    def test_full_gate_admission_preserves_failure_until_ready_and_rechecks_updates(self) -> None:
+        script = REPO / "scripts/release/assert-full-gate-admission.py"
+        cases = [(True, 1), (False, 1), ("false", 1), (None, 1)]
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            for draft, expected in cases:
+                event.write_text(json.dumps({"pull_request": {
+                    "draft": draft, "head": {"ref": "release/v0.7.0"},
+                }}))
+                result = subprocess.run(
+                    ["python3", str(script)], capture_output=True, text=True,
+                    env={**os.environ, "GITHUB_EVENT_NAME": "pull_request", "GITHUB_EVENT_PATH": str(event)},
+                )
+                with self.subTest(draft=draft):
+                    self.assertEqual(result.returncode, expected, result.stderr)
+        source = RELEASE_PREFLIGHT.read_text()
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", source)
+        self.assertLess(source.index("run: python3 scripts/release/assert-full-gate-admission.py"), source.index("- name: Install Rust"))
+        self.assertNotIn("if:", source[source.index("- name: Admit final candidate"):source.index("- name: Install Rust")])
+
+    def test_manual_and_non_release_admission_keep_existing_gate_and_invalid_events_fail(self) -> None:
+        script = REPO / "scripts/release/assert-full-gate-admission.py"
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            event.write_text(json.dumps({"pull_request": {
+                "draft": True, "head": {"ref": "feature/example"},
+            }}))
+            for name, expected in [("workflow_dispatch", 0), ("pull_request", 0), ("push", 1)]:
+                result = subprocess.run(
+                    ["python3", str(script)], capture_output=True, text=True,
+                    env={**os.environ, "GITHUB_EVENT_NAME": name, "GITHUB_EVENT_PATH": str(event)},
+                )
+                with self.subTest(event=name):
+                    self.assertEqual(result.returncode, expected, result.stderr)
+
     def run_guard(self, **settings: str) -> subprocess.CompletedProcess[str]:
         environment = dict(os.environ)
         for name in (

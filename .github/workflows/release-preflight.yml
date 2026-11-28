@@ -2,6 +2,7 @@ name: release-preflight
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [master]
     paths:
       - '**.rs'
@@ -14,7 +15,6 @@ on:
       - 'docs/**'
       - 'openspec/**'
       - 'scripts/**'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +23,9 @@ permissions:
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
+  # WHY: 全feature組合せのhost生成物を同時に保持しても、型情報の重複で容量を使い切らない。
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   preflight:
@@ -30,6 +33,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Admit final candidate to full verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/assert-full-gate-admission.py
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -59,16 +67,16 @@ jobs:
 
       - name: Resolve version
         id: version
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        if: startsWith(github.head_ref, 'release/v')
         shell: bash
         run: bash scripts/release/resolve-release-version.sh "${{ github.event_name }}" "" "${{ github.head_ref }}"
 
       - name: Lightweight release preflight
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        if: startsWith(github.head_ref, 'release/v')
         run: just fmt-check ast-lint
 
       - name: Prepare release gate manifest
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        if: startsWith(github.head_ref, 'release/v')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -87,7 +95,7 @@ jobs:
 
       - name: Verify release gate start conditions
         id: release_gate_start
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        if: startsWith(github.head_ref, 'release/v')
         env:
           GATE_MANIFEST: ${{ runner.temp }}/kuc-release-gate-manifest.json
           GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state.json
@@ -120,7 +128,7 @@ jobs:
           archive: true
 
       - name: Record release gate result
-        if: always() && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v'))
+        if: always() && steps.release_gate_start.outcome == 'success' && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v'))
         env:
           GATE_MANIFEST: ${{ runner.temp }}/kuc-release-gate-manifest.json
           GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state.json
@@ -135,7 +143,7 @@ jobs:
             --result "${GATE_RESULT}"
 
       - name: Record reusable release-check evidence
-        if: steps.release_check.outcome == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+        if: steps.release_check.outcome == 'success' && startsWith(github.head_ref, 'release/v')
         env:
           EVIDENCE: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
           # release-check built this exact tag immediately before coverage ran.
@@ -144,11 +152,12 @@ jobs:
           python3 scripts/release/verify-reusable-release-evidence.py \
             --write "${EVIDENCE}" \
             --repository "${GITHUB_REPOSITORY}" \
-            --source-sha "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --tested-sha "${GITHUB_SHA}" \
             --run-id "${GITHUB_RUN_ID}"
 
       - name: Upload reusable release-check evidence
-        if: steps.release_check.outcome == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+        if: steps.release_check.outcome == 'success' && startsWith(github.head_ref, 'release/v')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kuc-release-check-evidence

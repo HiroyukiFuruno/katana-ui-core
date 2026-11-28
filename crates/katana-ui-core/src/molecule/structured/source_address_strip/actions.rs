@@ -61,9 +61,9 @@ pub(super) fn apply(
         SourceAddressAction::SelectCandidate(index) if strip.enabled() => {
             strip.select_candidate(index)
         }
-        SourceAddressAction::Submit if strip.enabled() => Some(SourceAddressEvent::Submitted(
-            SourceAddressSubmission::new(strip.draft().to_owned()),
-        )),
+        SourceAddressAction::Submit if strip.enabled() && strip.accepts_submission() => Some(
+            SourceAddressEvent::Submitted(SourceAddressSubmission::new(strip.draft().to_owned())),
+        ),
         _ => None,
     }
 }

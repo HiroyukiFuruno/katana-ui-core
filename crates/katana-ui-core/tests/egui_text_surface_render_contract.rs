@@ -669,6 +669,7 @@ fn actual_accesskit_text_run_bounds_follow_the_scrolled_surface_layout() {
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, 4_000.0),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             }],
             ..egui::RawInput::default()
@@ -765,6 +766,7 @@ fn actual_egui_scroll_uses_one_coordinate_system_for_gutter_annotation_selection
                 unit: egui::MouseWheelUnit::Point,
                 delta: egui::vec2(0.0, 4_000.0),
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 modifiers: egui::Modifiers::default(),
             }],
             ..egui::RawInput::default()
@@ -931,7 +933,7 @@ fn actual_egui_gutter_and_context_requests_use_the_current_frame_targets() {
 
     let _ = run_frame(&context, &mut adapter, &mut surface, Vec::new());
 
-    let gutter = run_frame(
+    let pressed = run_frame(
         &context,
         &mut adapter,
         &mut surface,
@@ -941,7 +943,7 @@ fn actual_egui_gutter_and_context_requests_use_the_current_frame_targets() {
             true,
         )],
     );
-    let _ = run_frame(
+    let gutter = run_frame(
         &context,
         &mut adapter,
         &mut surface,
@@ -951,6 +953,13 @@ fn actual_egui_gutter_and_context_requests_use_the_current_frame_targets() {
             false,
         )],
     );
+    let pressed = pressed.expect("gutter press renders");
+    assert!(
+        !pressed
+            .events
+            .iter()
+            .any(|event| matches!(event, TextSurfaceEvent::GutterRowActivated { .. }))
+    );
     assert!(gutter.is_ok());
     let Some(gutter) = gutter.ok() else {
         return;
@@ -959,6 +968,15 @@ fn actual_egui_gutter_and_context_requests_use_the_current_frame_targets() {
         gutter
             .events
             .contains(&TextSurfaceEvent::GutterRowActivated { logical_row: 0 })
+    );
+
+    assert_eq!(
+        gutter
+            .events
+            .iter()
+            .filter(|event| matches!(event, TextSurfaceEvent::GutterRowActivated { .. }))
+            .count(),
+        1
     );
 
     let _ = run_frame(

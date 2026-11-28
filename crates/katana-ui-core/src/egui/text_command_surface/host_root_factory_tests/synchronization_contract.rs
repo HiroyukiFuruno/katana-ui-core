@@ -1,20 +1,28 @@
 use super::*;
 use crate::egui::text_command_surface::TabStripProjectionLease;
 
-#[test]
-fn preserve_state_lease_advances_a_matching_root_revision() {
-    let style = TextCommandSurfaceStyle::standard().expect("standard style");
-    let mut root = EguiTextCommandSurfaceRootFactory::new()
+fn retained_root(
+    revision: u64,
+    target: &[u8],
+    style: TextCommandSurfaceStyle,
+) -> EguiTextCommandSurfaceHostRoot {
+    EguiTextCommandSurfaceRootFactory::new()
         .retain(
             EguiTextCommandSurfaceHostProjectionEncoder::token(
-                3,
-                b"preserve-state-success-target",
+                revision,
+                target,
                 presentation(),
-                style.clone(),
+                style,
             )
             .expect("initial token"),
         )
-        .expect("retain initial root");
+        .expect("retain initial root")
+}
+
+#[test]
+fn preserve_state_lease_advances_a_matching_root_revision() {
+    let style = TextCommandSurfaceStyle::standard().expect("standard style");
+    let mut root = retained_root(3, b"preserve-state-success-target", style.clone());
     let next = EguiTextCommandSurfaceHostProjectionLease::new(
         EguiTextCommandSurfaceHostProjectionEncoder::token(
             4,
@@ -37,17 +45,7 @@ fn preserve_state_lease_advances_a_matching_root_revision() {
 #[test]
 fn preserve_state_lease_attaches_tab_strip_without_resetting_text_state() {
     let style = TextCommandSurfaceStyle::standard().expect("standard style");
-    let mut root = EguiTextCommandSurfaceRootFactory::new()
-        .retain(
-            EguiTextCommandSurfaceHostProjectionEncoder::token(
-                3,
-                b"preserve-state-with-tabs-target",
-                presentation(),
-                style.clone(),
-            )
-            .expect("initial token"),
-        )
-        .expect("retain initial root");
+    let mut root = retained_root(3, b"preserve-state-with-tabs-target", style.clone());
     let before = root
         .process
         .root

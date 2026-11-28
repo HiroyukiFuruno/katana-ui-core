@@ -2,11 +2,15 @@ use super::canvas::Canvas;
 use super::ui_tree_canvas_image_cache_entry::CachedImageSurface;
 use super::ui_tree_canvas_image_cache_key::CachedImageKey;
 use super::ui_tree_canvas_image_raster_cache::rasterize_cached_surface;
-use super::ui_tree_canvas_types::{RgbaBlitRequest, RgbaSourceRect};
+use super::ui_tree_canvas_types::RgbaBlitRequest;
 use katana_ui_core::render_model::UiImageSurfaceProps;
 use std::cell::RefCell;
 
 const MAX_CACHE_ENTRIES: usize = 24;
+#[path = "ui_tree_canvas_image_cache_coordinates.rs"]
+mod coordinates;
+#[path = "ui_tree_canvas_image_cache_opaque.rs"]
+mod opaque;
 thread_local! {
     static IMAGE_CACHE: RefCell<Vec<CachedImageSurface>> = const { RefCell::new(Vec::new()) };
 }
@@ -51,7 +55,7 @@ fn blit_cached_canvas(
     if target_width == 0 || target_height == 0 {
         return;
     }
-    let source_y = cached_source_y(request.source, source_height, cached.height);
+    let source_y = coordinates::cached_source_y(request.source, source_height, cached.height);
     if canvas.clip.is_none() {
         blit_cached_canvas_unclipped(
             canvas,
@@ -64,6 +68,26 @@ fn blit_cached_canvas(
         );
         return;
     }
+    blit_cached_canvas_clipped(
+        canvas,
+        cached,
+        left,
+        top,
+        target_width,
+        target_height,
+        source_y,
+    );
+}
+
+fn blit_cached_canvas_clipped(
+    canvas: &mut Canvas,
+    cached: &CachedImageSurface,
+    left: usize,
+    top: usize,
+    target_width: usize,
+    target_height: usize,
+    source_y: usize,
+) {
     let (draw_left, draw_top, draw_width, draw_height) =
         cached_draw_rect(canvas, left, top, target_width, target_height);
     if draw_width == 0 || draw_height == 0 {
@@ -184,28 +208,16 @@ fn blit_cached_spans(
         return;
     }
     let cache_row = cache_y.saturating_mul(cached.width);
-    for &(span_start_x, span_end_x) in cached.opaque_spans.get(cache_y).into_iter().flatten() {
-        let span_start_x = span_start_x.max(row_start_x);
-        let span_end_x = span_end_x.min(row_end_x);
-        if span_start_x >= span_end_x {
-            continue;
-        }
-        let cache_start = cache_row.saturating_add(span_start_x);
-        let cache_end = cache_row
-            .saturating_add(span_end_x)
-            .min(cached.pixels.len());
-        if cache_start >= cache_end {
-            continue;
-        }
-        let dest_x = dest_left.saturating_add(span_start_x.saturating_sub(row_start_x));
-        let dest_start = dest_y.saturating_mul(canvas.width).saturating_add(dest_x);
-        let dest_end = dest_start
-            .saturating_add(cache_end.saturating_sub(cache_start))
-            .min(canvas.pixels.len());
-        let copy_width = dest_end.saturating_sub(dest_start);
-        canvas.pixels[dest_start..dest_end]
-            .copy_from_slice(&cached.pixels[cache_start..cache_start + copy_width]);
-    }
+    opaque::blit_opaque_spans(
+        canvas,
+        cached,
+        cache_y,
+        cache_row,
+        row_start_x,
+        row_end_x,
+        dest_left,
+        dest_y,
+    );
     let Some(spans) = cached.translucent_spans.get(cache_y) else {
         return;
     };
@@ -268,15 +280,6 @@ fn remember_cached_canvas(key: CachedImageKey, surface: CachedImageSurface) {
     });
 }
 
-fn cached_source_y(source: RgbaSourceRect, source_height: u32, target_height: usize) -> usize {
-    if source.y <= 0.0 || source.height <= 0.0 {
-        return 0;
-    }
-    (source.y * target_height as f32 / source_height.max(1) as f32)
-        .round()
-        .max(0.0) as usize
-}
-
 fn can_use_cached_request(
     request: &RgbaBlitRequest<'_>,
     image: &UiImageSurfaceProps,
@@ -292,7 +295,7 @@ fn can_use_cached_request(
 #[cfg(test)]
 mod tests {
     use super::super::canvas_clip::CanvasClip;
-    use super::super::ui_tree_canvas_types::UiTreeRenderArea;
+    use super::super::ui_tree_canvas_types::{RgbaSourceRect, UiTreeRenderArea};
     use super::*;
     use crate::test_assert::KucTestExpect;
 
@@ -342,50 +345,8 @@ mod tests {
         let opaque_image = image_surface("opaque", u8::MAX);
         let opaque = rasterize_cached_surface(&opaque_image, 2, 2, 1.0);
         let mut canvas = Canvas::new(2, 2, 0);
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 0, 0, 0, 2),
-            opaque_image.height,
-            2,
-        );
-
-        canvas.clip = Some(CanvasClip {
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-        });
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 1, 1, 1, 1),
-            opaque_image.height,
-            2,
-        );
-        let mut clipped_source_outside = request(&opaque_image, 0, 0, 1, 1);
-        clipped_source_outside.source.y = 10.0;
-        clipped_source_outside.source.height = 1.0;
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            clipped_source_outside,
-            opaque_image.height,
-            2,
-        );
-
-        canvas.clip = None;
-        let mut source_outside = request(&opaque_image, 0, 0, 1, 1);
-        source_outside.source.y = 10.0;
-        source_outside.source.height = 1.0;
-        blit_cached_canvas(&mut canvas, &opaque, source_outside, opaque_image.height, 2);
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 0, 3, 1, 1),
-            opaque_image.height,
-            2,
-        );
+        assert_empty_and_clipped_draws(&mut canvas, &opaque, &opaque_image);
+        assert_out_of_range_draws(&mut canvas, &opaque, &opaque_image);
 
         let translucent_image = image_surface("translucent", 128);
         let translucent = rasterize_cached_surface(&translucent_image, 2, 2, 1.0);
@@ -396,6 +357,39 @@ mod tests {
             translucent_image.height,
             2,
         );
+    }
+
+    fn assert_empty_and_clipped_draws(
+        canvas: &mut Canvas,
+        opaque: &CachedImageSurface,
+        image: &UiImageSurfaceProps,
+    ) {
+        blit_cached_canvas(canvas, opaque, request(image, 0, 0, 0, 2), image.height, 2);
+        canvas.clip = Some(CanvasClip {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+        });
+        blit_cached_canvas(canvas, opaque, request(image, 1, 1, 1, 1), image.height, 2);
+    }
+
+    fn assert_out_of_range_draws(
+        canvas: &mut Canvas,
+        opaque: &CachedImageSurface,
+        image: &UiImageSurfaceProps,
+    ) {
+        let mut clipped_source_outside = request(image, 0, 0, 1, 1);
+        clipped_source_outside.source.y = 10.0;
+        clipped_source_outside.source.height = 1.0;
+        blit_cached_canvas(canvas, opaque, clipped_source_outside, image.height, 2);
+
+        canvas.clip = None;
+        let mut source_outside = request(image, 0, 0, 1, 1);
+        source_outside.source.y = 10.0;
+        source_outside.source.height = 1.0;
+        blit_cached_canvas(canvas, opaque, source_outside, image.height, 2);
+        blit_cached_canvas(canvas, opaque, request(image, 0, 3, 1, 1), image.height, 2);
     }
 
     #[test]
@@ -435,7 +429,7 @@ mod tests {
     fn cached_source_offset_scales_positive_source_coordinates() {
         assert_eq!(
             4,
-            cached_source_y(
+            super::coordinates::cached_source_y(
                 RgbaSourceRect {
                     x: 0.0,
                     y: 2.0,

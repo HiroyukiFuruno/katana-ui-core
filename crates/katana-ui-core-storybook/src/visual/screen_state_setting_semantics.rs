@@ -79,6 +79,12 @@ pub(in crate::visual) fn semantic_setting_state(
         "collapsible-panel" => collapsible_panel_state(option.setting),
         "tree-view" => tree_state(option.setting),
         "panel" => panel_state(option.setting),
+        _ => specialized_setting_state(page, option),
+    }
+}
+
+fn specialized_setting_state(page: &str, option: StorybookUiOptionContract) -> &'static str {
+    match page {
         "virtualization" => virtualization_state(option.setting),
         "search-control-strip" => search_control_state(option.setting),
         "status-bar" => status_bar_state(option.setting),

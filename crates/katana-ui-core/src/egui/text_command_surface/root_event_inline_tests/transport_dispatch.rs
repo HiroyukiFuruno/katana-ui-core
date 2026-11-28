@@ -19,43 +19,7 @@ fn transport_dispatches_all_classes_in_fixed_order_and_returns_counts() {
         dispatcher.calls,
         vec!["text", "toolbar", "floating", "search", "context-menu"]
     );
-    assert_eq!(
-        receipt.class_dispatches(),
-        &[
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Text,
-                event_count: 1,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Toolbar,
-                event_count: 1,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Floating,
-                event_count: 1,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::Search,
-                event_count: 1,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::ContextMenu,
-                event_count: 1,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::StatusBar,
-                event_count: 0,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList,
-                event_count: 0,
-            },
-            EguiTextCommandSurfaceRootEventClassDispatch {
-                child_class: EguiTextCommandSurfaceRootEventChildClass::SelectionDialog,
-                event_count: 0,
-            },
-        ]
-    );
+    assert_eq!(receipt.class_dispatches(), &expected_class_dispatches());
     assert_eq!(
         receipt
             .class_dispatches()
@@ -201,4 +165,43 @@ impl KucRootEventBatchDispatcher for StageFailingDispatcher {
     ) -> Result<(), Self::Error> {
         self.dispatch(EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList)
     }
+}
+
+const ROOT_CHILD_CLASS_COUNT: usize = 8;
+fn expected_class_dispatches()
+-> [EguiTextCommandSurfaceRootEventClassDispatch; ROOT_CHILD_CLASS_COUNT] {
+    [
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::Text,
+            event_count: 1,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::Toolbar,
+            event_count: 1,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::Floating,
+            event_count: 1,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::Search,
+            event_count: 1,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::ContextMenu,
+            event_count: 1,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::StatusBar,
+            event_count: 0,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList,
+            event_count: 0,
+        },
+        EguiTextCommandSurfaceRootEventClassDispatch {
+            child_class: EguiTextCommandSurfaceRootEventChildClass::SelectionDialog,
+            event_count: 0,
+        },
+    ]
 }

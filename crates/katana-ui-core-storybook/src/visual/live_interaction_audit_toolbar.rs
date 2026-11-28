@@ -134,8 +134,18 @@ mod live_interaction_audit_toolbar_page;
 use live_interaction_audit_toolbar_page::{
     toolbar_focus_scenario, toolbar_hover_scenario, toolbar_keyboard_scenario,
 };
+#[path = "live_interaction_audit_toolbar_layout_scenarios.rs"]
+mod live_interaction_audit_toolbar_layout_scenarios;
 pub(super) fn scenarios(page: &'static str) -> Vec<StorybookLiveInteractionScenario> {
-    match page {
+    live_interaction_audit_toolbar_layout_scenarios::scenarios(page)
+        .or_else(|| collection_scenarios(page))
+        .or_else(|| component_scenarios(page))
+        .or_else(|| shortcut_scenarios(page))
+        .unwrap_or_default()
+}
+
+fn collection_scenarios(page: &'static str) -> Option<Vec<StorybookLiveInteractionScenario>> {
+    let scenarios = match page {
         COLLAPSIBLE_PANEL_PAGE => vec![
             collapsible_panel_hover_scenario(),
             collapsible_panel_focus_scenario(),
@@ -172,42 +182,13 @@ pub(super) fn scenarios(page: &'static str) -> Vec<StorybookLiveInteractionScena
             drag_and_drop_scroll_scenario(),
             drag_and_drop_resize_scenario(),
         ],
-        PANEL_PAGE => vec![
-            panel_hover_scenario(),
-            panel_focus_scenario(),
-            panel_keyboard_scenario(),
-            panel_resize_scenario(),
-        ],
-        ROW_PAGE => vec![
-            row_hover_scenario(),
-            row_focus_scenario(),
-            row_keyboard_scenario(),
-            row_resize_scenario(),
-        ],
-        COLUMN_PAGE => vec![
-            column_hover_scenario(),
-            column_focus_scenario(),
-            column_keyboard_scenario(),
-            column_resize_scenario(),
-        ],
-        STACK_PAGE => vec![
-            stack_hover_scenario(),
-            stack_focus_scenario(),
-            stack_keyboard_scenario(),
-            stack_resize_scenario(),
-        ],
-        GRID_PAGE => vec![
-            grid_hover_scenario(),
-            grid_focus_scenario(),
-            grid_keyboard_scenario(),
-            grid_resize_scenario(),
-        ],
-        ALIGN_CENTER_PAGE => vec![
-            align_center_hover_scenario(),
-            align_center_focus_scenario(),
-            align_center_keyboard_scenario(),
-            align_center_resize_scenario(),
-        ],
+        _ => return None,
+    };
+    Some(scenarios)
+}
+
+fn component_scenarios(page: &'static str) -> Option<Vec<StorybookLiveInteractionScenario>> {
+    let scenarios = match page {
         SKELETON_CLUSTER_PAGE => vec![
             skeleton_cluster_hover_scenario(),
             skeleton_cluster_focus_scenario(),
@@ -249,6 +230,13 @@ pub(super) fn scenarios(page: &'static str) -> Vec<StorybookLiveInteractionScena
             theme_tokens_keyboard_scenario(),
             theme_tokens_resize_scenario(),
         ],
+        _ => return None,
+    };
+    Some(scenarios)
+}
+
+fn shortcut_scenarios(page: &'static str) -> Option<Vec<StorybookLiveInteractionScenario>> {
+    let scenarios = match page {
         SHORTCUT_COMBO_PAGE => vec![
             shortcut_combo_hover_scenario(),
             shortcut_combo_focus_scenario(),
@@ -271,6 +259,7 @@ pub(super) fn scenarios(page: &'static str) -> Vec<StorybookLiveInteractionScena
             toolbar_focus_scenario(),
             toolbar_keyboard_scenario(),
         ],
-        _ => Vec::new(),
-    }
+        _ => return None,
+    };
+    Some(scenarios)
 }

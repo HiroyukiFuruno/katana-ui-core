@@ -13,12 +13,7 @@ pub(super) fn rasterize_cached_surface(
 ) -> CachedImageSurface {
     let physical_width = physical_size(target_width, canvas_scale).max(1);
     let physical_height = physical_size(target_height, canvas_scale).max(1);
-    let pixel_count = physical_width * physical_height;
-    let mut pixels = vec![0; pixel_count];
-    let mut alpha = vec![0; pixel_count];
-    let mut opaque_rows = vec![true; physical_height];
-    let mut opaque_spans = vec![Vec::new(); physical_height];
-    let mut translucent_spans = vec![Vec::new(); physical_height];
+    let mut cached = CachedRasterRows::new(physical_width, physical_height);
     let request = RgbaBlitRequest {
         rgba: &image.rgba,
         width: image.width,
@@ -33,60 +28,123 @@ pub(super) fn rasterize_cached_surface(
         },
     };
     for y in 0..physical_height {
-        let source_y = sample_position(y, image.height as f32, physical_height);
-        let mut opaque_span_start = None;
-        let mut translucent_span_start = None;
-        for x in 0..physical_width {
-            let source_x = sample_position(x, image.width as f32, physical_width);
-            let sample = rgba_sample(&request, source_x, source_y);
-            let offset = y * physical_width + x;
-            pixels[offset] = packed_rgb(sample);
-            let sample_alpha = rgba_alpha(sample);
-            alpha[offset] = sample_alpha;
-            opaque_rows[y] &= sample_alpha == u8::MAX;
-            match sample_alpha {
-                0 => {
-                    if let Some(start) = opaque_span_start.take() {
-                        opaque_spans[y].push((start, x));
-                    }
-                    if let Some(start) = translucent_span_start.take() {
-                        translucent_spans[y].push((start, x));
-                    }
-                }
-                u8::MAX => {
-                    if let Some(start) = translucent_span_start.take() {
-                        translucent_spans[y].push((start, x));
-                    }
-                    if opaque_span_start.is_none() {
-                        opaque_span_start = Some(x);
-                    }
-                }
-                _ => {
-                    if let Some(start) = opaque_span_start.take() {
-                        opaque_spans[y].push((start, x));
-                    }
-                    if translucent_span_start.is_none() {
-                        translucent_span_start = Some(x);
-                    }
-                }
-            }
-        }
-        if let Some(start) = opaque_span_start {
-            opaque_spans[y].push((start, physical_width));
-        }
-        if let Some(start) = translucent_span_start {
-            translucent_spans[y].push((start, physical_width));
+        rasterize_cached_row(&request, y, physical_width, physical_height, &mut cached);
+    }
+    cached.into_surface(physical_width, physical_height)
+}
+
+struct CachedRasterRows {
+    pixels: Vec<u32>,
+    alpha: Vec<u8>,
+    opaque_rows: Vec<bool>,
+    opaque_spans: Vec<Vec<(usize, usize)>>,
+    translucent_spans: Vec<Vec<(usize, usize)>>,
+}
+
+impl CachedRasterRows {
+    fn new(width: usize, height: usize) -> Self {
+        let pixel_count = width * height;
+        Self {
+            pixels: vec![0; pixel_count],
+            alpha: vec![0; pixel_count],
+            opaque_rows: vec![true; height],
+            opaque_spans: vec![Vec::new(); height],
+            translucent_spans: vec![Vec::new(); height],
         }
     }
-    CachedImageSurface {
-        key: CachedImageKey::placeholder(),
-        width: physical_width,
-        height: physical_height,
-        pixels,
-        alpha,
-        opaque_rows,
-        opaque_spans,
-        translucent_spans,
+
+    fn into_surface(self, width: usize, height: usize) -> CachedImageSurface {
+        CachedImageSurface {
+            key: CachedImageKey::placeholder(),
+            width,
+            height,
+            pixels: self.pixels,
+            alpha: self.alpha,
+            opaque_rows: self.opaque_rows,
+            opaque_spans: self.opaque_spans,
+            translucent_spans: self.translucent_spans,
+        }
+    }
+}
+
+fn rasterize_cached_row(
+    request: &RgbaBlitRequest<'_>,
+    y: usize,
+    physical_width: usize,
+    physical_height: usize,
+    cached: &mut CachedRasterRows,
+) {
+    let source_y = sample_position(y, request.height as f32, physical_height);
+    let mut opaque_span_start = None;
+    let mut translucent_span_start = None;
+    for x in 0..physical_width {
+        let source_x = sample_position(x, request.width as f32, physical_width);
+        let sample = rgba_sample(request, source_x, source_y);
+        let sample_alpha = rgba_alpha(sample);
+        let offset = y * physical_width + x;
+        cached.pixels[offset] = packed_rgb(sample);
+        cached.alpha[offset] = sample_alpha;
+        cached.opaque_rows[y] &= sample_alpha == u8::MAX;
+        update_cached_spans(
+            cached,
+            y,
+            x,
+            sample_alpha,
+            &mut opaque_span_start,
+            &mut translucent_span_start,
+        );
+    }
+    close_cached_spans(
+        cached,
+        y,
+        physical_width,
+        opaque_span_start,
+        translucent_span_start,
+    );
+}
+
+fn update_cached_spans(
+    cached: &mut CachedRasterRows,
+    y: usize,
+    x: usize,
+    alpha: u8,
+    opaque_start: &mut Option<usize>,
+    translucent_start: &mut Option<usize>,
+) {
+    match alpha {
+        0 => {
+            close_span(&mut cached.opaque_spans[y], opaque_start, x);
+            close_span(&mut cached.translucent_spans[y], translucent_start, x);
+        }
+        u8::MAX => {
+            close_span(&mut cached.translucent_spans[y], translucent_start, x);
+            opaque_start.get_or_insert(x);
+        }
+        _ => {
+            close_span(&mut cached.opaque_spans[y], opaque_start, x);
+            translucent_start.get_or_insert(x);
+        }
+    }
+}
+
+fn close_cached_spans(
+    cached: &mut CachedRasterRows,
+    y: usize,
+    width: usize,
+    opaque_start: Option<usize>,
+    translucent_start: Option<usize>,
+) {
+    if let Some(start) = opaque_start {
+        cached.opaque_spans[y].push((start, width));
+    }
+    if let Some(start) = translucent_start {
+        cached.translucent_spans[y].push((start, width));
+    }
+}
+
+fn close_span(spans: &mut Vec<(usize, usize)>, start: &mut Option<usize>, end: usize) {
+    if let Some(start) = start.take() {
+        spans.push((start, end));
     }
 }
 

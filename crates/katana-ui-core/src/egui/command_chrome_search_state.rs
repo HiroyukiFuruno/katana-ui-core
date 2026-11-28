@@ -2,7 +2,10 @@ use super::command_chrome_types::{EguiCommandChromeSearchStyle, SearchSurfaceSta
 use crate::atom::{TextArea, TextAreaNewlineKey, TextAreaSubmitKey};
 use crate::molecule::command_chrome::{CommandChromeSearchStrip, CommandChromeText};
 use crate::molecule::structured::ReplaceMode;
-use crate::text_surface::{TextSurface, TextSurfaceProps, TextSurfaceViewport};
+use crate::text_surface::{
+    TextSurface, TextSurfaceFocusRequest, TextSurfacePresentation, TextSurfaceProps,
+    TextSurfaceViewport,
+};
 
 #[cfg(test)]
 #[path = "command_chrome_search_state_tests.rs"]
@@ -23,6 +26,7 @@ impl SearchSurfaceState {
                 strip.query_model(),
                 style,
                 None,
+                strip.query_focus_request_model(),
             ),
             replace: surface(
                 strip,
@@ -31,6 +35,7 @@ impl SearchSurfaceState {
                 strip.replace_value_model(),
                 style,
                 replace_disabled_reason(strip, replace_disabled),
+                None,
             ),
             query_presentation: strip.strings_model().query.clone(),
             replace_presentation: strip.strings_model().replace.clone(),
@@ -58,10 +63,12 @@ impl SearchSurfaceState {
                 strip.query_model(),
                 style,
                 None,
+                strip.query_focus_request_model(),
             );
             self.query_presentation = strip.strings_model().query.clone();
         } else {
             self.query.synchronize_value(strip.query_model());
+            synchronize_focus_request(&mut self.query, strip.query_focus_request_model());
         }
         let disabled = replace_disabled(strip);
         if self.replace_presentation != strip.strings_model().replace
@@ -75,6 +82,7 @@ impl SearchSurfaceState {
                 strip.replace_value_model(),
                 style,
                 replace_disabled_reason(strip, disabled),
+                None,
             );
             self.replace_presentation = strip.strings_model().replace.clone();
             self.replace_disabled = disabled;
@@ -97,6 +105,7 @@ fn surface(
     value: &str,
     style: &EguiCommandChromeSearchStyle,
     disabled_reason: Option<&str>,
+    focus_request: Option<&TextSurfaceFocusRequest>,
 ) -> TextSurface {
     let text_area = TextArea::new(text.visible.clone())
         .stable_state_id(format!("{}:{slot}", strip.state_id_model().as_str()))
@@ -120,7 +129,15 @@ fn surface(
     )
     .accessibility_label(text.accessibility_label);
     let props = disabled_reason.map_or(props.clone(), |reason| props.disabled_reason(reason));
-    TextSurface::new(props)
+    let mut surface = TextSurface::new(props);
+    synchronize_focus_request(&mut surface, focus_request);
+    surface
+}
+
+fn synchronize_focus_request(surface: &mut TextSurface, request: Option<&TextSurfaceFocusRequest>) {
+    let mut presentation = TextSurfacePresentation::from_props(surface.props());
+    presentation.focus_request = request.cloned();
+    let _ = surface.synchronize_presentation(presentation);
 }
 
 fn replace_disabled(strip: &CommandChromeSearchStrip) -> bool {

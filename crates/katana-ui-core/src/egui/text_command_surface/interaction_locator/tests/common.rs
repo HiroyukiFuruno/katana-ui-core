@@ -161,7 +161,7 @@ pub(crate) fn target(id: &str, class: KucInteractionActionClass, disabled: bool)
         action_class: class,
         disabled,
         evidence: AccessKitEvidence {
-            response_id: egui::Id::new(("test", id)),
+            response_id: egui::Id::unique(("test", id)),
             bounds: crate::render_model::UiRect::new(
                 ZERO_I32,
                 ZERO_I32,

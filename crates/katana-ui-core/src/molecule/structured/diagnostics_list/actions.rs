@@ -11,10 +11,16 @@ pub enum DiagnosticsListAction {
     SetSeverityFilter(BTreeSet<DiagnosticSeverity>),
     SelectScope(DiagnosticScopeKey),
     Select(DiagnosticId),
+    Activate(DiagnosticId),
+    SupplementalAction { id: DiagnosticId, action_id: String },
+    ToggleGroup(String),
+    CollapseVisibleGroups,
+    ExpandVisibleGroups,
     ToggleFixPreview(DiagnosticId),
     ApplyFix(DiagnosticId),
     OpenBulkPreview,
     ConfirmBulkApply,
+    CancelBulkPreview,
     Keyboard(DiagnosticKeyboardInput),
 }
 

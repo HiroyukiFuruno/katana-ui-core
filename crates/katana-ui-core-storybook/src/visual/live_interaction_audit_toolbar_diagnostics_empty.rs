@@ -17,7 +17,7 @@ pub(super) fn diagnostics_list_hover_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=syntax-error"
         && state.screen_state.preview_hovered
-        && state.screen_state.diagnostics_list.hovered
+        && state.screen_state.live.diagnostics_list.hovered
         && body_pixel_diff > 0;
     scenario(
         DIAGNOSTICS_LIST_PAGE,
@@ -43,7 +43,7 @@ pub(super) fn diagnostics_list_focus_scenario() -> StorybookLiveInteractionScena
         && state.screen_state.last_event == "diagnostic_selected"
         && state.screen_state.state_label == "focus=syntax-error"
         && state.screen_state.is_button_focused()
-        && state.screen_state.diagnostics_list.focused
+        && state.screen_state.live.diagnostics_list.focused
         && body_pixel_diff > 0;
     scenario(
         DIAGNOSTICS_LIST_PAGE,
@@ -70,7 +70,11 @@ pub(super) fn diagnostics_list_keyboard_scenario() -> StorybookLiveInteractionSc
         && state.screen_state.last_action == "diagnostic_keyboard_navigate"
         && state.screen_state.last_event == "diagnostic_jump_requested"
         && state.screen_state.state_label == "jump=syntax-error"
-        && state.screen_state.diagnostics_list.keyboard_navigated()
+        && state
+            .screen_state
+            .live
+            .diagnostics_list
+            .keyboard_navigated()
         && body_pixel_diff > 0;
     scenario(
         DIAGNOSTICS_LIST_PAGE,
@@ -98,7 +102,7 @@ pub(super) fn diagnostics_list_scroll_scenario() -> StorybookLiveInteractionScen
         && state.screen_state.last_action == "diagnostic_scroll_retained"
         && state.screen_state.last_event == "diagnostic_visible_range_kept"
         && state.screen_state.state_label == "scroll=selection-retained"
-        && state.screen_state.diagnostics_list.scroll_retained()
+        && state.screen_state.live.diagnostics_list.scroll_retained()
         && body_pixel_diff > 0;
     scenario(
         DIAGNOSTICS_LIST_PAGE,

@@ -55,56 +55,79 @@ pub(super) fn skeleton_cluster(
 
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     [
-        Block::outlined(
-            MEDIA_X,
-            MEDIA_Y,
-            media_width(scenario),
-            MEDIA_HEIGHT,
-            media_fill(palette, scenario),
-        ),
-        Block::new(
-            LINE_X,
-            LINE_Y,
-            line_width(scenario),
-            LINE_HEIGHT,
-            line_fill(palette, scenario),
-        ),
-        Block::new(
-            LINE_X,
-            LINE_Y + LINE_GAP,
-            line_width(scenario) - m::PX_34,
-            LINE_HEIGHT,
-            palette.surface,
-        ),
-        Block::new(
-            LINE_X,
-            LINE_Y + LINE_GAP * 2,
-            line_width(scenario) - m::PX_68,
-            LINE_HEIGHT,
-            palette.surface,
-        ),
-        Block::outlined(
-            CARD_X,
-            CARD_Y,
-            CARD_WIDTH,
-            CARD_HEIGHT,
-            secondary_fill(palette, scenario),
-        ),
-        Block::new(
-            CARD_X + m::PX_8,
-            CARD_Y + m::PX_6,
-            CARD_WIDTH - m::PX_16,
-            m::PX_6,
-            palette.surface,
-        ),
-        Block::outlined(
-            SURFACE_TOKEN_X,
-            SURFACE_TOKEN_Y,
-            SURFACE_TOKEN_WIDTH,
-            SURFACE_TOKEN_HEIGHT,
-            palette.surface,
-        ),
+        media_placeholder(palette, scenario),
+        primary_line(palette, scenario),
+        secondary_line(palette, scenario, LINE_Y + LINE_GAP, m::PX_34),
+        secondary_line(palette, scenario, LINE_Y + LINE_GAP * 2, m::PX_68),
+        secondary_card(palette, scenario),
+        card_highlight(palette),
+        surface_token(palette),
     ]
+}
+
+fn media_placeholder(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        MEDIA_X,
+        MEDIA_Y,
+        media_width(scenario),
+        MEDIA_HEIGHT,
+        media_fill(palette, scenario),
+    )
+}
+
+fn primary_line(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        LINE_X,
+        LINE_Y,
+        line_width(scenario),
+        LINE_HEIGHT,
+        line_fill(palette, scenario),
+    )
+}
+
+fn secondary_line(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+    y: usize,
+    width_reduction: usize,
+) -> Block {
+    Block::new(
+        LINE_X,
+        y,
+        line_width(scenario) - width_reduction,
+        LINE_HEIGHT,
+        palette.surface,
+    )
+}
+
+fn secondary_card(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        CARD_X,
+        CARD_Y,
+        CARD_WIDTH,
+        CARD_HEIGHT,
+        secondary_fill(palette, scenario),
+    )
+}
+
+fn card_highlight(palette: &VisualPalette) -> Block {
+    Block::new(
+        CARD_X + m::PX_8,
+        CARD_Y + m::PX_6,
+        CARD_WIDTH - m::PX_16,
+        m::PX_6,
+        palette.surface,
+    )
+}
+
+fn surface_token(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        SURFACE_TOKEN_X,
+        SURFACE_TOKEN_Y,
+        SURFACE_TOKEN_WIDTH,
+        SURFACE_TOKEN_HEIGHT,
+        palette.surface,
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

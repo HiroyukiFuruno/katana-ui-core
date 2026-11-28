@@ -66,7 +66,7 @@ fn modal_overlay_preview_action_updates_dialog_state() {
 }
 
 #[test]
-fn modal_overlay_live_backdrop_focus_keyboard_hover_and_context_block_use_core_actions() {
+fn modal_overlay_live_backdrop_uses_core_close_action() {
     let mut pointer_state = page_state();
     let pointer_before = render_state(&pointer_state);
     assert!(apply_click(
@@ -79,7 +79,10 @@ fn modal_overlay_live_backdrop_focus_keyboard_hover_and_context_block_use_core_a
     assert_eq!("overlay_closed", pointer_state.screen_state.last_event);
     assert_eq!("open=false", pointer_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &pointer_before, &pointer_after) > 0);
+}
 
+#[test]
+fn modal_overlay_live_hover_is_visible_and_applied_once() {
     let mut hover_state = page_state();
     let hover_before = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -100,7 +103,10 @@ fn modal_overlay_live_backdrop_focus_keyboard_hover_and_context_block_use_core_a
         component_y()
     ));
     assert_eq!(hover_action_count, hover_state.screen_state.action_count);
+}
 
+#[test]
+fn modal_overlay_live_focus_and_keyboard_close_use_core_actions() {
     let mut keyboard_state = page_state();
     let focus_before = render_state(&keyboard_state);
     assert!(focus_clickable_at_for_audit(
@@ -136,7 +142,10 @@ fn modal_overlay_live_backdrop_focus_keyboard_hover_and_context_block_use_core_a
     );
     assert_eq!("open=false", keyboard_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &keyboard_before, &keyboard_after) > 0);
+}
 
+#[test]
+fn modal_overlay_live_context_click_is_blocked() {
     let mut context_state = page_state();
     let context_before = render_state(&context_state);
     assert!(apply_context_click(

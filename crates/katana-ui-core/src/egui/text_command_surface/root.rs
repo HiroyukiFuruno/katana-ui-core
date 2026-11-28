@@ -4,9 +4,18 @@
 mod global_action_render;
 #[path = "root/global_actions.rs"]
 mod global_actions;
+#[path = "root/global_discard_replay.rs"]
+mod global_discard_replay;
 mod interaction_locator;
 #[path = "root/modal_input.rs"]
 mod modal_input;
+#[path = "root/navigation_discard_replay.rs"]
+mod navigation_discard_replay;
+#[path = "root/ordered_history_input.rs"]
+mod ordered_history_input;
+#[cfg(test)]
+#[path = "root/ordered_history_input_tests.rs"]
+mod ordered_history_input_tests;
 #[path = "root/projections.rs"]
 mod projections;
 mod root_event;
@@ -15,6 +24,14 @@ mod root_frame;
 mod root_types;
 #[path = "root/show.rs"]
 mod show;
+#[path = "root/show_children.rs"]
+mod show_children;
+#[path = "root/show_finish.rs"]
+mod show_finish;
+#[path = "root/show_input.rs"]
+mod show_input;
+#[path = "root/show_projections.rs"]
+mod show_projections;
 use super::source_address_projection_lease::SourceAddressProjectionLease;
 use super::status_diagnostics_projection_lease::StatusDiagnosticsProjectionLease;
 use super::tab_strip_projection_lease::TabStripProjectionLease;
@@ -55,6 +72,15 @@ pub use root_types::{
 };
 
 impl EguiTextCommandSurfaceRoot {
+    #[cfg(any(test, feature = "storybook-artifacts"))]
+    pub(crate) fn reopen_search_for_artifact(&mut self) -> bool {
+        if self.surface.search.is_none() || !self.surface.search_closed_by_interaction {
+            return false;
+        }
+        self.surface.search_closed_by_interaction = false;
+        true
+    }
+
     pub(crate) fn synchronize_selection_dialog(
         &mut self,
         lease: super::SelectionDialogProjectionLease,
@@ -81,6 +107,12 @@ impl EguiTextCommandSurfaceRoot {
         &mut self,
         value: &crate::text_surface::TextSurfaceUiSelection,
     ) {
+        /* WHY: 正当な選択復元と同時に内部フォーカスを戻し、hostによるegui状態の再構築を不要にする。 */
+        let _ = self
+            .surface
+            .text
+            .apply_action(crate::text_surface::TextSurfaceAction::SetFocus(true));
+        self.adapter.text.request_focus_for_next_frame(true);
         self.surface.text.restore_ui_selection(value);
         self.global_generation
             .set(self.global_generation.get().saturating_add(1));
@@ -142,11 +174,18 @@ impl EguiTextCommandSurfaceRoot {
             status_bar: None,
             diagnostics_list: None,
             editor_viewport: None,
+            breadcrumb: None,
             global_actions: None,
+            navigation_discard_replay: navigation_discard_replay::NavigationDiscardReplay::default(
+            ),
             global_generation: std::rc::Rc::new(std::cell::Cell::new(0)),
             global_document_focus: None,
             global_ime_composing: false,
             global_renderer: None,
+            ordered_history: None,
+            ordered_history_deliveries: Vec::new(),
+            ordered_history_selection_root: std::sync::Arc::new(()),
+            ordered_history_selection_visible: true,
         }
     }
 

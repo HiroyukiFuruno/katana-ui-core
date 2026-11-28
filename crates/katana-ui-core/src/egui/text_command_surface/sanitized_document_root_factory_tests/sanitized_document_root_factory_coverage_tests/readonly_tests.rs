@@ -1,3 +1,4 @@
+const READONLY_OPAQUE_COMMAND_TARGET_BYTE: u8 = 7;
 #[test]
 fn synchronize_maps_process_errors_to_the_public_error_contract() {
     let factory = SanitizedDocumentRootFactory::new();
@@ -33,9 +34,10 @@ fn readonly_is_revisioned_and_exposed_to_accesskit() {
         Err(SanitizedDocumentRootFactoryError::RevisionConflict { revision: 1 })
     );
 
-    assert!(root
-        .synchronize(input(2, b"readonly", "本文 ⭐️").with_readonly(true))
-        .expect("new revision synchronizes"));
+    assert!(
+        root.synchronize(input(2, b"readonly", "本文 ⭐️").with_readonly(true))
+            .expect("new revision synchronizes")
+    );
     let context = egui::Context::default();
     context.enable_accesskit();
     let (output, frame) = run_root_frame_events(&context, &mut root, Vec::new());
@@ -90,30 +92,8 @@ fn readonly_raw_text_and_ime_do_not_mutate_but_pointer_selection_remains_availab
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, true)]);
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, false)]);
     let (_, focused) = run_root_frame_events(&context, &mut root, Vec::new());
-    assert!(
-        focused
-            .output
-            .evidence_text
-            .record
-            .frame
-            .accessibility
-            .root
-            .focused
-    );
-    for events in [
-        vec![egui::Event::Text("追加入力 ⭐️".to_string())],
-        vec![egui::Event::Ime(egui::ImeEvent::Preedit {
-            text: "下書き ⭐️".to_string(),
-            active_range_chars: None,
-        })],
-        vec![egui::Event::Ime(egui::ImeEvent::Commit(
-            "確定 ⭐️".to_string(),
-        ))],
-    ] {
-        let (_, frame) = run_root_frame_events(&context, &mut root, events);
-        assert_eq!(root.process.input.snapshot, "本文 ⭐️");
-        assert!(frame.output.evidence_text.events.is_empty());
-    }
+    assert_readonly_input_focused(&focused);
+    assert_readonly_rejects_text_and_ime(&context, &mut root);
 
     let _ = run_root_frame_events(&context, &mut root, vec![pointer_button(start, true)]);
     let _ = run_root_frame_events(
@@ -139,26 +119,7 @@ fn readonly_raw_text_and_ime_do_not_mutate_but_pointer_selection_remains_availab
 #[test]
 fn readonly_does_not_assign_semantics_to_an_enabled_opaque_command() {
     let calls = Rc::new(RefCell::new(0));
-    let projection =
-        super::super::SanitizedCommandProjection::new([super::super::SanitizedCommandGroup::new(
-            1, "generic",
-        )
-        .item(
-            super::super::SanitizedCommandItem::new(
-                super::super::SanitizedCommandTarget::from_opaque_bytes([7]).with_unit_capability(
-                    {
-                        let calls = calls.clone();
-                        move || {
-                            *calls.borrow_mut() += 1;
-                            Ok::<(), ()>(())
-                        }
-                    },
-                ),
-                1,
-                "opaque action",
-            )
-            .with_icon(crate::render_model::UiIconProps::new("<svg/>")),
-        )]);
+    let projection = readonly_opaque_command_projection(&calls);
     let mut root = SanitizedDocumentRootFactory::new()
         .retain(
             input(1, b"readonly-command", "本文 ⭐️")
@@ -188,4 +149,62 @@ fn readonly_does_not_assign_semantics_to_an_enabled_opaque_command() {
         .expect("opaque command forwards");
     assert_eq!(*calls.borrow(), 1);
     assert_eq!(root.process.input.snapshot, "本文 ⭐️");
+}
+
+fn assert_readonly_rejects_text_and_ime(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+) {
+    for events in [
+        vec![egui::Event::Text("追加入力 ⭐️".to_string())],
+        vec![egui::Event::Ime(egui::ImeEvent::Preedit {
+            text: "下書き ⭐️".to_string(),
+            active_range_chars: None,
+        })],
+        vec![egui::Event::Ime(egui::ImeEvent::Commit(
+            "確定 ⭐️".to_string(),
+        ))],
+    ] {
+        let (_, frame) = run_root_frame_events(context, root, events);
+        assert_eq!(root.process.input.snapshot, "本文 ⭐️");
+        assert!(frame.output.evidence_text.events.is_empty());
+    }
+}
+
+fn readonly_opaque_command_projection(
+    calls: &Rc<RefCell<usize>>,
+) -> super::super::SanitizedCommandProjection {
+    super::super::SanitizedCommandProjection::new([super::super::SanitizedCommandGroup::new(
+        1, "generic",
+    )
+    .item(
+        super::super::SanitizedCommandItem::new(
+            super::super::SanitizedCommandTarget::from_opaque_bytes([
+                READONLY_OPAQUE_COMMAND_TARGET_BYTE,
+            ])
+            .with_unit_capability({
+                let calls = calls.clone();
+                move || {
+                    *calls.borrow_mut() += 1;
+                    Ok::<(), ()>(())
+                }
+            }),
+            1,
+            "opaque action",
+        )
+        .with_icon(crate::render_model::UiIconProps::new("<svg/>")),
+    )])
+}
+
+fn assert_readonly_input_focused(focused: &super::SanitizedDocumentRootFrame) {
+    assert!(
+        focused
+            .output
+            .evidence_text
+            .record
+            .frame
+            .accessibility
+            .root
+            .focused
+    );
 }

@@ -142,7 +142,10 @@ fn route_context_menu_events_returns_missing_for_invalid_paths_or_capabilities()
         ),
         Err(SanitizedContextMenuCapabilityRejection::Missing)
     ));
+}
 
+#[test]
+fn route_context_menu_events_returns_missing_for_absent_capability() {
     let without_capability = SanitizedContextMenuProjection::new([SanitizedContextMenuItem::new(
         SanitizedContextMenuTarget::from_opaque_bytes([7, 8, 9]),
         0,

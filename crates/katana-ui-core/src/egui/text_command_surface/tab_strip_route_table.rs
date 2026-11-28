@@ -5,8 +5,7 @@
 //! renderer never derives a proposal directly from a visible descriptor.
 
 use super::tab_strip_projection_lease::{
-    TabStripCorrelation, TabStripGroupDescriptor, TabStripGroupPopupPresentation,
-    TabStripGroupTarget, TabStripMenuEntry, TabStripMenuOperation, TabStripProjection,
+    TabStripCorrelation, TabStripGroupDescriptor, TabStripGroupTarget, TabStripProjection,
     TabStripSwatchTarget, TabStripTabTarget,
 };
 use super::tab_strip_proposal_port::TabStripProposalOperation;
@@ -20,6 +19,9 @@ mod identity;
 #[cfg(test)]
 #[path = "tab_strip_route_table/identity_tests.rs"]
 mod identity_tests;
+mod menu_routes;
+#[cfg(test)]
+mod menu_tests;
 mod proposal;
 
 #[cfg(test)]
@@ -147,6 +149,28 @@ impl TabStripRouteTable {
         }
     }
 
+    /// Registers a current-frame interactive parent that intentionally has no host proposal.
+    pub(super) fn register_submenu_response(
+        &mut self,
+        path: &str,
+        response_id: egui::Id,
+        bounds: UiRect,
+        label: &str,
+        disabled: bool,
+    ) {
+        self.frame_response_paths
+            .insert(response_id, path.to_owned());
+        self.frame_routes.insert(
+            response_id,
+            TabStripFrameRoute {
+                path: path.to_owned(),
+                bounds,
+                label: label.to_owned(),
+                disabled,
+            },
+        );
+    }
+
     pub(super) fn proposal_for(
         &self,
         path: &str,
@@ -208,105 +232,8 @@ impl TabStripRouteTable {
             .is_some_and(|route| route.disabled)
     }
 
-    fn insert_group_popup(
-        routes: &mut BTreeMap<String, TabStripRoute>,
-        popup: &TabStripGroupPopupPresentation,
-        group: &TabStripGroupDescriptor,
-        path: String,
-    ) {
-        for (index, entry) in popup.entries.iter().enumerate() {
-            Self::insert_group_popup_entry(routes, entry, &group.target, format!("{path}-{index}"));
-        }
-        for (index, swatch) in group.swatches.iter().enumerate() {
-            routes.insert(
-                format!("{path}-swatch-{index}"),
-                TabStripRoute::RecolorGroup {
-                    group: group.target.copy_for_route(),
-                    swatch: swatch.target.copy_for_route(),
-                },
-            );
-        }
-    }
-
-    fn insert_group_popup_entry(
-        routes: &mut BTreeMap<String, TabStripRoute>,
-        entry: &TabStripMenuEntry,
-        group: &TabStripGroupTarget,
-        path: String,
-    ) {
-        if let Some(route) = Self::group_popup_route(entry.operation.as_ref(), group) {
-            routes.insert(path.clone(), route);
-        }
-        for (index, child) in entry.children.iter().enumerate() {
-            Self::insert_group_popup_entry(routes, child, group, format!("{path}-{index}"));
-        }
-    }
-
-    fn tab_menu_route(
-        operation: Option<&TabStripMenuOperation>,
-        tab: &TabStripTabTarget,
-    ) -> Option<TabStripRoute> {
-        match operation? {
-            TabStripMenuOperation::RequestClose => {
-                Some(TabStripRoute::RequestClose(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::CloseOthers => {
-                Some(TabStripRoute::CloseOthers(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::CloseAll => Some(TabStripRoute::CloseAll),
-            TabStripMenuOperation::CloseToLeft => {
-                Some(TabStripRoute::CloseToLeft(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::CloseToRight => {
-                Some(TabStripRoute::CloseToRight(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::RestoreClosed => Some(TabStripRoute::RestoreClosed),
-            TabStripMenuOperation::SetPinned(true) => {
-                Some(TabStripRoute::Pin(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::SetPinned(false) => {
-                Some(TabStripRoute::Unpin(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::CreateGroup => {
-                Some(TabStripRoute::CreateGroup(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::MoveToGroup(group) => Some(TabStripRoute::MoveTabToGroup {
-                tab: tab.copy_for_route(),
-                group: group.copy_for_route(),
-            }),
-            TabStripMenuOperation::RemoveFromGroup => {
-                Some(TabStripRoute::RemoveFromGroup(tab.copy_for_route()))
-            }
-            TabStripMenuOperation::Ungroup
-            | TabStripMenuOperation::CloseGroup
-            | TabStripMenuOperation::Recolor(_) => None,
-        }
-    }
-
-    fn group_popup_route(
-        operation: Option<&TabStripMenuOperation>,
-        group: &TabStripGroupTarget,
-    ) -> Option<TabStripRoute> {
-        match operation? {
-            TabStripMenuOperation::Ungroup => Some(TabStripRoute::Ungroup(group.copy_for_route())),
-            TabStripMenuOperation::CloseGroup => {
-                Some(TabStripRoute::CloseGroup(group.copy_for_route()))
-            }
-            TabStripMenuOperation::Recolor(swatch) => Some(TabStripRoute::RecolorGroup {
-                group: group.copy_for_route(),
-                swatch: swatch.copy_for_route(),
-            }),
-            TabStripMenuOperation::RequestClose
-            | TabStripMenuOperation::CloseOthers
-            | TabStripMenuOperation::CloseAll
-            | TabStripMenuOperation::CloseToLeft
-            | TabStripMenuOperation::CloseToRight
-            | TabStripMenuOperation::RestoreClosed
-            | TabStripMenuOperation::SetPinned(_)
-            | TabStripMenuOperation::CreateGroup
-            | TabStripMenuOperation::MoveToGroup(_)
-            | TabStripMenuOperation::RemoveFromGroup => None,
-        }
+    pub(super) fn response_is_known(&self, response_id: egui::Id) -> bool {
+        self.frame_routes.contains_key(&response_id)
     }
 }
 
@@ -339,8 +266,7 @@ mod tests {
         TabStripContextMenuPresentation, TabStripCorrelation, TabStripGroupCapabilities,
         TabStripGroupDescriptor, TabStripGroupPopupPresentation, TabStripGroupTarget,
         TabStripMenuEntry, TabStripMenuOperation, TabStripProjection, TabStripSurfaceCapabilities,
-        TabStripSwatchDescriptor, TabStripSwatchTarget, TabStripTabCapabilities,
-        TabStripTabDescriptor, TabStripTabTarget, TabStripText,
+        TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget, TabStripText,
     };
     use crate::render_model::UiRect;
 
@@ -605,26 +531,7 @@ mod tests {
                         TabStripGroupTarget::from_opaque_bytes(b"group"),
                         TabStripText::new("group"),
                     )
-                    .popup(
-                        TabStripGroupPopupPresentation::new().entry(
-                            TabStripMenuEntry::submenu(
-                                TabStripText::new("nested"),
-                                TabStripText::new("nested"),
-                            )
-                            .child(
-                                TabStripMenuEntry::action(
-                                    TabStripText::new("Ungroup"),
-                                    TabStripText::new("Ungroup"),
-                                    TabStripMenuOperation::Ungroup,
-                                )
-                                .child(TabStripMenuEntry::action(
-                                    TabStripText::new("Remove"),
-                                    TabStripText::new("Remove"),
-                                    TabStripMenuOperation::RemoveFromGroup,
-                                )),
-                            ),
-                        ),
-                    )
+                    .popup(nested_group_popup_fixture())
                     .capabilities(
                         TabStripGroupCapabilities::new()
                             .collapsible(true)
@@ -647,6 +554,24 @@ mod tests {
         assert!(routes.proposal_for("root-group-0-popup-0-0-0").is_none());
     }
 
+    fn nested_group_popup_fixture() -> TabStripGroupPopupPresentation {
+        TabStripGroupPopupPresentation::new().entry(
+            TabStripMenuEntry::submenu(TabStripText::new("nested"), TabStripText::new("nested"))
+                .child(
+                    TabStripMenuEntry::action(
+                        TabStripText::new("Ungroup"),
+                        TabStripText::new("Ungroup"),
+                        TabStripMenuOperation::Ungroup,
+                    )
+                    .child(TabStripMenuEntry::action(
+                        TabStripText::new("Remove"),
+                        TabStripText::new("Remove"),
+                        TabStripMenuOperation::RemoveFromGroup,
+                    )),
+                ),
+        )
+    }
+
     #[test]
     #[should_panic(expected = "rename proposals require their one-shot name")]
     fn route_proposal_for_rename_is_contractual_panic() {
@@ -666,7 +591,7 @@ mod tests {
                 .capabilities(TabStripTabCapabilities::new().selectable(true)),
             );
         let mut routes = TabStripRouteTable::from_projection(&projection);
-        let response_id = egui::Id::new("response");
+        let response_id = egui::Id::unique("response");
         routes.register_response(
             "root-tab-0-label",
             response_id,
@@ -694,7 +619,7 @@ mod tests {
                 .capabilities(TabStripTabCapabilities::new().selectable(true)),
             );
         let mut routes = TabStripRouteTable::from_projection(&projection);
-        let response_id = egui::Id::new("disabled-response");
+        let response_id = egui::Id::unique("disabled-response");
         routes.register_response(
             "root-tab-0-label",
             response_id,
@@ -704,186 +629,5 @@ mod tests {
         );
 
         assert!(routes.proposal_for_response(response_id).is_none());
-    }
-
-    #[test]
-    fn overlay_menu_routes_keep_parent_targets_opaque_and_reject_wrong_contexts() {
-        let destination_group = TabStripGroupTarget::from_opaque_bytes(b"destination-group");
-        let recolor_swatch = TabStripSwatchTarget::from_opaque_bytes(b"recolor-swatch");
-        let tab_menu = TabStripContextMenuPresentation::new()
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close"),
-                TabStripText::new("Close tab"),
-                TabStripMenuOperation::RequestClose,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close others"),
-                TabStripText::new("Close other tabs"),
-                TabStripMenuOperation::CloseOthers,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close all"),
-                TabStripText::new("Close all tabs"),
-                TabStripMenuOperation::CloseAll,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close left"),
-                TabStripText::new("Close tabs to the left"),
-                TabStripMenuOperation::CloseToLeft,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close right"),
-                TabStripText::new("Close tabs to the right"),
-                TabStripMenuOperation::CloseToRight,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Restore"),
-                TabStripText::new("Restore closed tab"),
-                TabStripMenuOperation::RestoreClosed,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Pin"),
-                TabStripText::new("Pin tab"),
-                TabStripMenuOperation::SetPinned(true),
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Create group"),
-                TabStripText::new("Create group from tab"),
-                TabStripMenuOperation::CreateGroup,
-            ))
-            .entry(
-                TabStripMenuEntry::submenu(
-                    TabStripText::new("Add to group"),
-                    TabStripText::new("Add tab to group"),
-                )
-                .child(TabStripMenuEntry::action(
-                    TabStripText::new("Target group"),
-                    TabStripText::new("Move tab to target group"),
-                    TabStripMenuOperation::MoveToGroup(destination_group),
-                )),
-            )
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Remove from group"),
-                TabStripText::new("Remove tab from group"),
-                TabStripMenuOperation::RemoveFromGroup,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Invalid tab entry"),
-                TabStripText::new("Must not route"),
-                TabStripMenuOperation::Ungroup,
-            ));
-        let group_popup = TabStripGroupPopupPresentation::new()
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Ungroup"),
-                TabStripText::new("Ungroup tabs"),
-                TabStripMenuOperation::Ungroup,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Close group"),
-                TabStripText::new("Close group"),
-                TabStripMenuOperation::CloseGroup,
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Green"),
-                TabStripText::new("Use green group color"),
-                TabStripMenuOperation::Recolor(recolor_swatch),
-            ))
-            .entry(TabStripMenuEntry::action(
-                TabStripText::new("Invalid group entry"),
-                TabStripText::new("Must not route"),
-                TabStripMenuOperation::CloseAll,
-            ));
-        let projection =
-            TabStripProjection::new(11, TabStripCorrelation::from_opaque_bytes(b"correlation"))
-                .capabilities(TabStripSurfaceCapabilities::new().restore_available(true))
-                .tab(
-                    TabStripTabDescriptor::new(
-                        TabStripTabTarget::from_opaque_bytes(b"tab"),
-                        TabStripText::new("tab"),
-                    )
-                    .capabilities(
-                        TabStripTabCapabilities::new()
-                            .closeable(true)
-                            .groupable(true),
-                    )
-                    .context_menu(tab_menu),
-                )
-                .group(
-                    TabStripGroupDescriptor::new(
-                        TabStripGroupTarget::from_opaque_bytes(b"group"),
-                        TabStripText::new("group"),
-                    )
-                    .capabilities(
-                        TabStripGroupCapabilities::new()
-                            .ungroupable(true)
-                            .closeable(true)
-                            .recolorable(true),
-                    )
-                    .popup(group_popup)
-                    .swatch(TabStripSwatchDescriptor::new(
-                        TabStripSwatchTarget::from_opaque_bytes(b"palette-swatch"),
-                        crate::molecule::RgbaColor::new(74, 144, 217, 255),
-                    )),
-                );
-        let routes = TabStripRouteTable::from_projection(&projection);
-
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-0"),
-            Some((_, TabStripProposalOperation::RequestClose(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-1"),
-            Some((_, TabStripProposalOperation::CloseOthers(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-2"),
-            Some((_, TabStripProposalOperation::CloseAll))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-3"),
-            Some((_, TabStripProposalOperation::CloseToLeft(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-4"),
-            Some((_, TabStripProposalOperation::CloseToRight(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-5"),
-            Some((_, TabStripProposalOperation::RestoreClosed))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-6"),
-            Some((_, TabStripProposalOperation::SetPinned { pinned: true, .. }))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-7"),
-            Some((_, TabStripProposalOperation::CreateGroup(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-8-0"),
-            Some((_, TabStripProposalOperation::MoveTabToGroup { .. }))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-tab-0-menu-9"),
-            Some((_, TabStripProposalOperation::RemoveFromGroup(_)))
-        ));
-        assert!(routes.proposal_for("root-tab-0-menu-10").is_none());
-        assert!(matches!(
-            routes.proposal_for("root-group-0-popup-0"),
-            Some((_, TabStripProposalOperation::Ungroup(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-group-0-popup-1"),
-            Some((_, TabStripProposalOperation::CloseGroup(_)))
-        ));
-        assert!(matches!(
-            routes.proposal_for("root-group-0-popup-2"),
-            Some((_, TabStripProposalOperation::RecolorGroup { .. }))
-        ));
-        assert!(routes.proposal_for("root-group-0-popup-3").is_none());
-        assert!(matches!(
-            routes.proposal_for("root-group-0-popup-swatch-0"),
-            Some((_, TabStripProposalOperation::RecolorGroup { .. }))
-        ));
     }
 }

@@ -1,9 +1,9 @@
-use super::super::TabStripDropCandidate;
 use super::super::support::ui_rect;
 use super::super::tab_strip_proposal_port::{
     TabStripProposalOperationClass, TabStripProposalPort, TabStripProposalPortError,
     TabStripProposalPortHandle,
 };
+use super::super::{TabStripDragState, TabStripDropCandidate, TabStripDropCandidateKind};
 use super::*;
 use crate::egui::text_command_surface::{
     TabStripCorrelation, TabStripGroupDescriptor, TabStripGroupTarget, TabStripProjection,
@@ -19,7 +19,10 @@ const DROP_STRIP_HEIGHT_PX: f32 = 20.0;
 const DROP_STRIP_WIDTH_PX: f32 = 100.0;
 const DROP_WIDE_STRIP_WIDTH_PX: f32 = 200.0;
 const DROP_POINTER_Y_PX: f32 = 5.0;
+const DROP_END_POINTER_X_PX: f32 = 110.0;
 
+#[path = "interaction_tests/disabled_capture.rs"]
+mod disabled_capture;
 #[path = "interaction_tests/drag_failure.rs"]
 mod drag_failure;
 #[path = "interaction_tests/drop_and_drag.rs"]
@@ -55,6 +58,21 @@ struct RecordingPort {
     operations: std::rc::Rc<RefCell<Vec<TabStripProposalOperationClass>>>,
 }
 
+fn retained_tab_drag(
+    source: TabStripTabTarget,
+    label: &str,
+    pointer: egui::Pos2,
+) -> TabStripDragState {
+    TabStripDragState {
+        center_offset_x: 0.0,
+        ghost_width: 0.0,
+        source,
+        origin: None,
+        label: TabStripText::new(label),
+        pointer,
+    }
+}
+
 impl RecordingPort {
     fn new(operations: std::rc::Rc<RefCell<Vec<TabStripProposalOperationClass>>>) -> Self {
         Self { operations }
@@ -85,7 +103,7 @@ fn forward_route_is_fail_closed_when_response_is_stale_or_missing() {
         );
     let mut state = build_state_with_projection(projection);
     state.port = Some(TabStripProposalPortHandle::new(CountingPort));
-    let response_id = egui::Id::new("tab-response");
+    let response_id = egui::Id::unique("tab-response");
     state.routes.register_response(
         "root-tab-0-label",
         response_id,
@@ -196,11 +214,18 @@ fn resolve_tab_drop_chooses_none_for_same_target_and_end_drop_when_available() {
         )
     ));
 
+    assert_end_of_strip_drop(&state, &source);
+}
+
+fn assert_end_of_strip_drop(state: &TabStripRetainedState, source: &TabStripTabTarget) {
     let end_drop = state
         .resolve_tab_drop(
-            egui::pos2(110.0, 5.0),
-            &source,
-            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(120.0, 20.0)),
+            egui::pos2(DROP_END_POINTER_X_PX, DROP_POINTER_Y_PX),
+            source,
+            egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(DROP_WIDE_STRIP_WIDTH_PX, DROP_STRIP_HEIGHT_PX),
+            ),
             true,
         )
         .expect("end-of-strip drop should be available");

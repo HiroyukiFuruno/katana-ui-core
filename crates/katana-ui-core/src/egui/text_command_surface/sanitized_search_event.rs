@@ -106,15 +106,7 @@ impl SanitizedSearchEventTransport {
             .capability
             .take()
             .ok_or(SanitizedSearchCapabilityRejection::AlreadyConsumed)?;
-        let text_operation = match self.kind {
-            SanitizedSearchEventKind::Query => Some(SanitizedSearchTextOperation::Query),
-            SanitizedSearchEventKind::Replacement => {
-                Some(SanitizedSearchTextOperation::Replacement)
-            }
-            SanitizedSearchEventKind::Replace => Some(SanitizedSearchTextOperation::Replace),
-            SanitizedSearchEventKind::ReplaceAll => Some(SanitizedSearchTextOperation::ReplaceAll),
-            _ => None,
-        };
+        let text_operation = self.kind.text_operation();
         match (
             capability,
             self.kind,
@@ -143,21 +135,7 @@ impl SanitizedSearchEventTransport {
                 )
             }
             (SanitizedSearchCapabilityRef::Unit(slot), kind, _, None, value) => {
-                let operation = match kind {
-                    SanitizedSearchEventKind::Close => SanitizedSearchUnitOperation::Close,
-                    SanitizedSearchEventKind::Previous => SanitizedSearchUnitOperation::Previous,
-                    SanitizedSearchEventKind::Next => SanitizedSearchUnitOperation::Next,
-                    SanitizedSearchEventKind::MatchCase => SanitizedSearchUnitOperation::MatchCase(
-                        value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
-                    ),
-                    SanitizedSearchEventKind::WholeWord => SanitizedSearchUnitOperation::WholeWord(
-                        value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
-                    ),
-                    SanitizedSearchEventKind::Regex => SanitizedSearchUnitOperation::Regex(
-                        value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
-                    ),
-                    _ => return Err(SanitizedSearchCapabilityRejection::WrongOperation),
-                };
+                let operation = kind.unit_operation(value)?;
                 let callback = slot
                     .try_borrow_mut()
                     .map_err(|_| SanitizedSearchCapabilityRejection::Reentrant)?
@@ -224,6 +202,40 @@ impl std::fmt::Debug for SanitizedSearchOneShotText {
 }
 
 impl SanitizedSearchEventKind {
+    fn text_operation(self) -> Option<SanitizedSearchTextOperation> {
+        match self {
+            SanitizedSearchEventKind::Query => Some(SanitizedSearchTextOperation::Query),
+            SanitizedSearchEventKind::Replacement => {
+                Some(SanitizedSearchTextOperation::Replacement)
+            }
+            SanitizedSearchEventKind::Replace => Some(SanitizedSearchTextOperation::Replace),
+            SanitizedSearchEventKind::ReplaceAll => Some(SanitizedSearchTextOperation::ReplaceAll),
+            _ => None,
+        }
+    }
+
+    fn unit_operation(
+        self,
+        value: Option<bool>,
+    ) -> Result<SanitizedSearchUnitOperation, SanitizedSearchCapabilityRejection> {
+        let operation = match self {
+            SanitizedSearchEventKind::Close => SanitizedSearchUnitOperation::Close,
+            SanitizedSearchEventKind::Previous => SanitizedSearchUnitOperation::Previous,
+            SanitizedSearchEventKind::Next => SanitizedSearchUnitOperation::Next,
+            SanitizedSearchEventKind::MatchCase => SanitizedSearchUnitOperation::MatchCase(
+                value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
+            ),
+            SanitizedSearchEventKind::WholeWord => SanitizedSearchUnitOperation::WholeWord(
+                value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
+            ),
+            SanitizedSearchEventKind::Regex => SanitizedSearchUnitOperation::Regex(
+                value.ok_or(SanitizedSearchCapabilityRejection::WrongOperation)?,
+            ),
+            _ => return Err(SanitizedSearchCapabilityRejection::WrongOperation),
+        };
+        Ok(operation)
+    }
+
     const fn discriminant(self) -> u8 {
         match self {
             Self::Close => 0,

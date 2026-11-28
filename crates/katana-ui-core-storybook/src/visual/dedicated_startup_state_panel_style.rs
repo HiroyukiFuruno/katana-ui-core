@@ -11,6 +11,7 @@ const CANCEL_PRESET_INDEX: usize = 4;
 pub(super) fn status_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .startup_state
         .focused
@@ -44,6 +45,7 @@ pub(super) fn progress_width(scenario: ScenarioContext<'_>) -> usize {
 pub(super) fn action_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .startup_state
         .hovered
@@ -52,6 +54,7 @@ pub(super) fn action_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>
     }
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .startup_state
         .retried

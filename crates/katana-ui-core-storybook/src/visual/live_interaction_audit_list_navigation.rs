@@ -41,7 +41,7 @@ fn settings_list_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "settings_hover_field"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=app.font-size"
-        && state.screen_state.settings_list.hovered
+        && state.screen_state.live.settings_list.hovered
         && body_pixel_diff > 0;
     scenario(
         SETTINGS_LIST_PAGE,
@@ -67,7 +67,7 @@ fn settings_list_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "settings_field_focused"
         && state.screen_state.state_label == "focus=app.font-size"
         && state.screen_state.is_button_focused()
-        && state.screen_state.settings_list.focused
+        && state.screen_state.live.settings_list.focused
         && body_pixel_diff > 0;
     scenario(
         SETTINGS_LIST_PAGE,
@@ -94,7 +94,7 @@ fn settings_list_keyboard_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "settings_keyboard_next"
         && state.screen_state.last_event == "settings_field_focused"
         && state.screen_state.state_label == "focus=next"
-        && state.screen_state.settings_list.focused
+        && state.screen_state.live.settings_list.focused
         && body_pixel_diff > 0;
     scenario(
         SETTINGS_LIST_PAGE,
@@ -122,7 +122,7 @@ fn settings_list_scroll_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "settings_scroll"
         && state.screen_state.last_event == "scroll_by"
         && state.screen_state.state_label == "scroll=1"
-        && state.screen_state.settings_list.scroll_offset == 1
+        && state.screen_state.live.settings_list.scroll_offset == 1
         && body_pixel_diff > 0;
     scenario(
         SETTINGS_LIST_PAGE,

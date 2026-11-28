@@ -157,6 +157,10 @@ mod tests {
             }),
             to_toolbar_action(CommandChromeToolbarAction::ToggleGroupCollapse { group_id })
         );
+        assert_non_interaction_toolbar_actions(action_id);
+    }
+
+    fn assert_non_interaction_toolbar_actions(action_id: ToolbarActionId) {
         assert!(
             to_toolbar_action(CommandChromeToolbarAction::UpdateDropdownLayout {
                 action_id: action_id.clone(),
@@ -170,7 +174,7 @@ mod tests {
         );
         assert!(
             to_toolbar_action(CommandChromeToolbarAction::DismissDropdown {
-                reason: crate::molecule::command_chrome::CommandChromeDropdownCloseReason::Escape
+                reason: crate::molecule::command_chrome::CommandChromeDropdownCloseReason::Escape,
             })
             .is_none()
         );
@@ -248,36 +252,44 @@ mod tests {
             }),
             map_toolbar_event(&ToolbarEvent::GroupCollapseToggled { group_id })
         );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::ArrowUp),
-            dropdown_key(ToolbarKeyboardInput::ArrowUp)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::ArrowDown),
-            dropdown_key(ToolbarKeyboardInput::ArrowDown)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::Home),
-            dropdown_key(ToolbarKeyboardInput::Home)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::End),
-            dropdown_key(ToolbarKeyboardInput::End)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::Space),
-            dropdown_key(ToolbarKeyboardInput::Space)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::Enter),
-            dropdown_key(ToolbarKeyboardInput::Enter)
-        );
-        assert_eq!(
-            Some(CommandChromeDropdownKey::Escape),
-            dropdown_key(ToolbarKeyboardInput::Escape)
-        );
-        assert_eq!(None, dropdown_key(ToolbarKeyboardInput::ArrowLeft));
-        assert_eq!(None, dropdown_key(ToolbarKeyboardInput::ArrowRight));
+        assert_dropdown_key_mapping();
+    }
+
+    fn assert_dropdown_key_mapping() {
+        for (input, expected) in [
+            (
+                ToolbarKeyboardInput::ArrowUp,
+                Some(CommandChromeDropdownKey::ArrowUp),
+            ),
+            (
+                ToolbarKeyboardInput::ArrowDown,
+                Some(CommandChromeDropdownKey::ArrowDown),
+            ),
+            (
+                ToolbarKeyboardInput::Home,
+                Some(CommandChromeDropdownKey::Home),
+            ),
+            (
+                ToolbarKeyboardInput::End,
+                Some(CommandChromeDropdownKey::End),
+            ),
+            (
+                ToolbarKeyboardInput::Space,
+                Some(CommandChromeDropdownKey::Space),
+            ),
+            (
+                ToolbarKeyboardInput::Enter,
+                Some(CommandChromeDropdownKey::Enter),
+            ),
+            (
+                ToolbarKeyboardInput::Escape,
+                Some(CommandChromeDropdownKey::Escape),
+            ),
+            (ToolbarKeyboardInput::ArrowLeft, None),
+            (ToolbarKeyboardInput::ArrowRight, None),
+        ] {
+            assert_eq!(expected, dropdown_key(input));
+        }
     }
 
     #[test]

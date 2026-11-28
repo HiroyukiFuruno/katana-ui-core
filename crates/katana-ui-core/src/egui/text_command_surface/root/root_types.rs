@@ -14,7 +14,7 @@ use crate::egui::text_surface::EguiTextSurfaceOutput;
 pub struct EguiTextCommandSurfaceRoot {
     pub(super) selection_dialog:
         Option<super::super::selection_dialog::SelectionDialogRetainedState>,
-    pub(super) surface: EguiTextCommandSurface,
+    pub(in super::super) surface: EguiTextCommandSurface,
     pub(super) adapter: EguiTextCommandSurfaceAdapter,
     pub(super) identity: String,
     pub(super) state_revision: u64,
@@ -23,17 +23,25 @@ pub struct EguiTextCommandSurfaceRoot {
     pub(super) tab_strip: Option<TabStripRetainedState>,
     pub(super) status_bar: Option<crate::molecule::StatusBar>,
     pub(super) diagnostics_list: Option<crate::molecule::DiagnosticsList>,
+    pub(crate) breadcrumb: Option<super::super::BreadcrumbProjectionLease>,
     pub(super) editor_viewport: Option<super::super::EditorViewportProjectionLease>,
     pub(crate) global_actions: Option<super::global_actions::KucGlobalActionsProjection>,
+    pub(super) navigation_discard_replay: super::navigation_discard_replay::NavigationDiscardReplay,
     pub(crate) global_generation: std::rc::Rc<std::cell::Cell<u64>>,
     pub(super) global_document_focus: Option<egui::Id>,
     pub(super) global_ime_composing: bool,
     pub(crate) global_renderer: Option<super::global_action_render::KucGlobalActionsRenderer>,
+    pub(in super::super) ordered_history: Option<Box<dyn super::super::KucOrderedHistoryPort>>,
+    pub(in super::super) ordered_history_deliveries: Vec<super::super::KucOrderedHistoryDelivery>,
+    pub(in super::super) ordered_history_selection_root: std::sync::Arc<()>,
+    pub(in super::super) ordered_history_selection_visible: bool,
 }
 
 /// The only frame data exposed by the retained root.
 #[derive(Debug)]
 pub struct EguiTextCommandSurfaceRootOutput {
+    pub(crate) preview_scroll_offset: Option<f32>,
+    pub(crate) preview_back_to_top_visible: bool,
     pub(super) frame: EguiTextCommandSurfaceRootFrame,
     pub(super) events: EguiTextCommandSurfaceRootEventBatch,
     pub(crate) evidence_text: EguiTextSurfaceOutput,

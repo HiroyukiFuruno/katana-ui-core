@@ -7,7 +7,7 @@ pub(super) fn projection_identities(projection: &TabStripProjection) -> BTreeMap
     for (index, tab) in projection.tabs.iter().enumerate() {
         identities.insert(
             format!("root-tab-{index}"),
-            egui::Id::new(("tab", &tab.target.payload)),
+            egui::Id::unique(("tab", &tab.target.payload)),
         );
     }
     for (index, group) in projection.groups.iter().enumerate() {
@@ -22,7 +22,7 @@ pub(super) fn projection_identities(projection: &TabStripProjection) -> BTreeMap
                     if let Some(tab) = projection.tabs.get(*index) {
                         identities.insert(
                             format!("root-tab-{tab_occurrence}"),
-                            egui::Id::new(("tab", &tab.target.payload)),
+                            egui::Id::unique(("tab", &tab.target.payload)),
                         );
                     }
                     tab_occurrence += 1;
@@ -50,12 +50,12 @@ fn group_identities(
 ) {
     identities.insert(
         path.clone(),
-        egui::Id::new(("group", &group.target.payload)),
+        egui::Id::unique(("group", &group.target.payload)),
     );
     for (index, tab) in group.tabs.iter().enumerate() {
         identities.insert(
             format!("{path}-tab-{index}"),
-            egui::Id::new(("tab", &tab.target.payload)),
+            egui::Id::unique(("tab", &tab.target.payload)),
         );
     }
     for (index, child) in group.groups.iter().enumerate() {
@@ -98,22 +98,22 @@ impl TabStripRoute {
             | Self::Unpin(target)
             | Self::Pin(target)
             | Self::CreateGroup(target)
-            | Self::RemoveFromGroup(target) => egui::Id::new((kind, &target.payload)),
+            | Self::RemoveFromGroup(target) => egui::Id::unique((kind, &target.payload)),
             Self::SetGroupCollapsed { group, .. }
             | Self::RenameGroup(group)
             | Self::Ungroup(group)
-            | Self::CloseGroup(group) => egui::Id::new((kind, &group.payload)),
+            | Self::CloseGroup(group) => egui::Id::unique((kind, &group.payload)),
             Self::MoveTabToGroup { tab, group } => {
-                egui::Id::new((kind, &tab.payload, &group.payload))
+                egui::Id::unique((kind, &tab.payload, &group.payload))
             }
             Self::RecolorGroup { group, swatch } => {
-                egui::Id::new((kind, &group.payload, &swatch.payload))
+                egui::Id::unique((kind, &group.payload, &swatch.payload))
             }
             Self::Previous
             | Self::Next
             | Self::OpenOverflow
             | Self::CloseAll
-            | Self::RestoreClosed => egui::Id::new(kind),
+            | Self::RestoreClosed => egui::Id::unique(kind),
         }
     }
 }

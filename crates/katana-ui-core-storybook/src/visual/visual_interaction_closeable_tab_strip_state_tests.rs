@@ -19,8 +19,7 @@ fn closeable_tab_strip_window_interaction_keeps_instance_state_isolated() -> Res
     click_control(&mut state, TabsScreenAction::AddTab)?;
     let primary = state.screen_state.clone();
     let primary_canvas = render_state(&state);
-    assert!(primary.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
-    assert!(primary.tabs.tabs.iter().any(|tab| tab.id == "scratch.md"));
+    assert_primary_tabs(&primary);
 
     state.select_instance(SECONDARY_INSTANCE);
     assert!(
@@ -34,37 +33,62 @@ fn closeable_tab_strip_window_interaction_keeps_instance_state_isolated() -> Res
     click_control(&mut state, TabsScreenAction::CloseActive)?;
     let secondary = state.screen_state.clone();
     let secondary_canvas = render_state(&state);
-    assert!(!secondary.tabs.tabs.iter().any(|tab| tab.id == "notes.md"));
-    assert!(!secondary.tabs.tabs.iter().any(|tab| tab.id == "scratch.md"));
+    assert_secondary_tabs(&secondary);
 
     state.select_instance(PRIMARY_INSTANCE);
-    assert_eq!(primary.tabs.tabs, state.screen_state.tabs.tabs);
-    assert_eq!(
-        primary.tabs.active_tab_id,
-        state.screen_state.tabs.active_tab_id
-    );
-    assert!(
-        state
-            .screen_state
-            .tabs
-            .tabs
-            .iter()
-            .any(|tab| tab.id == "notes.md")
-    );
-    assert!(
-        state
-            .screen_state
-            .tabs
-            .tabs
-            .iter()
-            .any(|tab| tab.id == "scratch.md")
-    );
+    assert_primary_restored(&primary, &state);
     assert!(
         component_body_pixel_diff(PAGE, &primary_canvas, &secondary_canvas) > 80,
         "closeable-tab-strip instance-local state must produce distinct rendered bodies"
     );
 
     Ok(())
+}
+
+fn assert_primary_tabs(screen_state: &super::screen_state::StorybookScreenState) {
+    assert!(
+        screen_state
+            .tabs
+            .tabs
+            .iter()
+            .any(|tab| tab.id == "notes.md")
+    );
+    assert!(
+        screen_state
+            .tabs
+            .tabs
+            .iter()
+            .any(|tab| tab.id == "scratch.md")
+    );
+}
+
+fn assert_secondary_tabs(screen_state: &super::screen_state::StorybookScreenState) {
+    assert!(
+        !screen_state
+            .tabs
+            .tabs
+            .iter()
+            .any(|tab| tab.id == "notes.md")
+    );
+    assert!(
+        !screen_state
+            .tabs
+            .tabs
+            .iter()
+            .any(|tab| tab.id == "scratch.md")
+    );
+}
+
+fn assert_primary_restored(
+    primary: &super::screen_state::StorybookScreenState,
+    state: &StorybookWindowState,
+) {
+    assert_eq!(primary.tabs.tabs, state.screen_state.tabs.tabs);
+    assert_eq!(
+        primary.tabs.active_tab_id,
+        state.screen_state.tabs.active_tab_id
+    );
+    assert_primary_tabs(&state.screen_state);
 }
 
 fn click_control(state: &mut StorybookWindowState, action: TabsScreenAction) -> Result<(), String> {

@@ -125,6 +125,11 @@ mod tests {
 
     #[test]
     fn search_control_actions_and_event_names_cover_every_state_and_event_variant() {
+        assert_search_control_actions_update_state();
+        assert_search_control_event_names();
+    }
+
+    fn assert_search_control_actions_update_state() {
         let mut state = SearchControlScreenState::default();
         for action in [
             SearchControlScreenAction::Query,
@@ -140,7 +145,9 @@ mod tests {
         assert!(state.focused);
         assert!(state.hovered);
         assert!(state.navigated_next);
+    }
 
+    fn assert_search_control_event_names() {
         let cases = [
             (
                 SearchControlStripEvent::SearchQueryChanged("query".to_string()),

@@ -1,9 +1,15 @@
 mod files;
 mod focus;
+mod initial_measurement;
 mod input;
 mod search;
+mod search_action_history;
+mod search_action_input;
+mod search_action_results;
 mod search_actions;
+mod search_fields;
 mod search_history;
+mod show;
 
 #[cfg(test)]
 #[path = "retained/coverage_tests.rs"]
@@ -154,110 +160,5 @@ impl SelectionDialogRetainedState {
             occurrence: self.occurrence,
             operation,
         });
-    }
-
-    pub(crate) fn show(
-        &mut self,
-        context: &egui::Context,
-        style: &TextCommandSurfaceStyle,
-    ) -> Result<Option<SelectionDialogOutput>, String> {
-        if !self.lease.open {
-            return Ok(None);
-        }
-        let first = !self.mounted;
-        if first {
-            self.capture_restore_focus(context);
-            self.mounted = true;
-        }
-        let mut operations = Vec::new();
-        let mut events = Vec::new();
-        let screen = context.content_rect();
-        let title = self.lease.title.clone();
-        let id = egui::Id::new(("kuc.selection-dialog", self.identity.as_str()));
-        let close_operation = match &self.lease.projection {
-            SelectionDialogProjection::File(_) => SelectionDialogOperation::Cancelled,
-            SelectionDialogProjection::Search(_) => SelectionDialogOperation::Closed,
-        };
-        let mut projection = std::mem::replace(
-            &mut self.lease.projection,
-            SelectionDialogProjection::File(FileSelectionProjection {
-                items: Vec::new(),
-                failure: None,
-            }),
-        );
-        let response = egui::Modal::new(id).show(context, |ui| -> Result<(), String> {
-            ui.set_width((screen.width() - SCREEN_MARGIN).clamp(1.0, MAXIMUM_PANEL_WIDTH));
-            self.painter.label(
-                ui,
-                &title,
-                "kuc.dialog.title",
-                true,
-                false,
-                false,
-                style,
-                &mut operations,
-            )?;
-            egui::ScrollArea::vertical()
-                .max_height((screen.height() - RESERVED_CONTROL_HEIGHT).max(SCREEN_MARGIN))
-                .show(ui, |ui| match &mut projection {
-                    SelectionDialogProjection::File(files) => {
-                        self.files(ui, files, style, &mut operations, &mut events)
-                    }
-                    SelectionDialogProjection::Search(search) => {
-                        self.search(ui, search, style, first, &mut operations, &mut events)
-                    }
-                })
-                .inner?;
-            let cancel = self.lease.controls.cancel.clone();
-            let response = self.painter.label(
-                ui,
-                &cancel,
-                "kuc.dialog.cancel",
-                true,
-                true,
-                false,
-                style,
-                &mut operations,
-            )?;
-            if activated(ui, &response) {
-                self.event(&mut events, close_operation.clone());
-                self.lease.open = false;
-            }
-            Ok(())
-        });
-        self.lease.projection = projection;
-        self.modal_layer = Some(response.response.layer_id);
-        let should_close = response.should_close();
-        response.inner?;
-        if should_close && self.lease.open {
-            self.event(&mut events, close_operation);
-            self.lease.open = false;
-        }
-        if !self.lease.open
-            && let Some(id) = self.restore_focus
-        {
-            context.memory_mut(|memory| memory.request_focus(id));
-            context.request_repaint();
-        }
-        if !self.lease.open {
-            self.history_traversal = None;
-        }
-        operations.insert(
-            0,
-            fill(
-                response.response.rect,
-                screen,
-                style.text_paint.background_rgba,
-            ),
-        );
-        operations.insert(0, fill(screen, screen, [0, 0, 0, 100]));
-        Ok(Some(SelectionDialogOutput {
-            paint_plan: TextSurfacePaintPlan {
-                surface_bounds: rect(screen),
-                viewport_bounds: rect(screen),
-                operations,
-            },
-            events,
-        }))
     }
 }

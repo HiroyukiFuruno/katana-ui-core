@@ -44,9 +44,11 @@ fn workspace_tabs_default_workbench_keeps_find_and_replace_blocker_in_the_same_r
         generic_find_annotations(FIXTURE_TEXT).len()
     );
     assert_eq!(annotations[0].visual_role, GENERIC_SEARCH_CURRENT_ROLE);
-    assert!(annotations[1..]
-        .iter()
-        .all(|annotation| annotation.visual_role == GENERIC_SEARCH_MATCH_ROLE));
+    assert!(
+        annotations[1..]
+            .iter()
+            .all(|annotation| annotation.visual_role == GENERIC_SEARCH_MATCH_ROLE)
+    );
 }
 
 #[test]
@@ -115,22 +117,7 @@ fn context_stage_opens_then_escape_closes_and_restores_text_focus() {
     let context = egui::Context::default();
     let _ = render(&context, &mut root, Some(&stages[0]));
     let opened = render(&context, &mut root, Some(&stages[1]));
-    assert!(
-        opened.context_menu_record.is_some(),
-        "context menu record exists"
-    );
-    assert!(
-        opened
-            .floating
-            .as_ref()
-            .and_then(|value| value.record.as_ref())
-            .is_none(),
-        "floating toolbar is selection-only"
-    );
-    assert!(
-        !opened.evidence_composite.rgba_pixels.is_empty(),
-        "opened menu contributes an actual composite frame"
-    );
+    assert_opened_context_artifact(&opened);
 
     let closed = render(&context, &mut root, Some(&stages[2]));
     assert!(
@@ -177,5 +164,26 @@ fn readonly_stage_has_no_mutation_or_events() {
     assert_eq!(
         output.evidence_text.record.frame.caret,
         output.evidence_text.record.frame.selection_start
+    );
+}
+
+fn assert_opened_context_artifact(
+    opened: &crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput,
+) {
+    assert!(
+        opened.context_menu_record.is_some(),
+        "context menu record exists"
+    );
+    assert!(
+        opened
+            .floating
+            .as_ref()
+            .and_then(|value| value.record.as_ref())
+            .is_none(),
+        "floating toolbar is selection-only"
+    );
+    assert!(
+        !opened.evidence_composite.rgba_pixels.is_empty(),
+        "opened menu contributes an actual composite frame"
     );
 }

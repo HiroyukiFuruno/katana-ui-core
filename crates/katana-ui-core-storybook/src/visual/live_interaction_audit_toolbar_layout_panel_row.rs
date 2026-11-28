@@ -120,7 +120,7 @@ pub(super) fn row_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=row"
         && state.screen_state.preview_hovered
-        && state.screen_state.layout.hovered()
+        && state.screen_state.live.layout.hovered()
         && body_pixel_diff > 0;
     scenario(
         ROW_PAGE,
@@ -146,7 +146,7 @@ pub(super) fn row_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=row"
         && state.screen_state.is_button_focused()
-        && state.screen_state.layout.focused()
+        && state.screen_state.live.layout.focused()
         && body_pixel_diff > 0;
     scenario(
         ROW_PAGE,
@@ -197,7 +197,7 @@ pub(super) fn row_resize_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "row_resize"
         && state.screen_state.last_event == "layout_resized"
         && state.screen_state.state_label == "resize=row"
-        && state.screen_state.layout.resized()
+        && state.screen_state.live.layout.resized()
         && body_pixel_diff > 0;
     scenario(
         ROW_PAGE,

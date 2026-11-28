@@ -4,8 +4,7 @@ use crate::egui::text_command_surface::tab_strip_proposal_port::{
 };
 use crate::egui::text_command_surface::{
     EguiTextCommandSurfaceRootEventTransport, KucRootEventBatchDispatcher,
-    KucRootEventBatchForwarder, TabStripProjectionLease, TabStripTabCapabilities,
-    TabStripTabDescriptor, TabStripTabTarget,
+    KucRootEventBatchForwarder, TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget,
 };
 use crate::molecule::command_chrome::{
     CommandChromeSearchEvent, CommandChromeToolbarEvent, FloatingCommandToolbarEvent,
@@ -14,6 +13,10 @@ use crate::molecule::selection::ContextMenuEvent;
 use crate::text_surface::TextSurfaceEvent;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+
+#[path = "preserving_state_drag/preserving_state_drag_setup.rs"]
+mod preserving_state_drag_setup;
+use preserving_state_drag_setup::{lease, preserving_drag_scenario};
 
 struct NoopDispatcher;
 
@@ -150,148 +153,48 @@ fn source_center(context: &egui::Context, root: &mut EguiTextCommandSurfaceHostR
 
 #[test]
 fn preserving_state_preflights_tab_cancel_before_replacing_router_or_body() {
-    let target = TabStripTabTarget::from_opaque_bytes(b"preserved-drag-source");
-    let old_operations = Rc::new(RefCell::new(Vec::new()));
-    let reject_cancel = Rc::new(Cell::new(true));
-    let active_router = Rc::new(RefCell::new(Vec::<&'static str>::new()));
-    let style = TextCommandSurfaceStyle::standard().expect("style");
-    let initial_token = EguiTextCommandSurfaceHostProjectionEncoder::token(
-        1,
-        b"preserving-drag-root",
-        presentation(),
-        style.clone(),
-    )
-    .expect("initial token");
-    let initial_lease = EguiTextCommandSurfaceHostProjectionLease::new(initial_token, {
-        let active_router = Rc::clone(&active_router);
-        move |_context| {
-            active_router.borrow_mut().push("old");
-            Ok(None)
-        }
-    })
-    .with_tab_strip(
-        TabStripProjectionLease::new(tab_projection(1, &target, true)).with_proposal_port(
-            RecordingPort {
-                operations: Rc::clone(&old_operations),
-                reject_cancel: Rc::clone(&reject_cancel),
-            },
-        ),
-    );
-    let mut root = EguiTextCommandSurfaceRootFactory::new()
-        .retain_with_lease(initial_lease)
-        .expect("initial root");
-    let context = egui::Context::default();
-    context.enable_accesskit();
-    let source = source_center(&context, &mut root);
-    let mut press = egui::RawInput::default();
-    press.events.push(egui::Event::PointerMoved(source));
-    press.events.push(egui::Event::PointerButton {
-        pos: source,
-        button: egui::PointerButton::Primary,
-        pressed: true,
-        modifiers: egui::Modifiers::NONE,
-    });
-    render_root(&context, &mut root, press);
-    let mut move_input = egui::RawInput::default();
-    move_input
-        .events
-        .push(egui::Event::PointerMoved(source + egui::vec2(48.0, 0.0)));
-    render_root(&context, &mut root, move_input);
-
+    let mut scenario = preserving_drag_scenario();
     let body_before = presentation().text.value;
     let new_operations = Rc::new(RefCell::new(Vec::new()));
-    let stale_presentation = {
-        let mut presentation = presentation();
-        presentation.text.value = "stale new body".to_owned();
-        presentation
-    };
-    let invalid = EguiTextCommandSurfaceHostProjectionLease::new(
-        EguiTextCommandSurfaceHostProjectionEncoder::token(
-            2,
-            b"preserving-drag-root",
-            stale_presentation.clone(),
-            style.clone(),
-        )
-        .expect("invalid-source token"),
-        {
-            let active_router = Rc::clone(&active_router);
-            move |_context| {
-                active_router.borrow_mut().push("new");
-                Ok(None)
-            }
-        },
-    )
-    .with_tab_strip(
-        TabStripProjectionLease::new(tab_projection(2, &target, false)).with_proposal_port(
-            RecordingPort {
-                operations: Rc::clone(&new_operations),
-                reject_cancel: Rc::new(Cell::new(false)),
-            },
-        ),
+    let invalid = lease(
+        2,
+        &scenario.target,
+        false,
+        Some("stale new body"),
+        scenario.style.clone(),
+        Rc::clone(&scenario.active_router),
+        "new",
+        Rc::clone(&new_operations),
+        Rc::new(Cell::new(false)),
     );
-    assert!(
-        root.synchronize_with_lease_preserving_state(invalid)
-            .is_err()
+    preserving_state_drag_setup::assert_rejected_sync_preserves_old_root(
+        &mut scenario.root,
+        invalid,
+        &body_before,
+        &scenario.old_operations,
+        &new_operations,
+        &scenario.context,
+        &scenario.active_router,
     );
-    assert_eq!(root.process.presentation_revision(), 1);
-    assert_eq!(
-        root.process
-            .root
-            .selection_surface()
-            .state()
-            .text_area
-            .value,
-        body_before
-    );
-    assert_eq!(old_operations.borrow().as_slice(), ["start"]);
-    assert!(new_operations.borrow().is_empty());
-    let old_frame = render_root(&context, &mut root, egui::RawInput::default());
-    old_frame
-        .forward_events_once(&mut NoopForwarder)
-        .expect("old router frame");
-    assert_eq!(active_router.borrow().last().copied(), Some("old"));
 
-    reject_cancel.set(false);
-    let retry = EguiTextCommandSurfaceHostProjectionLease::new(
-        EguiTextCommandSurfaceHostProjectionEncoder::token(
-            2,
-            b"preserving-drag-root",
-            stale_presentation,
-            style,
-        )
-        .expect("retry token"),
-        {
-            let active_router = Rc::clone(&active_router);
-            move |_context| {
-                active_router.borrow_mut().push("retry");
-                Ok(None)
-            }
-        },
-    )
-    .with_tab_strip(
-        TabStripProjectionLease::new(tab_projection(2, &target, false)).with_proposal_port(
-            RecordingPort {
-                operations: Rc::new(RefCell::new(Vec::new())),
-                reject_cancel: Rc::new(Cell::new(false)),
-            },
-        ),
+    scenario.reject_cancel.set(false);
+    let retry = lease(
+        2,
+        &scenario.target,
+        false,
+        Some("stale new body"),
+        scenario.style,
+        Rc::clone(&scenario.active_router),
+        "retry",
+        Rc::new(RefCell::new(Vec::new())),
+        Rc::new(Cell::new(false)),
     );
-    root.synchronize_with_lease_preserving_state(retry)
-        .expect("retry should replace the lease after cancel succeeds");
-    assert_eq!(root.process.presentation_revision(), 2);
-    assert_eq!(
-        root.process
-            .root
-            .selection_surface()
-            .state()
-            .text_area
-            .value,
-        body_before
+    preserving_state_drag_setup::assert_retry_replaces_root(
+        &mut scenario.root,
+        retry,
+        &body_before,
+        &scenario.old_operations,
+        &scenario.context,
+        &scenario.active_router,
     );
-    assert_eq!(old_operations.borrow().as_slice(), ["start", "cancel"]);
-    let new_frame = render_root(&context, &mut root, egui::RawInput::default());
-    new_frame
-        .forward_events_once(&mut NoopForwarder)
-        .expect("new router frame");
-    assert_eq!(active_router.borrow().last().copied(), Some("retry"));
 }

@@ -13,7 +13,8 @@ use crate::egui::text_surface::SharedTextMetrics;
 use crate::egui::text_surface::TextSurfaceContextTargetAnchor;
 use crate::egui::texture_cache::{DEFAULT_TEXTURE_CACHE_CAPACITY, RgbaTextureCache};
 use crate::molecule::selection::{
-    ContextMenu, ContextMenuAction, ContextMenuCloseReason, ContextMenuTypeAheadBuffer,
+    ContextMenu, ContextMenuAction, ContextMenuCloseReason, ContextMenuEvent,
+    ContextMenuTypeAheadBuffer,
 };
 use crate::svg_raster::{UiSvgRasterConfig, UiSvgRasterizer};
 use crate::text_raster::{
@@ -29,6 +30,11 @@ impl EguiContextMenuAdapter {
     #[cfg(test)]
     pub(crate) fn catalog(&self) -> Arc<crate::text_raster::PlatformFontCatalog> {
         self.text_rasterizer.catalog()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn last_successful_bounds(&self) -> Option<crate::render_model::UiRect> {
+        self.last_successful_bounds
     }
 
     pub(crate) fn with_catalog(
@@ -147,24 +153,65 @@ impl EguiContextMenuAdapter {
         self.apply_wheel_scroll(ui, bounds, measured.height);
         let opening = !self.menu.is_open();
         let mut events = self.open_if_needed(ui, &anchor, measured.width, measured.height);
+        events.extend(self.apply_keyboard_actions(ui, &items, bounds, measured.height));
+        let (
+            area_response,
+            MenuAreaOutput {
+                actions: pointer_actions,
+                item_frames,
+            },
+        ) = self.show_menu_area(ui, bounds, &items);
+        area_response.request_focus();
+        let focused = area_response.has_focus();
+        events.extend(self.apply_actions(pointer_actions));
+        /* WHY: The opener belongs to the target surface, not to the already-open menu.
+         * A menu placed below the pointer would otherwise close on the same frame it is opened. */
+        if !opening && ui.input(|input| is_outside_click(input, bounds)) {
+            events.extend(self.apply_actions([ContextMenuAction::Close {
+                reason: ContextMenuCloseReason::OutsideClick,
+            }]));
+        }
+        if !self.menu.is_open() {
+            return Ok(self.finish_closed(ui, events));
+        }
+        self.finish_open(ui, measured, bounds, anchor, item_frames, focused, events)
+    }
+
+    fn apply_keyboard_actions(
+        &mut self,
+        ui: &egui::Ui,
+        items: &[super::types::ContextMenuPresentationItem],
+        bounds: crate::render_model::UiRect,
+        height: u32,
+    ) -> Vec<ContextMenuEvent> {
         let keyboard = ui.input(|input| {
             keyboard_actions(
                 input,
-                &items,
+                items,
                 &mut self.submenu_path,
                 self.menu.current_highlighted_path(),
                 &mut self.type_ahead,
             )
         });
-        let keyboard_highlight_changed = keyboard
+        let changed = keyboard
             .iter()
             .any(|action| matches!(action, ContextMenuAction::Highlight { .. }));
-        events.extend(self.apply_actions(keyboard));
-        if keyboard_highlight_changed {
-            self.reveal_keyboard_highlight(bounds, measured.height, items.len());
+        let events = self.apply_actions(keyboard);
+        if changed {
+            self.reveal_keyboard_highlight(bounds, height, items.len());
         }
-        let area_id = ui.id().with("kuc-context-menu-surface");
+        events
+    }
+
+    fn show_menu_area(
+        &self,
+        ui: &mut egui::Ui,
+        bounds: crate::render_model::UiRect,
+        items: &[super::types::ContextMenuPresentationItem],
+    ) -> (egui::Response, MenuAreaOutput) {
+        let area_id = ui.scope_id().with("kuc-context-menu-surface");
         let parent_enabled = ui.is_enabled();
+        crate::egui::measured_area::initialize(ui.ctx(), area_id, egui_rect(bounds));
         let area = egui::Area::new(area_id)
             .order(egui::Order::Foreground)
             .constrain(false)
@@ -189,29 +236,26 @@ impl EguiContextMenuAdapter {
                             scroll_ui,
                             area_id,
                             bounds,
-                            &items,
+                            items,
                             &self.submenu_path,
                             self.vertical_scroll_offset,
                         )
                     })
                     .inner
             });
-        area.response.request_focus();
-        let MenuAreaOutput {
-            actions: pointer_actions,
-            item_frames,
-        } = area.inner;
-        events.extend(self.apply_actions(pointer_actions));
-        /* WHY: The opener belongs to the target surface, not to the already-open menu.
-         * A menu placed below the pointer would otherwise close on the same frame it is opened. */
-        if !opening && ui.input(|input| is_outside_click(input, bounds)) {
-            events.extend(self.apply_actions([ContextMenuAction::Close {
-                reason: ContextMenuCloseReason::OutsideClick,
-            }]));
-        }
-        if !self.menu.is_open() {
-            return Ok(self.finish_closed(ui, events));
-        }
+        (area.response, area.inner)
+    }
+
+    fn finish_open(
+        &mut self,
+        ui: &mut egui::Ui,
+        measured: super::paint::ContextMenuMeasuredPlan,
+        bounds: crate::render_model::UiRect,
+        anchor: TextSurfaceContextTargetAnchor,
+        item_frames: Vec<super::types::EguiContextMenuItemFrame>,
+        focused: bool,
+        events: Vec<ContextMenuEvent>,
+    ) -> Result<EguiContextMenuOutput, ContextMenuAdapterError> {
         let plan = translate_plan(&measured, bounds, self.vertical_scroll_offset);
         paint_plan(ui, &mut self.textures, &plan);
         self.last_successful_bounds = Some(bounds);
@@ -219,7 +263,7 @@ impl EguiContextMenuAdapter {
             bounds,
             viewport_bounds: anchor.viewport_bounds(),
             highlighted_path: self.menu.current_highlighted_path().to_vec(),
-            focused: area.response.has_focus(),
+            focused,
             items: item_frames,
         };
         let artifact = artifact_frame(record.clone(), plan, events.clone())?;

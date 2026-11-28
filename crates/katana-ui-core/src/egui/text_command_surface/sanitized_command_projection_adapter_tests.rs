@@ -7,28 +7,7 @@ use crate::render_model::UiIconProps;
 
 #[test]
 fn presentation_inherits_group_metadata_and_preserves_dropdown_metadata() {
-    let projection = SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "group")
-        .tooltip_text("group tooltip")
-        .accessibility_label_text("group access")
-        .with_icon(UiIconProps::new("group-icon"))
-        .item(
-            SanitizedCommandItem::new(
-                SanitizedCommandTarget::from_opaque_bytes(b"action"),
-                1,
-                "action",
-            )
-            .dropdown_item(
-                SanitizedCommandDropdownItem::new(
-                    SanitizedCommandTarget::from_opaque_bytes(b"dropdown"),
-                    1,
-                    "dropdown",
-                )
-                .tooltip_text("dropdown tooltip")
-                .accessibility_label_text("dropdown access")
-                .with_icon(UiIconProps::new("dropdown-icon")),
-            ),
-        )]);
-
+    let projection = group_and_dropdown_metadata_projection();
     let toolbar = command_chrome_toolbar_presentation(&projection);
     let action = &toolbar.actions[0];
     let dropdown = action.dropdown_model().expect("dropdown is projected");
@@ -58,4 +37,28 @@ fn presentation_inherits_group_metadata_and_preserves_dropdown_metadata() {
         item.icon_model().map(|icon| icon.svg_source.as_str()),
         Some("dropdown-icon")
     );
+}
+
+fn group_and_dropdown_metadata_projection() -> SanitizedCommandProjection {
+    SanitizedCommandProjection::new([SanitizedCommandGroup::new(1, "group")
+        .tooltip_text("group tooltip")
+        .accessibility_label_text("group access")
+        .with_icon(UiIconProps::new("group-icon"))
+        .item(
+            SanitizedCommandItem::new(
+                SanitizedCommandTarget::from_opaque_bytes(b"action"),
+                1,
+                "action",
+            )
+            .dropdown_item(
+                SanitizedCommandDropdownItem::new(
+                    SanitizedCommandTarget::from_opaque_bytes(b"dropdown"),
+                    1,
+                    "dropdown",
+                )
+                .tooltip_text("dropdown tooltip")
+                .accessibility_label_text("dropdown access")
+                .with_icon(UiIconProps::new("dropdown-icon")),
+            ),
+        )])
 }

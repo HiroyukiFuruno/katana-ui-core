@@ -1,4 +1,5 @@
 mod actions;
+mod actions_types;
 mod autogrow;
 mod builders;
 mod caret;
@@ -17,9 +18,9 @@ use crate::render_model::{UiCommonProps, UiNode, UiNodeKind, UiStateId, UiVisual
 use crate::text_selection::{UiTextSelectionModel, UiTextSelectionRange};
 use serde::{Deserialize, Serialize};
 
-pub use actions::{
-    TextAreaAction, TextAreaActionOutcome, TextAreaCaretMove, TextAreaKey, TextAreaKeyChord,
-    TextAreaResizeDelta,
+pub use actions::TextAreaActionOutcome;
+pub use actions_types::{
+    TextAreaAction, TextAreaCaretMove, TextAreaKey, TextAreaKeyChord, TextAreaResizeDelta,
 };
 pub use events::{
     TextAreaCompositionPhase, TextAreaCompositionState, TextAreaEvent, TextAreaResizeEvent,
@@ -38,6 +39,7 @@ pub struct TextArea {
     options: TextAreaOptions,
     state: TextAreaState,
     events: Vec<TextAreaEvent>,
+    discard_stale_ime_commit: bool,
 }
 
 impl TextArea {
@@ -51,6 +53,7 @@ impl TextArea {
             state: TextAreaState::from_options(&options),
             options,
             events: Vec::new(),
+            discard_stale_ime_commit: false,
         }
     }
 
@@ -116,7 +119,21 @@ impl ComponentAction for TextArea {
             return UiActionResult::ignored(self.state_id().clone(), before);
         }
 
-        let handled = match action {
+        if !self.apply_text_action(action) {
+            return UiActionResult::ignored(self.state_id().clone(), before);
+        }
+        UiActionResult::handled(
+            self.state_id().clone(),
+            action,
+            before,
+            self.state.interaction_state(),
+        )
+    }
+}
+
+impl TextArea {
+    fn apply_text_action(&mut self, action: &UiAction) -> bool {
+        match action {
             UiAction::SetValue { value, .. } if !self.state.readonly => {
                 self.set_value(value.clone());
                 true
@@ -152,17 +169,7 @@ impl ComponentAction for TextArea {
                 true
             }
             _ => false,
-        };
-
-        if !handled {
-            return UiActionResult::ignored(self.state_id().clone(), before);
         }
-        UiActionResult::handled(
-            self.state_id().clone(),
-            action,
-            before,
-            self.state.interaction_state(),
-        )
     }
 }
 

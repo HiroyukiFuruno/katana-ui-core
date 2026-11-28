@@ -47,11 +47,7 @@ impl StorybookOperationSequences {
     }
 
     pub(crate) fn tree_view_option_mutations() -> Vec<OperationStepReport> {
-        let mut tree = TreeView::new("Tree settings")
-            .item(TreeNode::new("root", "Root", 0).directory())
-            .line_display(false)
-            .icons_visible(false)
-            .default_open(false);
+        let mut tree = configured_tree_view();
         let target = tree.state_id().clone();
         let mut steps = Vec::new();
 
@@ -95,13 +91,7 @@ impl StorybookOperationSequences {
         tree = tree.toggle_trigger_area(DisclosureTriggerArea::IconAndText);
         push_step(&mut steps, "tree_toggle_trigger", &target, before, &tree);
 
-        let result = tree.apply_action(&UiAction::click(target));
-        steps.push(OperationStepReport {
-            action: "tree_click_toggle".to_string(),
-            target_state_id: result.target.as_str().to_string(),
-            before_summary: result.before.summary(),
-            after_summary: result.after.summary(),
-        });
+        record_tree_click_toggle(&mut tree, target, &mut steps);
         steps
     }
 
@@ -135,6 +125,28 @@ impl StorybookOperationSequences {
             after_summary: log.after.clone(),
         }
     }
+}
+
+fn configured_tree_view() -> TreeView {
+    TreeView::new("Tree settings")
+        .item(TreeNode::new("root", "Root", 0).directory())
+        .line_display(false)
+        .icons_visible(false)
+        .default_open(false)
+}
+
+fn record_tree_click_toggle(
+    tree: &mut TreeView,
+    target: katana_ui_core::render_model::UiStateId,
+    steps: &mut Vec<OperationStepReport>,
+) {
+    let result = tree.apply_action(&UiAction::click(target));
+    steps.push(OperationStepReport {
+        action: "tree_click_toggle".to_string(),
+        target_state_id: result.target.as_str().to_string(),
+        before_summary: result.before.summary(),
+        after_summary: result.after.summary(),
+    });
 }
 
 fn push_step(

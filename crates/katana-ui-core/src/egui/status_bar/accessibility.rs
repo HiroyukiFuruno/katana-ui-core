@@ -24,13 +24,16 @@ pub(super) fn publish_accessibility(
         if interactive {
             node.add_action(egui::accesskit::Action::Click);
         }
+        if !ui.is_enabled() {
+            node.set_disabled();
+        }
     });
     crate::egui::text_command_surface::accesskit_evidence::record_custom(
         ui.ctx(),
         id,
         StatusBarPaint::ui_rect(rect),
         label,
-        !interactive,
+        !interactive || !ui.is_enabled(),
         identity,
         crate::egui::text_command_surface::accesskit_evidence::AccessKitTargetClass::StatusBarSegment,
     );
@@ -50,7 +53,7 @@ mod tests {
             let mut evidence = None;
             let mut output = context.run_ui(egui::RawInput::default(), |ui| {
                 accesskit_evidence::begin_frame(ui.ctx());
-                let id = egui::Id::new("status-message-contract");
+                let id = egui::Id::unique("status-message-contract");
                 let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 20.0));
                 let _ = ui.interact(rect, id, egui::Sense::hover());
                 publish_accessibility(ui, id, rect, label, "message", false);

@@ -82,6 +82,11 @@ fn option_builder_event_names_and_remaining_placements_are_observable() {
     );
     assert_eq!(vec![2], node.props().context_menu.highlighted_path);
 
+    assert_event_names();
+    assert_remaining_placements();
+}
+
+fn assert_event_names() {
     for (event, expected) in [
         (
             ContextMenuEvent::Opened {
@@ -129,6 +134,13 @@ fn option_builder_event_names_and_remaining_placements_are_observable() {
     ] {
         assert_eq!(expected, event.name());
     }
+}
+
+fn assert_remaining_placements() {
+    const ANCHOR_ORIGIN: i32 = 200;
+    const ANCHOR_SIZE: u32 = 20;
+    const MENU_SIZE: u32 = 40;
+    const VIEWPORT_SIZE: u32 = 500;
 
     for placement in [
         ContextMenuPlacement::BelowEnd,
@@ -136,9 +148,14 @@ fn option_builder_event_names_and_remaining_placements_are_observable() {
         ContextMenuPlacement::LeftStart,
     ] {
         let result = ContextMenuPlacementResolver::resolve(
-            &ContextMenuAnchor::VirtualRect(ContextMenuRect::new(200, 200, 20, 20)),
-            ContextMenuSize::new(40, 40),
-            ContextMenuViewport::new(500, 500),
+            &ContextMenuAnchor::VirtualRect(ContextMenuRect::new(
+                ANCHOR_ORIGIN,
+                ANCHOR_ORIGIN,
+                ANCHOR_SIZE,
+                ANCHOR_SIZE,
+            )),
+            ContextMenuSize::new(MENU_SIZE, MENU_SIZE),
+            ContextMenuViewport::new(VIEWPORT_SIZE, VIEWPORT_SIZE),
             &[placement],
         );
         assert_eq!(placement, result.placement);

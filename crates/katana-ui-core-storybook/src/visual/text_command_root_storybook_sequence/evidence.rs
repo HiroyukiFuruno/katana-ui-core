@@ -37,17 +37,7 @@ pub(super) fn capture_step(
         events,
     } = step;
     let mut output = None;
-    let mut full_output = context.run_ui(
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(FRAME_WIDTH, FRAME_HEIGHT),
-            )),
-            events,
-            ..egui::RawInput::default()
-        },
-        |ui| output = Some(root.show(ui)),
-    );
+    let mut full_output = context.run_ui(root_raw_input(events), |ui| output = Some(root.show(ui)));
     full_output.textures_delta.clear();
     let output = output.ok_or(FullRootArtifactError::Contract(
         "egui did not execute the root-frame UI closure".into(),
@@ -84,4 +74,15 @@ pub(super) fn capture_step(
         evidence,
         frame: output,
     })
+}
+
+fn root_raw_input(events: Vec<egui::Event>) -> egui::RawInput {
+    egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(FRAME_WIDTH, FRAME_HEIGHT),
+        )),
+        events,
+        ..egui::RawInput::default()
+    }
 }

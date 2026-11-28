@@ -3,7 +3,7 @@ use super::StorybookScreenState;
 impl StorybookScreenState {
     pub(in crate::visual) fn register_chip_group_overflow(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.chip_group.preview_overflow();
+        let update = self.live.runtime_structured.chip_group.preview_overflow();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -12,7 +12,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_chip_group_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.chip_group.focus();
+        let update = self.live.runtime_structured.chip_group.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -21,7 +21,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_chip_group_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.chip_group.hover();
+        let update = self.live.runtime_structured.chip_group.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -35,7 +35,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.runtime_structured.chip_group.keyboard_dismiss();
+        let update = self.live.runtime_structured.chip_group.keyboard_dismiss();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -45,7 +45,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_attachment_chip_error(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.attachment_chip.preview_error();
+        let update = self.live.runtime_structured.attachment_chip.preview_error();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -54,7 +54,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_attachment_chip_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.attachment_chip.focus();
+        let update = self.live.runtime_structured.attachment_chip.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -63,7 +63,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_attachment_chip_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.attachment_chip.hover();
+        let update = self.live.runtime_structured.attachment_chip.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -77,7 +77,11 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.runtime_structured.attachment_chip.keyboard_retry();
+        let update = self
+            .live
+            .runtime_structured
+            .attachment_chip
+            .keyboard_retry();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -87,7 +91,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_startup_state_error(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.startup_state.preview_error();
+        let update = self.live.runtime_structured.startup_state.preview_error();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -96,7 +100,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_startup_state_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.startup_state.focus();
+        let update = self.live.runtime_structured.startup_state.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -105,7 +109,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_startup_state_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.startup_state.hover();
+        let update = self.live.runtime_structured.startup_state.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -119,7 +123,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.runtime_structured.startup_state.keyboard_retry();
+        let update = self.live.runtime_structured.startup_state.keyboard_retry();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -129,7 +133,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_window_control_press(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.window_control.press_close();
+        let update = self.live.runtime_structured.window_control.press_close();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -138,7 +142,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_window_control_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.window_control.focus();
+        let update = self.live.runtime_structured.window_control.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -147,7 +151,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_window_control_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.window_control.hover();
+        let update = self.live.runtime_structured.window_control.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -161,7 +165,11 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.runtime_structured.window_control.keyboard_restore();
+        let update = self
+            .live
+            .runtime_structured
+            .window_control
+            .keyboard_restore();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -171,7 +179,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_motion_preview(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.motion.preview_reduce();
+        let update = self.live.runtime_structured.motion.preview_reduce();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -180,7 +188,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_motion_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.motion.focus();
+        let update = self.live.runtime_structured.motion.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -189,7 +197,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_motion_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.motion.hover();
+        let update = self.live.runtime_structured.motion.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -203,7 +211,7 @@ impl StorybookScreenState {
             return;
         }
         self.action_count += 1;
-        let update = self.runtime_structured.motion.keyboard_tick();
+        let update = self.live.runtime_structured.motion.keyboard_tick();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -213,7 +221,7 @@ impl StorybookScreenState {
 impl StorybookScreenState {
     pub(in crate::visual) fn register_skeleton_cluster_preview(&mut self) {
         self.action_count += 1;
-        let update = self.runtime_structured.skeleton_cluster.preview_card();
+        let update = self.live.runtime_structured.skeleton_cluster.preview_card();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -222,7 +230,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_skeleton_cluster_focus(&mut self) {
         self.action_count += 1;
         self.button_focused = true;
-        let update = self.runtime_structured.skeleton_cluster.focus();
+        let update = self.live.runtime_structured.skeleton_cluster.focus();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -231,7 +239,7 @@ impl StorybookScreenState {
     pub(in crate::visual) fn register_skeleton_cluster_hover(&mut self) {
         self.action_count += 1;
         self.preview_hovered = true;
-        let update = self.runtime_structured.skeleton_cluster.hover();
+        let update = self.live.runtime_structured.skeleton_cluster.hover();
         self.last_action = update.action;
         self.last_event = update.event;
         self.state_label = update.state;
@@ -246,6 +254,7 @@ impl StorybookScreenState {
         }
         self.action_count += 1;
         let update = self
+            .live
             .runtime_structured
             .skeleton_cluster
             .keyboard_reduce_motion();

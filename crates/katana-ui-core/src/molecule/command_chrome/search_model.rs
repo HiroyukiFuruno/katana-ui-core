@@ -1,163 +1,15 @@
 use crate::molecule::structured::{ReplaceMode, SearchControlStrip, SearchOptions};
+#[cfg(test)]
 use crate::render_model::UiIconProps;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommandChromeText {
-    pub visible: String,
-    pub tooltip: String,
-    pub accessibility_label: String,
-}
-
-impl CommandChromeText {
-    #[must_use]
-    pub fn new(
-        visible: impl Into<String>,
-        tooltip: impl Into<String>,
-        accessibility_label: impl Into<String>,
-    ) -> Self {
-        Self {
-            visible: visible.into(),
-            tooltip: tooltip.into(),
-            accessibility_label: accessibility_label.into(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchControlStrings {
-    pub strip: CommandChromeText,
-    pub query: CommandChromeText,
-    pub replace: CommandChromeText,
-    pub match_case: CommandChromeText,
-    pub whole_word: CommandChromeText,
-    pub use_regex: CommandChromeText,
-    pub previous: CommandChromeText,
-    pub next: CommandChromeText,
-    pub replace_one: CommandChromeText,
-    pub replace_all: CommandChromeText,
-    pub close: CommandChromeText,
-    pub result_summary: SearchResultSummaryTemplate,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SearchControlIconSlot {
-    MatchCase,
-    WholeWord,
-    UseRegex,
-    Previous,
-    Next,
-    ReplaceOne,
-    ReplaceAll,
-    Close,
-}
-
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchControlIcons {
-    entries: Vec<(SearchControlIconSlot, UiIconProps)>,
-}
-
-impl SearchControlIcons {
-    #[must_use]
-    pub fn icon(mut self, slot: SearchControlIconSlot, icon: UiIconProps) -> Self {
-        self.entries.retain(|(current, _)| *current != slot);
-        self.entries.push((slot, icon));
-        self
-    }
-
-    #[must_use]
-    pub fn icon_for(&self, slot: SearchControlIconSlot) -> Option<&UiIconProps> {
-        self.entries
-            .iter()
-            .find(|(current, _)| *current == slot)
-            .map(|(_, icon)| icon)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchResultSummaryTemplate {
-    pub empty: String,
-    pub zero_results: String,
-    pub single_result: String,
-    pub indexed_result: String,
-    pub count_results: String,
-}
-
-impl SearchResultSummaryTemplate {
-    #[must_use]
-    pub fn format(&self, parameters: SearchResultSummaryParameters) -> String {
-        let template = match (parameters.result_count, parameters.active_index) {
-            (None, _) => &self.empty,
-            (Some(0), _) => &self.zero_results,
-            (Some(1), _) => &self.single_result,
-            (Some(_), Some(_)) => &self.indexed_result,
-            (Some(_), None) => &self.count_results,
-        };
-        replace_parameters(template, parameters)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchResultSummaryParameters {
-    pub result_count: Option<usize>,
-    pub active_index: Option<usize>,
-}
-
-impl SearchResultSummaryParameters {
-    #[must_use]
-    pub const fn new(result_count: Option<usize>, active_index: Option<usize>) -> Self {
-        Self {
-            result_count,
-            active_index,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CommandChromeCapability {
-    Available,
-    Unavailable(CommandChromeUnavailableCapability),
-}
-
-impl CommandChromeCapability {
-    #[must_use]
-    pub const fn available() -> Self {
-        Self::Available
-    }
-
-    #[must_use]
-    pub fn unavailable(disabled_reason: impl Into<String>) -> Self {
-        Self::Unavailable(CommandChromeUnavailableCapability {
-            disabled_reason: disabled_reason.into(),
-        })
-    }
-
-    #[must_use]
-    pub const fn is_available(&self) -> bool {
-        matches!(self, Self::Available)
-    }
-
-    #[must_use]
-    pub fn disabled_reason(&self) -> Option<&str> {
-        match self {
-            Self::Available => None,
-            Self::Unavailable(value) => Some(&value.disabled_reason),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommandChromeUnavailableCapability {
-    pub disabled_reason: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchControlCapabilities {
-    pub regex: CommandChromeCapability,
-    pub replace: CommandChromeCapability,
-    pub navigation: CommandChromeCapability,
-    pub close: CommandChromeCapability,
-}
+#[path = "search_model_contract.rs"]
+mod contract;
+pub use contract::{
+    CommandChromeCapability, CommandChromeText, CommandChromeUnavailableCapability,
+    SearchControlCapabilities, SearchControlIconSlot, SearchControlIcons, SearchControlStrings,
+    SearchResultSummaryParameters, SearchResultSummaryTemplate,
+};
 
 #[cfg(test)]
 #[path = "search_model_tests.rs"]
@@ -187,6 +39,19 @@ pub struct CommandChromeSearchStrip {
     pub(super) strings: SearchControlStrings,
     pub(super) capabilities: SearchControlCapabilities,
     pub(super) icons: SearchControlIcons,
+    pub(super) query_focus_request: Option<crate::text_surface::TextSurfaceFocusRequest>,
+    #[serde(default)]
+    pub(super) navigation_focus_scope: SearchNavigationFocusScope,
+}
+
+/// Determines which retained text-input focus targets may use Enter to navigate search results.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SearchNavigationFocusScope {
+    /// Only the Find input owns search navigation keyboard shortcuts.
+    #[default]
+    QueryFocused,
+    /// Any focused retained text input may use Enter and Shift+Enter for search navigation.
+    AnyTextInputFocused,
 }
 
 /// Controlled search/replace presentation. Updates are not user interaction events.
@@ -211,6 +76,8 @@ impl CommandChromeSearchStrip {
             strings,
             capabilities: SearchControlCapabilities::default(),
             icons: SearchControlIcons::default(),
+            query_focus_request: None,
+            navigation_focus_scope: SearchNavigationFocusScope::default(),
         }
     }
 
@@ -231,6 +98,25 @@ impl CommandChromeSearchStrip {
         &self.strings
     }
 
+    /// Applies a one-shot query focus request without producing a search event.
+    pub fn synchronize_query_focus_request(
+        &mut self,
+        value: Option<crate::text_surface::TextSurfaceFocusRequest>,
+    ) -> bool {
+        if self.query_focus_request == value {
+            return false;
+        }
+        self.query_focus_request = value;
+        true
+    }
+
+    #[cfg(feature = "egui")]
+    pub(crate) const fn query_focus_request_model(
+        &self,
+    ) -> Option<&crate::text_surface::TextSurfaceFocusRequest> {
+        self.query_focus_request.as_ref()
+    }
+
     #[must_use]
     pub const fn capabilities_model(&self) -> &SearchControlCapabilities {
         &self.capabilities
@@ -239,6 +125,33 @@ impl CommandChromeSearchStrip {
     #[must_use]
     pub const fn icons_model(&self) -> &SearchControlIcons {
         &self.icons
+    }
+
+    #[must_use]
+    pub const fn navigation_focus_scope_model(&self) -> SearchNavigationFocusScope {
+        self.navigation_focus_scope
+    }
+
+    #[cfg(feature = "egui")]
+    pub(crate) fn accepts_non_query_enter_navigation(&self) -> bool {
+        self.navigation_focus_scope == SearchNavigationFocusScope::AnyTextInputFocused
+            && self.capabilities.navigation.is_available()
+            && self
+                .strip
+                .result_count_model()
+                .is_some_and(|count| count > 0)
+    }
+
+    /// Synchronizes the public retained-input scope for Enter search navigation.
+    pub fn synchronize_navigation_focus_scope(
+        &mut self,
+        value: SearchNavigationFocusScope,
+    ) -> bool {
+        if self.navigation_focus_scope == value {
+            return false;
+        }
+        self.navigation_focus_scope = value;
+        true
     }
 
     #[must_use]
@@ -285,14 +198,4 @@ impl CommandChromeSearchStrip {
                 self.strip.active_index_model(),
             ))
     }
-}
-
-fn replace_parameters(template: &str, parameters: SearchResultSummaryParameters) -> String {
-    let count = parameters.result_count.unwrap_or_default();
-    let active = parameters
-        .active_index
-        .map_or(0, |index| index.saturating_add(1).min(count));
-    template
-        .replace("{active}", &active.to_string())
-        .replace("{count}", &count.to_string())
 }

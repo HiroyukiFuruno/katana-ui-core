@@ -643,43 +643,7 @@ mod tests {
     #[test]
     fn katana_sample_intro_wraps_like_preview_font_14() {
         let text = "This document is a comprehensive sample that exercises every rendering feature of KatanA. Open it in KatanA's preview pane to visually verify that all elements render correctly.";
-        let mut theme = ThemeSnapshot::light();
-        theme.fonts.push(FontToken {
-            name: "document-body".to_string(),
-            family: FontFamily::Proportional,
-            size: 14.0,
-            weight: 400,
-        });
-        let facade = UiCoreFacade::new(theme.clone());
-        let renderer = TextRenderer::load(&facade, "document-body");
-        let node = UiNode::new(UiNodeKind::Text, text).text(UiTextProps {
-            role: "body".to_string(),
-            spans: vec![UiTextSpan {
-                text: text.to_string(),
-                style: UiTextSpanStyle::default(),
-                link_target: String::new(),
-            }],
-            wrap: UiTextWrapMode::Wrap,
-            ..UiTextProps::default()
-        });
-        let metrics = UiTreeTextMetrics::for_node_with_typography(
-            &node,
-            UiTreeDocumentTypography::from_theme(&theme),
-        );
-
-        let lines = UiTreeTextWrap::span_lines(
-            SpanTextRenderers::new(&renderer, &renderer),
-            &node,
-            0,
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: 1280,
-                height: 120,
-                scroll_y: 0.0,
-            },
-            metrics,
-        );
+        let lines = preview_font_14_lines(text);
 
         assert!(
             (1..=2).contains(&lines.len()),
@@ -704,6 +668,45 @@ mod tests {
                 .split_whitespace()
                 .collect::<Vec<_>>()
         );
+    }
+
+    fn preview_font_14_lines(text: &str) -> Vec<Vec<UiTextSpan>> {
+        let mut theme = ThemeSnapshot::light();
+        theme.fonts.push(FontToken {
+            name: "document-body".to_string(),
+            family: FontFamily::Proportional,
+            size: 14.0,
+            weight: 400,
+        });
+        let facade = UiCoreFacade::new(theme.clone());
+        let renderer = TextRenderer::load(&facade, "document-body");
+        let node = UiNode::new(UiNodeKind::Text, text).text(UiTextProps {
+            role: "body".to_string(),
+            spans: vec![UiTextSpan {
+                text: text.to_string(),
+                style: UiTextSpanStyle::default(),
+                link_target: String::new(),
+            }],
+            wrap: UiTextWrapMode::Wrap,
+            ..UiTextProps::default()
+        });
+        let metrics = UiTreeTextMetrics::for_node_with_typography(
+            &node,
+            UiTreeDocumentTypography::from_theme(&theme),
+        );
+        UiTreeTextWrap::span_lines(
+            SpanTextRenderers::new(&renderer, &renderer),
+            &node,
+            0,
+            UiTreeRenderArea {
+                x: 0,
+                y: 0,
+                width: 1280,
+                height: 120,
+                scroll_y: 0.0,
+            },
+            metrics,
+        )
     }
 
     #[test]
@@ -747,46 +750,18 @@ mod tests {
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 repeated. ",
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
         );
-        let mut theme = ThemeSnapshot::light();
-        theme.fonts.push(FontToken {
-            name: "document-body".to_string(),
-            family: FontFamily::Proportional,
-            size: 14.0,
-            weight: 400,
-        });
-        theme.fonts.push(FontToken {
-            name: "code".to_string(),
-            family: FontFamily::Monospace,
-            size: 12.0,
-            weight: 400,
-        });
+        let theme = compact_inline_code_theme();
         let facade = UiCoreFacade::new(theme.clone());
         let body_renderer = TextRenderer::load(&facade, "body");
         let code_renderer = TextRenderer::load(&facade, "code");
-        let node = UiNode::new(UiNodeKind::Text, text)
-            .font_role(font_role)
-            .common(UiCommonProps::default().width(UiDimension::Px(1168)))
-            .text(UiTextProps {
-                role: text_role.to_string(),
-                wrap: UiTextWrapMode::Wrap,
-                spans: vec![UiTextSpan {
-                    text: text.to_string(),
-                    style: UiTextSpanStyle {
-                        monospace: true,
-                        inline_code: true,
-                        ..UiTextSpanStyle::default()
-                    },
-                    link_target: String::new(),
-                }],
-                ..UiTextProps::default()
-            });
+        let node = compact_inline_code_node(text, font_role, text_role);
         let metrics = UiTreeTextMetrics::for_node_with_typography(
             &node,
             UiTreeDocumentTypography::from_theme(&theme),
         );
-
+        let renderers = SpanTextRenderers::new(&body_renderer, &code_renderer);
         let lines = UiTreeTextWrap::span_lines(
-            SpanTextRenderers::new(&body_renderer, &code_renderer),
+            renderers,
             &node,
             56,
             UiTreeRenderArea {
@@ -803,17 +778,55 @@ mod tests {
             (2..=3).contains(&lines.len()),
             "compact code wrap line count must stay within platform font bounds: lines={lines:?}"
         );
-        for line in &lines {
+        assert_inline_code_lines_fit(&lines, renderers, metrics);
+    }
+
+    fn compact_inline_code_theme() -> ThemeSnapshot {
+        let mut theme = ThemeSnapshot::light();
+        theme.fonts.push(FontToken {
+            name: "document-body".to_string(),
+            family: FontFamily::Proportional,
+            size: 14.0,
+            weight: 400,
+        });
+        theme.fonts.push(FontToken {
+            name: "code".to_string(),
+            family: FontFamily::Monospace,
+            size: 12.0,
+            weight: 400,
+        });
+        theme
+    }
+
+    fn compact_inline_code_node(text: &str, font_role: &str, text_role: &str) -> UiNode {
+        UiNode::new(UiNodeKind::Text, text)
+            .font_role(font_role)
+            .common(UiCommonProps::default().width(UiDimension::Px(1168)))
+            .text(UiTextProps {
+                role: text_role.to_string(),
+                wrap: UiTextWrapMode::Wrap,
+                spans: vec![UiTextSpan {
+                    text: text.to_string(),
+                    style: UiTextSpanStyle {
+                        monospace: true,
+                        inline_code: true,
+                        ..UiTextSpanStyle::default()
+                    },
+                    link_target: String::new(),
+                }],
+                ..UiTextProps::default()
+            })
+    }
+
+    fn assert_inline_code_lines_fit(
+        lines: &[Vec<UiTextSpan>],
+        renderers: SpanTextRenderers<'_>,
+        metrics: UiTreeTextMetrics,
+    ) {
+        for line in lines {
             let width = line
                 .iter()
-                .map(|span| {
-                    span_width(
-                        SpanTextRenderers::new(&body_renderer, &code_renderer),
-                        span,
-                        metrics,
-                        false,
-                    )
-                })
+                .map(|span| span_width(renderers, span, metrics, false))
                 .sum::<usize>();
             assert!(
                 width <= 1168,

@@ -1,0 +1,100 @@
+use super::{
+    Canvas, PhysicalCanvasBlitRequest, UiNode, UiTreeCanvasPalette, UiTreeCanvasRenderer,
+    UiTreeRenderArea, can_render_partial_node_in_viewport, partial_canvas_phase,
+    partial_node_inner_scroll_y, partial_node_temp_height,
+};
+
+pub(super) fn draw_partially_visible_node(
+    renderer: &UiTreeCanvasRenderer,
+    canvas: &mut Canvas,
+    node: &UiNode,
+    x: usize,
+    node_height: usize,
+    source_y: f32,
+    area: UiTreeRenderArea,
+    palette: UiTreeCanvasPalette,
+) {
+    let temp = render_node_to_temp(
+        renderer,
+        canvas,
+        node,
+        x,
+        node_height,
+        source_y,
+        area,
+        palette,
+    );
+    blit_temp_node(canvas, node, source_y, area, &temp);
+}
+
+fn render_node_to_temp(
+    renderer: &UiTreeCanvasRenderer,
+    canvas: &Canvas,
+    node: &UiNode,
+    x: usize,
+    node_height: usize,
+    source_y: f32,
+    area: UiTreeRenderArea,
+    palette: UiTreeCanvasPalette,
+) -> Canvas {
+    let temp_height = partial_node_temp_height(node, node_height, area.height);
+    let mut temp = Canvas::new_scaled_with_logical_phase(
+        area.width,
+        temp_height,
+        canvas.scale_factor(),
+        canvas.logical_phase_x().saturating_add(area.x),
+        partial_canvas_phase(canvas, area, source_y),
+        palette.background,
+    );
+    let mut temp_y = 0;
+    renderer.render_node(
+        &mut temp,
+        node,
+        x.saturating_sub(area.x),
+        &mut temp_y,
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: area.width,
+            height: temp_height,
+            scroll_y: partial_node_inner_scroll_y(node, source_y),
+        },
+        palette,
+    );
+    temp
+}
+
+fn blit_temp_node(
+    canvas: &mut Canvas,
+    node: &UiNode,
+    source_y: f32,
+    area: UiTreeRenderArea,
+    temp: &Canvas,
+) {
+    let source_y_physical = if can_render_partial_node_in_viewport(node) {
+        0
+    } else {
+        temp.fractional_to_physical_y(source_y)
+    };
+    canvas.blit_canvas_physical(
+        temp,
+        PhysicalCanvasBlitRequest {
+            dest_x: canvas.to_physical_x(area.x),
+            dest_y: canvas.to_physical_y(area.y),
+            dest_logical_x: area.x,
+            dest_logical_y: area.y,
+            width: canvas
+                .unclipped_physical_x(area.x.saturating_add(area.width))
+                .saturating_sub(canvas.unclipped_physical_x(area.x)),
+            height: canvas
+                .unclipped_physical_y(area.y.saturating_add(area.height))
+                .saturating_sub(canvas.unclipped_physical_y(area.y)),
+            source_y: source_y_physical,
+            source_logical_y: if can_render_partial_node_in_viewport(node) {
+                0.0
+            } else {
+                source_y
+            },
+        },
+    );
+}

@@ -11,6 +11,7 @@ use super::ui_tree_canvas_hit_metrics::{
 };
 use super::ui_tree_canvas_layout::UiTreeLayoutRenderer;
 use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
+use super::ui_tree_canvas_progress::UiTreeProgressRenderer;
 use super::ui_tree_canvas_scroll;
 use super::ui_tree_canvas_scroll_height_cache::MeasuredNodeHeightCache;
 use super::ui_tree_canvas_settings::{UiTreeSettingsContext, UiTreeSettingsRenderer};
@@ -27,6 +28,8 @@ use katana_ui_core::theme::ThemeSnapshot;
 mod geometry;
 #[path = "ui_tree_canvas_renderer_accordion_cursor.rs"]
 mod renderer_accordion_cursor;
+#[path = "ui_tree_canvas_renderer_card.rs"]
+mod renderer_card;
 #[path = "ui_tree_canvas_renderer_config.rs"]
 mod renderer_config;
 #[path = "ui_tree_canvas_renderer_container_cursor.rs"]
@@ -35,6 +38,8 @@ mod renderer_container_cursor;
 mod renderer_cursor;
 #[path = "ui_tree_canvas_renderer_methods.rs"]
 mod renderer_methods;
+#[path = "ui_tree_canvas_renderer_node.rs"]
+mod renderer_node;
 #[path = "ui_tree_canvas_renderer_row_cursor.rs"]
 mod renderer_row_cursor;
 #[path = "ui_tree_canvas_renderer_types.rs"]
@@ -171,122 +176,6 @@ impl UiTreeCanvasRenderer {
             code_text: &self.code_text,
             palette,
             typography: self.typography,
-        }
-    }
-
-    pub(super) fn render_node(
-        &self,
-        canvas: &mut Canvas,
-        node: &UiNode,
-        x: usize,
-        y: &mut usize,
-        area: UiTreeRenderArea,
-        palette: UiTreeCanvasPalette,
-    ) {
-        let start_y = *y;
-        let requested_height = dimension_px(&node.props().common.height);
-        if requested_height > 0 && is_outside_vertical_viewport(*y, requested_height, area) {
-            *y = start_y.saturating_add(requested_height);
-            return;
-        }
-        draw_hover_background(canvas, node, x, *y, area, palette);
-        match node.kind() {
-            UiNodeKind::TreeView => {
-                UiTreeViewRenderer::draw(canvas, &self.text, node, x, y, area, palette)
-            }
-            UiNodeKind::Row => {
-                UiTreeLayoutRenderer::draw_row(self, canvas, node, x, y, area, palette)
-            }
-            UiNodeKind::Accordion => self.draw_accordion(canvas, node, x, y, area, palette),
-            UiNodeKind::Checkbox => {
-                UiTreeControlRenderer::draw_checkbox(canvas, &self.text, node, x, y, palette)
-            }
-            UiNodeKind::Radio => {
-                UiTreeChoiceControlRenderer::draw_radio(canvas, &self.text, node, x, y, palette)
-            }
-            UiNodeKind::ColorSwatch => UiTreeChoiceControlRenderer::draw_color_swatch(
-                canvas, &self.text, node, x, y, palette,
-            ),
-            UiNodeKind::SlideControl => UiTreeChoiceControlRenderer::draw_slide_control(
-                canvas, &self.text, node, x, y, palette,
-            ),
-            UiNodeKind::Toggle => {
-                UiTreeControlRenderer::draw_toggle(canvas, &self.text, node, x, y, palette, false)
-            }
-            UiNodeKind::Input | UiNodeKind::TextArea | UiNodeKind::SearchBox => {
-                UiTreeControlRenderer::draw_text_entry(
-                    canvas, &self.text, node, x, y, palette, false,
-                );
-            }
-            UiNodeKind::SelectBox | UiNodeKind::ComboBox => {
-                UiTreeControlRenderer::draw_select(canvas, &self.text, node, x, y, palette, false);
-            }
-            UiNodeKind::SettingsList => UiTreeSettingsRenderer::draw_settings_list(
-                canvas,
-                self.settings_context(area, palette),
-                node,
-                x,
-                y,
-            ),
-            UiNodeKind::ContextMenu => {
-                UiTreeContextMenuRenderer::draw(canvas, &self.text, node, y, palette);
-            }
-            UiNodeKind::Panel => UiTreeSettingsRenderer::draw_panel(
-                canvas,
-                self.settings_context(area, palette),
-                node,
-                x,
-                y,
-            ),
-            UiNodeKind::FormField => UiTreeSettingsRenderer::draw_form_field(
-                canvas,
-                self.settings_context(area, palette),
-                node,
-                x,
-                y,
-            ),
-            UiNodeKind::Divider => {
-                UiTreeControlRenderer::draw_divider(canvas, node, x, y, area, palette)
-            }
-            UiNodeKind::ImageSurface => self.draw_image(canvas, node, x, y, area, palette),
-            UiNodeKind::Button | UiNodeKind::TextButton | UiNodeKind::IconTextButton => {
-                UiTreeControlRenderer::draw_button(canvas, &self.text, node, x, y, palette);
-            }
-            UiNodeKind::Spinner | UiNodeKind::LoadingDots => {
-                UiTreeControlRenderer::draw_loading(canvas, &self.text, node, x, y, palette);
-            }
-            UiNodeKind::ScrollArea => {
-                ui_tree_canvas_scroll::draw_scroll_area(self, canvas, node, x, y, area, palette);
-            }
-            UiNodeKind::Grid => {
-                UiTreeGridRenderer::draw(canvas, &self.text, node, x, y, area, palette);
-            }
-            UiNodeKind::Text => {
-                let text_context = UiTreeTextContext {
-                    text: &self.document_text,
-                    export_text: &self.export_text,
-                    code_text: &self.code_text,
-                    palette,
-                    typography: self.typography,
-                };
-                if requested_height > 0 {
-                    canvas.with_clip(
-                        x,
-                        start_y,
-                        remaining_width(area, x),
-                        requested_height,
-                        &mut |canvas| {
-                            UiTreeTextRenderer::draw_node(canvas, text_context, node, x, y, area);
-                        },
-                    );
-                } else {
-                    UiTreeTextRenderer::draw_node(canvas, text_context, node, x, y, area);
-                }
-            }
-            _ => self.draw_container(canvas, node, x, y, area, palette),
-        }
-        if requested_height > 0 {
-            *y = start_y.saturating_add(requested_height);
         }
     }
 }

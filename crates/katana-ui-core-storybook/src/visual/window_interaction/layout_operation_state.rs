@@ -4,6 +4,9 @@ use super::{
     align_center_contract, is_live_layout_page, layout_alignment_for, layout_page,
 };
 
+#[path = "layout_operation_state_grouped.rs"]
+mod grouped;
+
 impl LayoutStoryState {
     pub(in crate::visual) fn apply_action(
         &mut self,
@@ -11,48 +14,24 @@ impl LayoutStoryState {
     ) -> LayoutStoryUpdate {
         match action {
             LayoutStoryAction::RowAlign => self.apply_layout(ROW_PAGE, "row_align"),
-            LayoutStoryAction::RowHover => {
-                self.apply_row_operation("row_hover", "hover_start", "hover=row")
-            }
+            LayoutStoryAction::RowHover => grouped::row_hover(self),
             LayoutStoryAction::RowFocus => self.apply_row_focus(),
-            LayoutStoryAction::RowKeyboard => self.apply_row_operation(
-                "row_keyboard_align",
-                "layout_changed",
-                "keyboard=align-center",
-            ),
+            LayoutStoryAction::RowKeyboard => grouped::row_keyboard(self),
             LayoutStoryAction::RowResize => self.apply_row_resize(),
             LayoutStoryAction::ColumnAlign => self.apply_layout(COLUMN_PAGE, "column_align"),
-            LayoutStoryAction::ColumnHover => {
-                self.apply_column_operation("column_hover", "hover_start", "hover=column")
-            }
+            LayoutStoryAction::ColumnHover => grouped::column_hover(self),
             LayoutStoryAction::ColumnFocus => self.apply_column_focus(),
-            LayoutStoryAction::ColumnKeyboard => self.apply_column_operation(
-                "column_keyboard_align",
-                "layout_changed",
-                "keyboard=align-center",
-            ),
+            LayoutStoryAction::ColumnKeyboard => grouped::column_keyboard(self),
             LayoutStoryAction::ColumnResize => self.apply_column_resize(),
             LayoutStoryAction::StackReorder => self.apply_stack(),
-            LayoutStoryAction::StackHover => {
-                self.apply_stack_operation("stack_hover", "hover_start", "hover=stack")
-            }
+            LayoutStoryAction::StackHover => grouped::stack_hover(self),
             LayoutStoryAction::StackFocus => self.apply_stack_focus(),
-            LayoutStoryAction::StackKeyboard => self.apply_stack_operation(
-                "stack_keyboard_reorder",
-                "z_order_changed",
-                "keyboard=z-order",
-            ),
+            LayoutStoryAction::StackKeyboard => grouped::stack_keyboard(self),
             LayoutStoryAction::StackResize => self.apply_stack_resize(),
             LayoutStoryAction::GridSelect => self.apply_grid(),
-            LayoutStoryAction::GridHover => {
-                self.apply_grid_operation("grid_hover", "hover_start", "hover=grid")
-            }
+            LayoutStoryAction::GridHover => grouped::grid_hover(self),
             LayoutStoryAction::GridFocus => self.apply_grid_focus(),
-            LayoutStoryAction::GridKeyboard => self.apply_grid_operation(
-                "grid_keyboard_select",
-                "grid_cell_selected",
-                "keyboard=cell",
-            ),
+            LayoutStoryAction::GridKeyboard => grouped::grid_keyboard(self),
             LayoutStoryAction::GridResize => self.apply_grid_resize(),
             LayoutStoryAction::AlignCenterHover => self.apply_align_center_operation(
                 "align_center_hover",

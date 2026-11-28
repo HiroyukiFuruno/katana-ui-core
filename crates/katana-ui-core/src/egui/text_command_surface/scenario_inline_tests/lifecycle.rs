@@ -2,11 +2,13 @@
 fn resting_has_no_floating_output() {
     let mut root = retained(FullTextCommandSurfaceScenarioId::Resting);
     let output = render(&egui::Context::default(), &mut root, None);
-    assert!(output
-        .floating
-        .as_ref()
-        .and_then(|value| value.record.as_ref())
-        .is_none());
+    assert!(
+        output
+            .floating
+            .as_ref()
+            .and_then(|value| value.record.as_ref())
+            .is_none()
+    );
 }
 
 #[test]
@@ -131,13 +133,19 @@ fn primary_toolbar_uses_generic_rich_authoring_icons_and_accessible_names() {
             .collect::<Vec<_>>(),
         GENERIC_LANGUAGE_CHOICE_LABELS
     );
+}
+
+#[test]
+fn readonly_toolbar_disables_every_action() {
     let readonly = super::presentation(FullTextCommandSurfaceScenarioId::Readonly)
         .toolbar
         .expect("readonly toolbar");
-    assert!(readonly
-        .actions
-        .iter()
-        .all(|action| action.disabled_model()));
+    assert!(
+        readonly
+            .actions
+            .iter()
+            .all(|action| action.disabled_model())
+    );
 }
 
 #[test]
@@ -215,10 +223,10 @@ fn full_fixture_redraw_is_byte_stable_for_layout_and_composite_evidence() {
 }
 
 #[test]
-fn full_surface_fixture_has_more_than_katana_initial_visible_rows_and_vs16() {
+fn full_surface_fixture_covers_long_content_and_vs16_variants() {
     assert!(
         FIXTURE_TEXT.lines().count() > 40,
-        "fixture must exceed the fixed host's initial visible row baseline"
+        "the KUC long-content fixture must exercise more than forty logical lines"
     );
     assert!(FIXTURE_TEXT.contains("⭐️"));
     assert!(FIXTURE_TEXT.contains('☆'));

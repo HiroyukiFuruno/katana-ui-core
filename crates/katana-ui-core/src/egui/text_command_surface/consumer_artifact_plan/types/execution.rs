@@ -1,27 +1,16 @@
-use super::stage_interactions::render_stage;
-use super::support::{
-    cleanup_stage_output, map_root_error, preflight_output, sha256, validate_decoded_png,
-    write_manifest, write_stage_artifact,
-};
-use super::unicode_evidence::{bind_unicode_evidence, capture_unicode_evidence_typed};
+use super::execution_frame::forward_stage_events;
+use super::stage_interactions::{apply_clipboard_stage, render_stage};
+use super::support::{cleanup_stage_output, map_root_error, preflight_output, write_manifest};
 use super::{
-    ConsumerArtifactEvidence, ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId,
-    ConsumerArtifactPlanError, ConsumerArtifactPlanExecutionError, ConsumerArtifactStageBinding,
+    ConsumerArtifactClipboardPort, ConsumerArtifactClipboardReceipt, ConsumerArtifactEvidence,
+    ConsumerArtifactForwardingReceipt, ConsumerArtifactLeafId, ConsumerArtifactPlanError,
+    ConsumerArtifactPlanExecutionError, ConsumerArtifactStageBinding,
     EguiTextCommandSurfaceHostRoot,
 };
-use crate::egui::text_command_surface::KucUnicodeColorGlyphEvidenceOptions;
 use crate::egui::text_command_surface::{
-    EguiTextCommandSurfaceRootEventBatchDispatchError,
-    EguiTextCommandSurfaceRootEventBatchForwardError, EguiTextCommandSurfaceRootEventTransport,
-    KucRootEventBatchDispatcher, KucRootEventBatchForwarder,
+    EguiTextCommandSurfaceHostRootFrame, KucUnicodeColorGlyphEvidenceOptions,
 };
-use crate::molecule::command_chrome::{
-    CommandChromeSearchEvent, CommandChromeToolbarEvent, FloatingCommandToolbarEvent,
-};
-use crate::molecule::selection::ContextMenuEvent;
-use crate::text_surface::TextSurfaceEvent;
 use std::collections::BTreeMap;
-use std::convert::Infallible;
 use std::path::Path;
 
 /// Issued stages retain one KUC root and can only run in their KUC-defined order.
@@ -36,6 +25,14 @@ pub struct IssuedConsumerArtifactPlan {
     pub(super) receipt_root_identity_fingerprint: Option<String>,
     pub(super) issuance_nonce: u64,
     pub(super) issued_receipts: BTreeMap<String, (ConsumerArtifactLeafId, String, u64)>,
+}
+
+struct PreparedStage {
+    interaction: super::GenericInteractionClass,
+    leaf: ConsumerArtifactLeafId,
+    action_target: String,
+    search_navigation_key: Option<super::ConsumerArtifactSearchNavigationKey>,
+    clipboard_operation: Option<super::ConsumerArtifactClipboardOperation>,
 }
 
 impl IssuedConsumerArtifactPlan {
@@ -69,11 +66,31 @@ impl IssuedConsumerArtifactPlan {
             .map_err(ConsumerArtifactPlanExecutionError::into_legacy)
     }
 
+    /// Executes one stage and sends a clipboard request to the host only for a V2 clipboard stage.
+    pub fn execute_next_with_clipboard_port(
+        &mut self,
+        context: &egui::Context,
+        output_dir: &Path,
+        port: &mut dyn ConsumerArtifactClipboardPort,
+    ) -> Result<ConsumerArtifactEvidence, ConsumerArtifactPlanError> {
+        self.execute_next_inner(context, output_dir, Some(port))
+            .map_err(ConsumerArtifactPlanExecutionError::into_legacy)
+    }
+
     /// 次のstageを実行し、Unicode証跡の失敗原因を文字列へ変換せずに返す。
     pub fn execute_next_with_evidence_error(
         &mut self,
         context: &egui::Context,
         output_dir: &Path,
+    ) -> Result<ConsumerArtifactEvidence, ConsumerArtifactPlanExecutionError> {
+        self.execute_next_inner(context, output_dir, None)
+    }
+
+    fn execute_next_inner(
+        &mut self,
+        context: &egui::Context,
+        output_dir: &Path,
+        mut clipboard_port: Option<&mut dyn ConsumerArtifactClipboardPort>,
     ) -> Result<ConsumerArtifactEvidence, ConsumerArtifactPlanExecutionError> {
         if let Some(stage) = self.failed_stage {
             return Err(ConsumerArtifactPlanError::StageExecutionFailed(stage).into());
@@ -81,80 +98,20 @@ impl IssuedConsumerArtifactPlan {
         let index = self.next_stage;
         let stage_id = format!("consumer-stage-{index:04}");
         preflight_output(output_dir, &stage_id)?;
-        let (interaction, leaf, action_target) = {
-            let binding = self
-                .bindings
-                .get_mut(index)
-                .ok_or(ConsumerArtifactPlanError::PlanComplete)?;
-            if index > 0 && self.prepared_stage != Some(index) {
-                if let Some(lease) = binding.take_root_lease() {
-                    self.root
-                        .synchronize_with_lease_preserving_state(lease)
-                        .map_err(map_root_error)?;
-                } else {
-                    let token = binding
-                        .take_token()
-                        .ok_or(ConsumerArtifactPlanError::StageAlreadyConsumed(index))?;
-                    self.root.synchronize(token).map_err(map_root_error)?;
-                }
-                self.prepared_stage = Some(index);
-            }
-            (
-                binding.interaction,
-                binding.leaf.clone(),
-                binding.action_target().to_owned(),
-            )
-        };
+        let prepared = self.prepare_stage(index)?;
         self.failed_stage = Some(index);
         let result = (|| {
-            let frame = render_stage(&mut self.root, context, interaction, action_target.as_str())?;
+            let (frame, clipboard_receipt) =
+                self.render_prepared_stage(context, &prepared, index, &mut clipboard_port)?;
             forward_stage_events(&frame)?;
-            let receipt = write_stage_artifact(&frame, output_dir, &stage_id)?;
-            let artifact = receipt.artifact().clone();
-            validate_decoded_png(&artifact)?;
-            let root_revision = self.root_revision + index as u64;
-            let root_identity_fingerprint = sha256(frame.record().identity().as_bytes());
-            self.receipt_root_identity_fingerprint = Some(root_identity_fingerprint.clone());
-            let receipt_fingerprint = sha256(
-                format!(
-                    "{}:{root_identity_fingerprint}:{}:{}:{}",
-                    self.issuance_nonce,
-                    leaf.0,
-                    stage_id,
-                    frame.record().record_hash()
-                )
-                .as_bytes(),
-            );
-            let unicode_json =
-                capture_unicode_evidence_typed(self.unicode_evidence_options.clone())?;
-            let unicode_hash = bind_unicode_evidence(
-                &unicode_json,
+            let evidence = self.capture_evidence(
+                &frame,
+                &prepared,
                 &stage_id,
-                &leaf,
-                root_revision,
-                frame.record().record_hash(),
-                frame.record().accessibility_snapshot_hash(),
-                &receipt_fingerprint,
-            );
-            let evidence = ConsumerArtifactEvidence {
-                stage_id: stage_id.clone(),
-                leaf: leaf.clone(),
-                root_revision,
-                png_sha256: artifact.png_sha256().to_owned(),
-                pixel_hash: artifact.pixel_hash().to_owned(),
-                root_record_hash: artifact.root_record_hash().to_owned(),
-                accesskit_snapshot_hash: frame.record().accessibility_snapshot_hash().to_owned(),
-                unicode_evidence_hash: unicode_hash,
-                unicode_evidence_json: unicode_json,
-                receipt: ConsumerArtifactForwardingReceipt {
-                    leaf: leaf.clone(),
-                    stage_id: stage_id.clone(),
-                    root_revision: self.root_revision + index as u64,
-                    root_identity_fingerprint,
-                    consumed: false,
-                    fingerprint: receipt_fingerprint,
-                },
-            };
+                index,
+                clipboard_receipt,
+                output_dir,
+            )?;
             write_manifest(output_dir, &evidence)?;
             Ok(evidence)
         })();
@@ -175,6 +132,98 @@ impl IssuedConsumerArtifactPlan {
         }
     }
 
+    fn prepare_stage(&mut self, index: usize) -> Result<PreparedStage, ConsumerArtifactPlanError> {
+        let binding = self
+            .bindings
+            .get_mut(index)
+            .ok_or(ConsumerArtifactPlanError::PlanComplete)?;
+        if index > 0 && self.prepared_stage != Some(index) {
+            if let Some(lease) = binding.take_root_lease() {
+                self.root
+                    .synchronize_with_lease_preserving_state(lease)
+                    .map_err(map_root_error)?;
+            } else {
+                let token = binding
+                    .take_token()
+                    .ok_or(ConsumerArtifactPlanError::StageAlreadyConsumed(index))?;
+                self.root.synchronize(token).map_err(map_root_error)?;
+            }
+            self.prepared_stage = Some(index);
+        }
+        Ok(PreparedStage {
+            interaction: binding.interaction,
+            leaf: binding.leaf.clone(),
+            action_target: binding.action_target().to_owned(),
+            search_navigation_key: binding.search_navigation_key,
+            clipboard_operation: binding.clipboard_operation,
+        })
+    }
+
+    fn render_prepared_stage(
+        &mut self,
+        context: &egui::Context,
+        prepared: &PreparedStage,
+        index: usize,
+        clipboard_port: &mut Option<&mut dyn ConsumerArtifactClipboardPort>,
+    ) -> Result<
+        (
+            EguiTextCommandSurfaceHostRootFrame,
+            Option<ConsumerArtifactClipboardReceipt>,
+        ),
+        ConsumerArtifactPlanError,
+    > {
+        if let Some(operation) = prepared.clipboard_operation {
+            let port = clipboard_port
+                .as_deref_mut()
+                .ok_or(ConsumerArtifactPlanError::ClipboardPortRequired)?;
+            let (frame, receipt) = apply_clipboard_stage(
+                &mut self.root,
+                context,
+                prepared.leaf.clone(),
+                operation,
+                self.root_revision + index as u64,
+                self.issuance_nonce.saturating_add(index as u64),
+                port,
+            )?;
+            Ok((frame, Some(receipt)))
+        } else {
+            render_stage(
+                &mut self.root,
+                context,
+                prepared.interaction,
+                prepared.action_target.as_str(),
+                prepared.search_navigation_key,
+            )
+            .map(|frame| (frame, None))
+        }
+    }
+
+    fn capture_evidence(
+        &mut self,
+        frame: &EguiTextCommandSurfaceHostRootFrame,
+        prepared: &PreparedStage,
+        stage_id: &str,
+        index: usize,
+        clipboard_receipt: Option<ConsumerArtifactClipboardReceipt>,
+        output_dir: &Path,
+    ) -> Result<ConsumerArtifactEvidence, ConsumerArtifactPlanExecutionError> {
+        let root_revision = self.root_revision + index as u64;
+        let evidence = ConsumerArtifactEvidence::capture(
+            frame,
+            output_dir,
+            stage_id,
+            prepared.leaf.clone(),
+            root_revision,
+            self.issuance_nonce,
+            self.unicode_evidence_options.clone(),
+            clipboard_receipt,
+        );
+        let evidence = evidence?;
+        self.receipt_root_identity_fingerprint =
+            Some(evidence.receipt.root_identity_fingerprint.clone());
+        Ok(evidence)
+    }
+
     pub(super) fn record_issued_receipt(&mut self, evidence: &ConsumerArtifactEvidence) {
         self.issued_receipts.insert(
             evidence.receipt.fingerprint.clone(),
@@ -187,105 +236,16 @@ impl IssuedConsumerArtifactPlan {
     }
 }
 
-struct ArtifactStageDispatcher;
-
-impl KucRootEventBatchDispatcher for ArtifactStageDispatcher {
-    type Error = Infallible;
-
-    fn dispatch_text_events(&mut self, _: Vec<TextSurfaceEvent>) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn dispatch_toolbar_events(
-        &mut self,
-        _: Vec<CommandChromeToolbarEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn dispatch_floating_events(
-        &mut self,
-        _: Vec<FloatingCommandToolbarEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn dispatch_search_events(
-        &mut self,
-        _: Vec<CommandChromeSearchEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn dispatch_context_menu_events(
-        &mut self,
-        _: Vec<ContextMenuEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-struct ArtifactStageForwarder;
-
-impl KucRootEventBatchForwarder for ArtifactStageForwarder {
-    type Error = String;
-
-    #[inline(always)]
-    fn forward_root_event_batch(
-        &mut self,
-        transport: EguiTextCommandSurfaceRootEventTransport,
-    ) -> Result<(), Self::Error> {
-        transport
-            .dispatch_once(&mut ArtifactStageDispatcher)
-            .map(|_| ())
-            .map_err(artifact_stage_dispatch_error)
-    }
-}
-
-fn artifact_stage_dispatch_error(
-    error: EguiTextCommandSurfaceRootEventBatchDispatchError<Infallible>,
-) -> String {
-    format!("artifact stage event dispatch failed: {error:?}")
-}
-
-pub(super) fn forward_stage_events(
-    frame: &crate::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
-) -> Result<(), ConsumerArtifactPlanError> {
-    frame
-        .forward_events_once(&mut ArtifactStageForwarder)
-        .map(|_| ())
-        .map_err(map_forwarding_error)
-}
-
-fn map_forwarding_error(
-    error: EguiTextCommandSurfaceRootEventBatchForwardError<String>,
-) -> ConsumerArtifactPlanError {
-    ConsumerArtifactPlanError::Artifact(format!(
-        "artifact stage event forwarding failed: {error:?}"
-    ))
-}
-
-pub(super) fn show_frame(
-    root: &mut EguiTextCommandSurfaceHostRoot,
-    context: &egui::Context,
-    input: egui::RawInput,
-) -> Result<
-    crate::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
-    ConsumerArtifactPlanError,
-> {
-    let mut frame = None;
-    let mut output = context.run_ui(input, |ui| {
-        frame = Some(root.show(ui));
-    });
-    output.textures_delta.clear();
-    frame
-        .ok_or(ConsumerArtifactPlanError::MissingFrame)?
-        .map_err(map_root_error)
-}
-
-pub(super) fn interaction_error(error: impl std::fmt::Display) -> ConsumerArtifactPlanError {
-    ConsumerArtifactPlanError::Artifact(format!("KUC interaction protocol failed: {error}"))
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::execution_frame::{
+        ArtifactStageDispatcher, artifact_stage_dispatch_error, map_forwarding_error,
+    };
     use super::*;
+    use crate::egui::text_command_surface::{
+        EguiTextCommandSurfaceRootEventBatchDispatchError,
+        EguiTextCommandSurfaceRootEventBatchForwardError, KucRootEventBatchDispatcher,
+    };
 
     #[test]
     fn artifact_stage_dispatcher_accepts_every_generic_event_class() {

@@ -6,16 +6,7 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
     ];
     for (name, enabled, visible, capability, reject) in cases {
         let calls = Rc::new(RefCell::new(0));
-        let mut root = SanitizedDocumentRootFactory::new()
-            .retain(floating_command_input(
-                1,
-                calls.clone(),
-                enabled,
-                visible,
-                capability,
-                reject,
-            ))
-            .expect("retain succeeds");
+        let mut root = coverage_floating_failure_root(&calls, enabled, visible, capability, reject);
         let context = egui::Context::default();
         let (_, selected) = select_floating_surface(&context, &mut root);
         assert_eq!(
@@ -51,48 +42,15 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
                 0,
                 "{name} activation event"
             );
-            let mut forwarder = RecordingForwarder {
-                calls: 0,
-                transport_debug: None,
-            };
-            let receipt = disabled_frame
-                .forward_events_once(&mut forwarder)
-                .expect("disabled event batch forwards empty");
-            assert_eq!(
-                disabled_frame.output.events().event_cardinality(),
-                0,
-                "{name}: disabled floating action produces no root events"
-            );
-            assert!(disabled_frame.output.evidence_text.events.is_empty());
-            assert_eq!(
-                disabled_frame
-                    .output
-                    .floating
-                    .as_ref()
-                    .map_or(0, |value| value.events.len()),
-                0
-            );
-            assert_eq!(receipt.event_cardinality(), 0);
-            assert_eq!(forwarder.calls, 1);
-            assert_eq!(*calls.borrow(), 0);
-            assert_eq!(
-                disabled_frame.forward_events_once(&mut forwarder),
-                Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
-            );
+            coverage_assert_disabled_floating_events(&disabled_frame, name, &calls);
         }
     }
+}
 
+#[test]
+fn coverage_floating_missing_capability_is_rejected_before_callback() {
     let missing_calls = Rc::new(RefCell::new(0));
-    let mut missing_root = SanitizedDocumentRootFactory::new()
-        .retain(floating_command_input(
-            1,
-            missing_calls.clone(),
-            true,
-            true,
-            false,
-            false,
-        ))
-        .expect("retain succeeds");
+    let mut missing_root = coverage_floating_failure_root(&missing_calls, true, true, false, false);
     let missing_context = egui::Context::default();
     let (_, missing_selected) = select_floating_surface(&missing_context, &mut missing_root);
     let missing_action = missing_selected
@@ -100,10 +58,7 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         .first()
         .copied()
         .expect("missing capability action bounds");
-    let missing_point = egui::pos2(
-        missing_action.x as f32 + missing_action.width as f32 / 2.0,
-        missing_action.y as f32 + missing_action.height as f32 / 2.0,
-    );
+    let missing_point = coverage_floating_action_center(missing_action);
     let _ = run_root_frame_events(
         &missing_context,
         &mut missing_root,
@@ -121,18 +76,13 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         ))
     ));
     assert_eq!(*missing_calls.borrow(), 0);
+}
 
+#[test]
+fn coverage_floating_callback_rejection_is_opaque_and_consumed() {
     let rejection_calls = Rc::new(RefCell::new(0));
-    let mut rejection_root = SanitizedDocumentRootFactory::new()
-        .retain(floating_command_input(
-            1,
-            rejection_calls.clone(),
-            true,
-            true,
-            true,
-            true,
-        ))
-        .expect("retain succeeds");
+    let mut rejection_root =
+        coverage_floating_failure_root(&rejection_calls, true, true, true, true);
     let rejection_context = egui::Context::default();
     let (_, rejection_selected) = select_floating_surface(&rejection_context, &mut rejection_root);
     let rejection_action = rejection_selected
@@ -140,10 +90,7 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         .first()
         .copied()
         .expect("rejecting action bounds");
-    let rejection_point = egui::pos2(
-        rejection_action.x as f32 + rejection_action.width as f32 / 2.0,
-        rejection_action.y as f32 + rejection_action.height as f32 / 2.0,
-    );
+    let rejection_point = coverage_floating_action_center(rejection_action);
     let _ = run_root_frame_events(
         &rejection_context,
         &mut rejection_root,
@@ -160,9 +107,11 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         transport_debug: None,
         transport: None,
     };
-    assert!(rejection_frame
-        .forward_events_once(&mut rejection_forwarder)
-        .is_ok());
+    assert!(
+        rejection_frame
+            .forward_events_once(&mut rejection_forwarder)
+            .is_ok()
+    );
     assert_eq!(*rejection_calls.borrow(), 0);
     assert_eq!(rejection_forwarder.calls, 1);
     assert_eq!(
@@ -178,18 +127,12 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         rejection_frame.forward_events_once(&mut rejection_forwarder),
         Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
     );
+}
 
+#[test]
+fn coverage_floating_stale_frame_never_invokes_the_callback() {
     let stale_calls = Rc::new(RefCell::new(0));
-    let mut stale_root = SanitizedDocumentRootFactory::new()
-        .retain(floating_command_input(
-            1,
-            stale_calls.clone(),
-            true,
-            true,
-            true,
-            false,
-        ))
-        .expect("retain succeeds");
+    let mut stale_root = coverage_floating_failure_root(&stale_calls, true, true, true, false);
     let stale_context = egui::Context::default();
     let (_, stale_selected) = select_floating_surface(&stale_context, &mut stale_root);
     let stale_action = stale_selected
@@ -197,10 +140,7 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         .first()
         .copied()
         .expect("stale action bounds");
-    let stale_point = egui::pos2(
-        stale_action.x as f32 + stale_action.width as f32 / 2.0,
-        stale_action.y as f32 + stale_action.height as f32 / 2.0,
-    );
+    let stale_point = coverage_floating_action_center(stale_action);
     let _ = run_root_frame_events(
         &stale_context,
         &mut stale_root,
@@ -212,16 +152,18 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         vec![pointer_button(stale_point, false)],
     )
     .1;
-    assert!(stale_root
-        .synchronize(floating_command_input(
-            2,
-            Rc::new(RefCell::new(0)),
-            true,
-            true,
-            true,
-            false,
-        ))
-        .expect("newer same-identity projection synchronizes"));
+    assert!(
+        stale_root
+            .synchronize(floating_command_input(
+                2,
+                Rc::new(RefCell::new(0)),
+                true,
+                true,
+                true,
+                false,
+            ))
+            .expect("newer same-identity projection synchronizes")
+    );
     let mut stale_forwarder = RecordingForwarder {
         calls: 0,
         transport_debug: None,
@@ -236,4 +178,65 @@ fn physical_floating_failure_matrix_is_strict_and_stale_safe() {
         stale_frame.forward_events_once(&mut stale_forwarder),
         Err(SanitizedDocumentRootEventForwardError::StaleFrame)
     );
+}
+
+fn coverage_floating_failure_root(
+    calls: &Rc<RefCell<usize>>,
+    enabled: bool,
+    visible: bool,
+    capability: bool,
+    reject: bool,
+) -> super::SanitizedDocumentRoot {
+    SanitizedDocumentRootFactory::new()
+        .retain(floating_command_input(
+            1,
+            calls.clone(),
+            enabled,
+            visible,
+            capability,
+            reject,
+        ))
+        .expect("retain succeeds")
+}
+
+fn coverage_assert_disabled_floating_events(
+    disabled_frame: &super::SanitizedDocumentRootFrame,
+    name: &str,
+    calls: &Rc<RefCell<usize>>,
+) {
+    let mut forwarder = RecordingForwarder {
+        calls: 0,
+        transport_debug: None,
+    };
+    let receipt = disabled_frame
+        .forward_events_once(&mut forwarder)
+        .expect("disabled event batch forwards empty");
+    assert_eq!(
+        disabled_frame.output.events().event_cardinality(),
+        0,
+        "{name}: disabled floating action produces no root events"
+    );
+    assert!(disabled_frame.output.evidence_text.events.is_empty());
+    assert_eq!(
+        disabled_frame
+            .output
+            .floating
+            .as_ref()
+            .map_or(0, |value| value.events.len()),
+        0
+    );
+    assert_eq!(receipt.event_cardinality(), 0);
+    assert_eq!(forwarder.calls, 1);
+    assert_eq!(*calls.borrow(), 0);
+    assert_eq!(
+        disabled_frame.forward_events_once(&mut forwarder),
+        Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
+    );
+}
+
+fn coverage_floating_action_center(action: crate::render_model::UiRect) -> egui::Pos2 {
+    egui::pos2(
+        action.x as f32 + action.width as f32 / 2.0,
+        action.y as f32 + action.height as f32 / 2.0,
+    )
 }

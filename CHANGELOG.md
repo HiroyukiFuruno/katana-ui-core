@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-27
+
+### Added
+
+- 保持型ルートに階層パンくず、プレビュー操作・アウトラインとスクロール表示を投影する公開契約を追加。
+- 診断一覧のグループ開閉、一括修正の確認・取消、行の補助操作と任意の行アクティベーション遷移を追加。
+- ショートカット専用の全体操作、空白提出を拒否するソース入力ポリシー、検索artifactの再実行・キー操作を追加。
+- coverage専用Dockerキャッシュの容量・参照状態表示、参照保護付き回収と実Docker回帰を追加。
+
+### Fixed
+
+- StatusBarのtone、ProgressBar・明示寸法のEntry・空Scroll・Filled Cardの描画とhit判定を修正。
+- gutter、前方削除、IMEの文書切替、選択のviewport clipとキーボード修飾キーを修正。
+- 同一タブのlease再同期時に確定名を改名draftへ反映し、操作を持たないサブメニュー親を展開可能化。
+
+### Changed
+
+- 公開KAL 0.5.4の検出範囲を既存の閾値で検証する。
+
+
 ## [0.6.0] - 2026-10-27
 
 ### Added

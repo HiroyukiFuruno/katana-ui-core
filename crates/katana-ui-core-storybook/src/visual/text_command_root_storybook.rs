@@ -23,7 +23,7 @@ use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceFloatingPresentation, EguiTextCommandSurfaceHostProjectionEncoder,
     EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfacePresentation,
     EguiTextCommandSurfaceRootFactory, EguiTextCommandSurfaceSearchPresentation,
-    TextCommandSurfaceStyle,
+    SearchNavigationFocusScope, TextCommandSurfaceStyle,
 };
 use katana_ui_core::molecule::selection::ContextMenuItemKind;
 use std::path::Path;
@@ -141,6 +141,8 @@ fn build_root() -> Result<EguiTextCommandSurfaceHostRoot, FullRootArtifactError>
         }),
         search: Some(EguiTextCommandSurfaceSearchPresentation {
             state_id: "storybook.command-chrome.search".into(),
+            query_focus_request: None,
+            navigation_focus_scope: SearchNavigationFocusScope::QueryFocused,
             label: "検索と置換".to_string(),
             value: search_presentation(),
         }),

@@ -68,6 +68,10 @@ impl TextSurfaceGutter {
         if !self.automatic_numbered {
             return self.rows.clone();
         }
+        self.automatic_rows(layout)
+    }
+
+    fn automatic_rows(&self, layout: &TextSurfaceLayout) -> Vec<TextSurfaceGutterRow> {
         let mut seen_logical_rows = BTreeSet::new();
         layout
             .lines

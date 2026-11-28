@@ -9,6 +9,13 @@ fn split_pane_story_exposes_typed_contract_surface() -> Result<(), String> {
         .ok_or_else(|| "split-pane story must exist".to_string())?;
     let detail = StoryDetailContent::from_example(story);
 
+    assert_split_pane_presets();
+    assert_split_pane_contract_lines(story, &detail);
+    assert_split_pane_callback_actions(story);
+    Ok(())
+}
+
+fn assert_split_pane_presets() {
     assert_eq!(
         &[
             "axis vertical",
@@ -24,6 +31,9 @@ fn split_pane_story_exposes_typed_contract_surface() -> Result<(), String> {
         ],
         StoryPresetLabels::for_page("split-pane")
     );
+}
+
+fn assert_split_pane_contract_lines(story: &super::StoryExample, detail: &StoryDetailContent) {
     for token in [
         "settings: axis gap alignment overflow ratio_percent min_percent max_percent reset_percent handle_width_px resize_mode",
         "state: ratio=50 dragging=false focused_handle=false last_event=RatioChanged",
@@ -42,6 +52,9 @@ fn split_pane_story_exposes_typed_contract_surface() -> Result<(), String> {
             "split-pane story lacks {token}"
         );
     }
+}
+
+fn assert_split_pane_callback_actions(story: &super::StoryExample) {
     for action in [
         "split_pane_start_resize",
         "split_pane_set_ratio",
@@ -61,7 +74,6 @@ fn split_pane_story_exposes_typed_contract_surface() -> Result<(), String> {
             .any(|it| it.after.contains("ResizeRejected")),
         "split-pane callback log lacks ResizeRejected event"
     );
-    Ok(())
 }
 
 #[test]

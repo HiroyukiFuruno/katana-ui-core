@@ -38,26 +38,7 @@ impl From<&SanitizedSearchProjection> for SanitizedSearchPresentation {
                     ReplaceMode::Hidden
                 },
                 replace_value: String::new(),
-                strings: SearchControlStrings {
-                    strip: text(&presentation.controls.strip),
-                    query: text(&presentation.controls.query),
-                    replace: text(&presentation.controls.replacement),
-                    match_case: text(&presentation.controls.match_case),
-                    whole_word: text(&presentation.controls.whole_word),
-                    use_regex: text(&presentation.controls.regex),
-                    previous: text(&presentation.operations.previous),
-                    next: text(&presentation.operations.next),
-                    replace_one: text(&presentation.operations.replace),
-                    replace_all: text(&presentation.operations.replace_all),
-                    close: text(&presentation.operations.close),
-                    result_summary: SearchResultSummaryTemplate {
-                        empty: presentation.result_summary.empty.clone(),
-                        zero_results: presentation.result_summary.zero_results.clone(),
-                        single_result: presentation.result_summary.single_result.clone(),
-                        indexed_result: presentation.result_summary.indexed_result.clone(),
-                        count_results: presentation.result_summary.count_results.clone(),
-                    },
-                },
+                strings: search_strings(presentation),
                 capabilities: SearchControlCapabilities {
                     regex: capability(regex_enabled, presentation.unavailable.regex.clone()),
                     replace: capability(replace_visible, presentation.unavailable.replace.clone()),
@@ -73,6 +54,31 @@ impl From<&SanitizedSearchProjection> for SanitizedSearchPresentation {
                 icons: SearchControlIcons::default(),
             },
         }
+    }
+}
+
+fn search_strings(
+    presentation: &super::sanitized_search_projection::SanitizedSearchLocalizedPresentation,
+) -> SearchControlStrings {
+    SearchControlStrings {
+        strip: text(&presentation.controls.strip),
+        query: text(&presentation.controls.query),
+        replace: text(&presentation.controls.replacement),
+        match_case: text(&presentation.controls.match_case),
+        whole_word: text(&presentation.controls.whole_word),
+        use_regex: text(&presentation.controls.regex),
+        previous: text(&presentation.operations.previous),
+        next: text(&presentation.operations.next),
+        replace_one: text(&presentation.operations.replace),
+        replace_all: text(&presentation.operations.replace_all),
+        close: text(&presentation.operations.close),
+        result_summary: SearchResultSummaryTemplate {
+            empty: presentation.result_summary.empty.clone(),
+            zero_results: presentation.result_summary.zero_results.clone(),
+            single_result: presentation.result_summary.single_result.clone(),
+            indexed_result: presentation.result_summary.indexed_result.clone(),
+            count_results: presentation.result_summary.count_results.clone(),
+        },
     }
 }
 
@@ -178,20 +184,26 @@ mod tests {
         assert!(!presentation.value.options.match_case);
         assert!(!presentation.value.options.whole_word);
         assert!(!presentation.value.options.use_regex);
+        assert_localized_capabilities(&presentation.value);
+    }
+
+    fn assert_localized_capabilities(
+        presentation: &crate::molecule::command_chrome::CommandChromeSearchPresentation,
+    ) {
         assert!(matches!(
-            presentation.value.capabilities.navigation,
+            presentation.capabilities.navigation,
             CommandChromeCapability::Available
         ));
         assert!(matches!(
-            presentation.value.capabilities.replace,
+            presentation.capabilities.replace,
             CommandChromeCapability::Available
         ));
         assert!(matches!(
-            presentation.value.capabilities.close,
+            presentation.capabilities.close,
             CommandChromeCapability::Available
         ));
         assert_eq!(
-            presentation.value.capabilities.regex.disabled_reason(),
+            presentation.capabilities.regex.disabled_reason(),
             Some("正規表現は利用不可 ⭐️")
         );
     }

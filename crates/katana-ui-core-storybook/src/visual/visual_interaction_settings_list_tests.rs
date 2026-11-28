@@ -90,66 +90,32 @@ fn settings_list_exposes_leaf_presets_options_and_field_contract() {
 
 #[test]
 fn settings_list_presets_render_distinct_sections_dirty_query_and_reset_states() {
-    let app = StorybookVisual.render_preset(DARK_THEME, PAGE, APP_PRESET, 0);
-    let chat = StorybookVisual.render_preset(DARK_THEME, PAGE, CHAT_PRESET, 0);
-    let lint = StorybookVisual.render_preset(DARK_THEME, PAGE, LINT_PRESET, 0);
-    let dirty = StorybookVisual.render_preset(DARK_THEME, PAGE, DIRTY_PRESET, 0);
-    let query = StorybookVisual.render_preset(DARK_THEME, PAGE, QUERY_PRESET, 0);
-    let reset = StorybookVisual.render_preset(DARK_THEME, PAGE, RESET_PRESET, 0);
-    let label = StorybookVisual.render_preset(DARK_THEME, PAGE, LABEL_PRESET, 0);
-    let section_label = StorybookVisual.render_preset(DARK_THEME, PAGE, SECTION_LABEL_PRESET, 0);
-    let section_description =
-        StorybookVisual.render_preset(DARK_THEME, PAGE, SECTION_DESCRIPTION_PRESET, 0);
-    let section_icon = StorybookVisual.render_preset(DARK_THEME, PAGE, SECTION_ICON_PRESET, 0);
-    let field_count = StorybookVisual.render_preset(DARK_THEME, PAGE, FIELD_COUNT_PRESET, 0);
-    let section_footer = StorybookVisual.render_preset(DARK_THEME, PAGE, SECTION_FOOTER_PRESET, 0);
-    let section_collapse =
-        StorybookVisual.render_preset(DARK_THEME, PAGE, SECTION_COLLAPSE_PRESET, 0);
-    let default_collapsed =
-        StorybookVisual.render_preset(DARK_THEME, PAGE, DEFAULT_COLLAPSED_PRESET, 0);
-    let field_label = StorybookVisual.render_preset(DARK_THEME, PAGE, FIELD_LABEL_PRESET, 0);
-    let field_description =
-        StorybookVisual.render_preset(DARK_THEME, PAGE, FIELD_DESCRIPTION_PRESET, 0);
-    let control_options =
-        StorybookVisual.render_preset(DARK_THEME, PAGE, CONTROL_OPTIONS_PRESET, 0);
-    let custom_control = StorybookVisual.render_preset(DARK_THEME, PAGE, CUSTOM_CONTROL_PRESET, 0);
-    let set_value = StorybookVisual.render_preset(DARK_THEME, PAGE, SET_VALUE_PRESET, 0);
+    let canvases = [
+        APP_PRESET,
+        CHAT_PRESET,
+        LINT_PRESET,
+        DIRTY_PRESET,
+        QUERY_PRESET,
+        RESET_PRESET,
+        LABEL_PRESET,
+        SECTION_LABEL_PRESET,
+        SECTION_DESCRIPTION_PRESET,
+        SECTION_ICON_PRESET,
+        FIELD_COUNT_PRESET,
+        SECTION_FOOTER_PRESET,
+        SECTION_COLLAPSE_PRESET,
+        DEFAULT_COLLAPSED_PRESET,
+        FIELD_LABEL_PRESET,
+        FIELD_DESCRIPTION_PRESET,
+        CONTROL_OPTIONS_PRESET,
+        CUSTOM_CONTROL_PRESET,
+        SET_VALUE_PRESET,
+    ]
+    .map(|preset| StorybookVisual.render_preset(DARK_THEME, PAGE, preset, 0));
 
-    assert!(component_body_pixel_diff(PAGE, &app, &chat) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &chat, &lint) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &lint, &dirty) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &dirty, &query) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &query, &reset) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &reset, &label) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &label, &section_label) > BODY_DIFF_THRESHOLD);
-    assert!(
-        component_body_pixel_diff(PAGE, &section_label, &section_description) > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &section_description, &section_icon) > BODY_DIFF_THRESHOLD
-    );
-    assert!(component_body_pixel_diff(PAGE, &section_icon, &field_count) > BODY_DIFF_THRESHOLD);
-    assert!(component_body_pixel_diff(PAGE, &field_count, &section_footer) > BODY_DIFF_THRESHOLD);
-    assert!(
-        component_body_pixel_diff(PAGE, &section_footer, &section_collapse) > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &section_collapse, &default_collapsed)
-            > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &default_collapsed, &field_label) > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &field_label, &field_description) > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &field_description, &control_options) > BODY_DIFF_THRESHOLD
-    );
-    assert!(
-        component_body_pixel_diff(PAGE, &control_options, &custom_control) > BODY_DIFF_THRESHOLD
-    );
-    assert!(component_body_pixel_diff(PAGE, &custom_control, &set_value) > BODY_DIFF_THRESHOLD);
+    for pair in canvases.windows(2) {
+        assert!(component_body_pixel_diff(PAGE, &pair[0], &pair[1]) > BODY_DIFF_THRESHOLD);
+    }
 }
 
 #[test]

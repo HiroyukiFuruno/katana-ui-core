@@ -4,17 +4,6 @@ on:
   pull_request:
     types: [closed]
     branches: [master]
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to release, for example v0.1.0. Defaults to Cargo.toml version."
-        required: false
-        type: string
-      publish_crates:
-        description: "Publish katana-ui-core to crates.io after GitHub Release is created"
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
   group: release-${{ github.ref }}
@@ -32,24 +21,37 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  native-contract:
+  candidate-admission:
     if: >
-      github.event_name == 'workflow_dispatch' || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
-      )
-    uses: ./.github/workflows/native-ime-contract.yml
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout immutable publication candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify source-bound publication flags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/assert-publication-admission.py
 
   release:
-    needs: [native-contract, native-tools]
+    needs: native-tools
     if: >
-      github.event_name == 'workflow_dispatch' || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
-      )
     runs-on: ubuntu-24.04
+    env:
+      # WHY: host検査の型debug情報による容量超過を防ぎ、行情報と実行時assertionは維持する。
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,25 +74,13 @@ jobs:
       - name: Install just
         uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
 
-      - name: Install ast-lint
-        run: just ast-lint-install
-
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@f9ee2b3488b5862cca1caf86effaa61f55953001 # cargo-llvm-cov
-
-      - name: Install headless display
-        run: bash scripts/ci/install-headless-display.sh
-
       - name: Resolve version
         id: version
         run: |
           bash scripts/release/resolve-release-version.sh \
             "${{ github.event_name }}" \
-            "${{ inputs.version }}" \
+            "" \
             "${{ github.event.pull_request.head.ref }}"
-
-      - name: Lightweight release preflight
-        run: just fmt-check ast-lint
 
       - name: Prepare release gate manifest
         env:
@@ -116,23 +106,13 @@ jobs:
           GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state.json
         run: python3 scripts/release/verify-release-gate.py --manifest "${GATE_MANIFEST}" --expected-sha "${GITHUB_SHA}" --phase start --state-output "${GATE_STATE}"
 
-      - name: Build coverage runtime for reusable evidence verification
-        # Reuse is allowed only if this release SHA builds the same runtime that
-        # produced the candidate evidence; inspect after this build is fail-closed.
-        run: docker build --tag katana-ui-core-coverage:rust-1.97.1 --file scripts/coverage/Dockerfile scripts/coverage
-
-      - name: Install ffmpeg for release check
-        run: bash scripts/ci/install-ffmpeg.sh
-
       - name: Find verified reusable release check
         id: reusable_evidence
         env:
           GH_TOKEN: ${{ github.token }}
           EVIDENCE_ROOT: ${{ runner.temp }}/kuc-release-check-evidence
-          KUC_COVERAGE_IMAGE: katana-ui-core-coverage:rust-1.97.1
         run: |
           mkdir -p "${EVIDENCE_ROOT}"
-          echo "reuse=false" >> "${GITHUB_OUTPUT}"
           while read -r run_id; do
             candidate_dir="${EVIDENCE_ROOT}/${run_id}"
             mkdir -p "${candidate_dir}"
@@ -149,23 +129,17 @@ jobs:
             if python3 scripts/release/verify-reusable-release-evidence.py \
               --candidate "${candidate_dir}/release-evidence.json" \
               --source-run "${candidate_dir}/source-run.json" \
+              --expected-source-sha "${{ github.event.pull_request.head.sha }}" \
               --repository "${GITHUB_REPOSITORY}"; then
               echo "reuse=true" >> "${GITHUB_OUTPUT}"
               exit 0
             fi
           done < <(gh run list --repo "${GITHUB_REPOSITORY}" --workflow release-preflight.yml --status success --limit 50 --json databaseId --jq '.[].databaseId')
-          echo "release evidence reuse unavailable; running the required release check."
-
-      - name: Release check
-        id: release_check
-        if: steps.reusable_evidence.outputs.reuse != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KUC_COVERAGE_EPHEMERAL_CLEANUP: "1"
-        run: just VERSION="${{ steps.version.outputs.version }}" release-check
+          echo "release evidence reuse unavailable; refusing post-merge test rerun." >&2
+          exit 1
 
       - name: Public release boundary
-        if: steps.release_check.outcome == 'success' || steps.reusable_evidence.outputs.reuse == 'true'
+        if: steps.reusable_evidence.outputs.reuse == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -177,7 +151,7 @@ jobs:
         env:
           GATE_MANIFEST: ${{ runner.temp }}/kuc-release-gate-manifest.json
           GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state.json
-          GATE_RESULT: ${{ (steps.release_check.outcome == 'success' || steps.reusable_evidence.outputs.reuse == 'true') && 'passed' || 'failed' }}
+          GATE_RESULT: ${{ steps.reusable_evidence.outputs.reuse == 'true' && 'passed' || 'failed' }}
         run: |
           python3 scripts/release/verify-release-gate.py \
             --manifest "${GATE_MANIFEST}" \
@@ -234,29 +208,27 @@ jobs:
           fi
           gh release edit "${TAG}" --draft=false --latest --verify-tag
       - name: Authenticate with crates.io
-        if: github.event_name == 'pull_request' || inputs.publish_crates == true
+        if: github.event_name == 'pull_request'
         id: crates_io_auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Publish crates.io
-        if: github.event_name == 'pull_request' || inputs.publish_crates == true
+        if: github.event_name == 'pull_request'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates_io_auth.outputs.token }}
         run: bash scripts/release/publish-crates.sh "${{ steps.version.outputs.version }}"
       - name: Cleanup merged release branches
-        if: steps.create_github_release.outcome == 'success' && (github.event_name == 'pull_request' || inputs.publish_crates == true)
+        if: steps.create_github_release.outcome == 'success' && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release/cleanup-release-branches.py --version "${{ steps.version.outputs.version }}"
 
   native-tools:
     name: Native tools (${{ matrix.os }})
-    needs: native-contract
+    needs: candidate-admission
     if: >
-      github.event_name == 'workflow_dispatch' || (
-        github.event.pull_request.merged == true &&
+      github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
-      )
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

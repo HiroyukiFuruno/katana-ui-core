@@ -20,6 +20,12 @@ fn search_box_story_exposes_consumer_harness_controls_and_contract_lines()
         .map(|it| it.props().label.as_str())
         .collect::<Vec<_>>();
 
+    assert_search_box_preview_labels(&labels);
+    assert_search_box_callback_actions(&callback_actions);
+    Ok(())
+}
+
+fn assert_search_box_preview_labels(labels: &[&str]) {
     for expected in [
         "state read",
         "type query",
@@ -50,6 +56,9 @@ fn search_box_story_exposes_consumer_harness_controls_and_contract_lines()
     assert!(labels
         .iter()
         .any(|it| it.contains("quality: typed state action event submit_on_enter clear_action")));
+}
+
+fn assert_search_box_callback_actions(callback_actions: &[&str]) {
     for expected in [
         "search_state_read",
         "search_type_query",
@@ -63,7 +72,6 @@ fn search_box_story_exposes_consumer_harness_controls_and_contract_lines()
             "search-box callback log lacks {expected}"
         );
     }
-    Ok(())
 }
 
 #[test]

@@ -61,63 +61,75 @@ pub(super) fn breadcrumb(
 fn blocks(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [Block; BLOCK_COUNT] {
     let active = active_index(scenario);
     [
-        Block::outlined(
-            BAR_X,
-            BAR_Y,
-            BAR_WIDTH,
-            BAR_HEIGHT,
-            bar_fill(palette, scenario),
-        ),
-        Block::outlined(
-            ROOT_X,
-            CRUMB_Y,
-            CRUMB_WIDTH,
-            CRUMB_HEIGHT,
-            crumb_fill(palette, active, m::PX_0),
-        ),
-        Block::outlined(
-            SRC_X,
-            CRUMB_Y,
-            CRUMB_WIDTH,
-            CRUMB_HEIGHT,
-            crumb_fill(palette, active, m::PX_1),
-        ),
-        Block::outlined(
-            FILE_X,
-            CRUMB_Y,
-            CRUMB_WIDTH,
-            CRUMB_HEIGHT,
-            crumb_fill(palette, active, m::PX_2),
-        ),
-        Block::outlined(
-            OVERFLOW_X,
-            OVERFLOW_Y,
-            OVERFLOW_WIDTH,
-            OVERFLOW_HEIGHT,
-            overflow_fill(palette, scenario),
-        ),
-        Block::new(
-            active_line_x(active),
-            LINE_Y,
-            CRUMB_WIDTH,
-            LINE_HEIGHT,
-            theme_line_fill(palette, scenario),
-        ),
-        Block::outlined(
-            STATUS_X,
-            STATUS_Y,
-            STATUS_WIDTH,
-            STATUS_HEIGHT,
-            palette.panel,
-        ),
-        Block::new(
-            BAR_X,
-            BAR_Y,
-            BAR_WIDTH,
-            LINE_HEIGHT,
-            theme_line_fill(palette, scenario),
-        ),
+        breadcrumb_bar(palette, scenario),
+        crumb_block(palette, active, ROOT_X, ROOT_CRUMB_INDEX),
+        crumb_block(palette, active, SRC_X, SRC_CRUMB_INDEX),
+        crumb_block(palette, active, FILE_X, FILE_CRUMB_INDEX),
+        overflow_block(palette, scenario),
+        active_line(palette, scenario, active),
+        status_panel(palette),
+        top_line(palette, scenario),
     ]
+}
+
+fn breadcrumb_bar(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        BAR_X,
+        BAR_Y,
+        BAR_WIDTH,
+        BAR_HEIGHT,
+        bar_fill(palette, scenario),
+    )
+}
+
+fn crumb_block(palette: &VisualPalette, active: usize, x: usize, index: usize) -> Block {
+    Block::outlined(
+        x,
+        CRUMB_Y,
+        CRUMB_WIDTH,
+        CRUMB_HEIGHT,
+        crumb_fill(palette, active, index),
+    )
+}
+
+fn overflow_block(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::outlined(
+        OVERFLOW_X,
+        OVERFLOW_Y,
+        OVERFLOW_WIDTH,
+        OVERFLOW_HEIGHT,
+        overflow_fill(palette, scenario),
+    )
+}
+
+fn active_line(palette: &VisualPalette, scenario: ScenarioContext<'_>, active: usize) -> Block {
+    Block::new(
+        active_line_x(active),
+        LINE_Y,
+        CRUMB_WIDTH,
+        LINE_HEIGHT,
+        theme_line_fill(palette, scenario),
+    )
+}
+
+fn status_panel(palette: &VisualPalette) -> Block {
+    Block::outlined(
+        STATUS_X,
+        STATUS_Y,
+        STATUS_WIDTH,
+        STATUS_HEIGHT,
+        palette.panel,
+    )
+}
+
+fn top_line(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> Block {
+    Block::new(
+        BAR_X,
+        BAR_Y,
+        BAR_WIDTH,
+        LINE_HEIGHT,
+        theme_line_fill(palette, scenario),
+    )
 }
 
 fn labels(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [TextSpec; LABEL_COUNT] {

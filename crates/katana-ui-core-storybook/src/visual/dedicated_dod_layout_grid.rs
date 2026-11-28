@@ -38,7 +38,7 @@ pub(super) fn grid(
     x: usize,
     y: usize,
 ) {
-    let accent = if scenario.screen_state.layout.is_page(GRID_PAGE)
+    let accent = if scenario.screen_state.live.layout.is_page(GRID_PAGE)
         || scenario.screen_state.has_settings_override()
     {
         common::SUCCESS
@@ -62,11 +62,7 @@ fn grid_blocks(
     scenario: ScenarioContext<'_>,
     accent: u32,
 ) -> [Block; GRID_BLOCK_COUNT] {
-    let gap = if scenario.preset_index == GRID_THEME_PRESET_INDEX {
-        THEME_GAP
-    } else {
-        DEFAULT_GAP
-    };
+    let gap = grid_gap(scenario);
     [
         Block::outlined(STAGE_X, STAGE_Y, STAGE_WIDTH, STAGE_HEIGHT, palette.surface),
         Block::new(CELL_X, CELL_Y, CELL_WIDTH, CELL_HEIGHT, accent),
@@ -113,6 +109,14 @@ fn grid_blocks(
             common::DANGER,
         ),
     ]
+}
+
+fn grid_gap(scenario: ScenarioContext<'_>) -> usize {
+    if scenario.preset_index == GRID_THEME_PRESET_INDEX {
+        THEME_GAP
+    } else {
+        DEFAULT_GAP
+    }
 }
 
 fn grid_labels(
@@ -209,7 +213,7 @@ fn draw_status(
 }
 
 fn status_labels(scenario: ScenarioContext<'_>) -> [&'static str; STATUS_LABEL_COUNT] {
-    if scenario.screen_state.layout.is_page(GRID_PAGE) {
+    if scenario.screen_state.live.layout.is_page(GRID_PAGE) {
         return [
             scenario.screen_state.last_action,
             scenario.screen_state.last_event,

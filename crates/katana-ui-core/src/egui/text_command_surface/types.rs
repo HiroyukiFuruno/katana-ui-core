@@ -18,7 +18,7 @@ use crate::egui::text_surface::{
 use crate::molecule::command_chrome::{
     CommandChromeFamilyId, CommandChromeSearchPresentation, CommandChromeSearchStrip,
     CommandChromeToolbar, CommandChromeToolbarPresentation, FloatingCommandToolbar,
-    FloatingCommandToolbarVisibility,
+    FloatingCommandToolbarVisibility, SearchNavigationFocusScope,
 };
 use crate::molecule::structured::source_address_strip::SourceAddressStrip;
 use crate::render_model::{UiRect, UiStateId};
@@ -26,7 +26,7 @@ use crate::svg_raster::UiSvgRasterConfig;
 use crate::text_raster::{
     PlatformFontCatalog, PlatformTextRasterConfig, PlatformTextRasterResources,
 };
-use crate::text_surface::{TextSurface, TextSurfacePresentation};
+use crate::text_surface::{TextSurface, TextSurfaceFocusRequest, TextSurfacePresentation};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -39,6 +39,8 @@ pub use error::EguiTextCommandSurfaceError;
 /// Consumer-safe retained state for one generic text-command surface.
 pub struct EguiTextCommandSurface {
     pub(crate) text: TextSurface,
+    pub(crate) controlled_text_state_id: Option<UiStateId>,
+    pub(crate) controlled_text_binding_initialized: bool,
     pub(crate) toolbar: Option<CommandChromeToolbar>,
     pub(crate) floating: Option<FloatingCommandToolbar>,
     pub(crate) deferred_floating_toolbar: Option<CommandChromeToolbar>,
@@ -63,6 +65,11 @@ pub struct EguiTextCommandSurfaceSearchPresentation {
     pub state_id: UiStateId,
     pub label: String,
     pub value: CommandChromeSearchPresentation,
+    /// Chooses whether Enter navigation is limited to Find or may be invoked from another text input.
+    #[serde(default)]
+    pub navigation_focus_scope: SearchNavigationFocusScope,
+    /// One-shot host request for the retained query input's native focus target.
+    pub query_focus_request: Option<TextSurfaceFocusRequest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -203,6 +210,7 @@ pub struct EguiTextCommandSurfaceOutput {
     pub(crate) status_bar: Option<crate::egui::status_bar::EguiStatusBarOutput>,
     pub(crate) diagnostics_list: Option<crate::egui::diagnostics_list::EguiDiagnosticsListOutput>,
     pub(crate) preview: Option<super::editor_viewport_render::EditorPreviewRootOutput>,
+    pub(crate) navigation_submissions: Vec<super::navigation_projection::NavigationSubmission>,
     pub(crate) accesskit_evidence: Vec<super::accesskit_evidence::AccessKitEvidence>,
     pub(crate) accesskit_text_input_nodes: Vec<super::accesskit_projection::AccessKitTextInputNode>,
     artifact_order: Vec<EguiTextCommandSurfaceChild>,
@@ -223,6 +231,19 @@ pub(super) struct RootChildOutputs {
 }
 
 impl EguiTextCommandSurfaceOutput {
+    /// 現在のプレビューの縦スクロール位置（論理ピクセル）。
+    #[must_use]
+    pub fn preview_scroll_offset(&self) -> Option<f32> {
+        self.preview.as_ref().map(|preview| preview.scroll_offset)
+    }
+
+    #[must_use]
+    pub fn preview_back_to_top_visible(&self) -> bool {
+        self.preview
+            .as_ref()
+            .is_some_and(|preview| preview.back_to_top_visible)
+    }
+
     pub(super) fn from_root(
         root_bounds: UiRect,
         text: EguiTextSurfaceOutput,
@@ -230,6 +251,7 @@ impl EguiTextCommandSurfaceOutput {
     ) -> Self {
         Self {
             selection_dialog: None,
+            navigation_submissions: Vec::new(),
             root_bounds,
             text,
             toolbar: children.toolbar,
@@ -267,21 +289,9 @@ pub(crate) struct SourceAddressRootOutput {
     pub paint_plan: crate::egui::source_address_strip::SourceAddressPaintPlan,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EguiTextCommandSurfaceChild {
-    SelectionDialog,
-    TabStrip,
-    TabStripOverlay,
-    SourceAddress,
-    Text,
-    Preview,
-    Toolbar,
-    Search,
-    Floating,
-    ContextMenu,
-    StatusBar,
-    DiagnosticsList,
-}
+#[path = "types/child.rs"]
+mod child;
+pub use child::EguiTextCommandSurfaceChild;
 
 #[cfg(test)]
 #[path = "types_tests.rs"]

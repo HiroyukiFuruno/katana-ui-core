@@ -12,6 +12,9 @@ use super::tab_strip_projection_lease::TabStripProjectionLease;
 use super::types::EguiTextCommandSurfacePresentation;
 
 mod evidence_identity;
+#[cfg(feature = "storybook-artifacts")]
+#[path = "host_root/clipboard.rs"]
+mod host_root_clipboard;
 #[path = "host_root/command_families.rs"]
 mod host_root_command_families;
 #[path = "host_root/errors.rs"]
@@ -60,6 +63,7 @@ pub use host_root_types::{
     EguiTextCommandSurfacePresentationToken, EguiTextCommandSurfaceRootFactory,
     EguiTextCommandSurfaceRootFactoryError,
 };
+pub(crate) use ui_selection::OrderedHistorySelection;
 
 pub use host_root_record::{
     EguiTextCommandSurfaceHostRootRecord, EguiTextCommandSurfaceHostRootRecordDimensions,

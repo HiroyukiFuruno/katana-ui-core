@@ -18,6 +18,7 @@ impl TextArea {
                         | TextAreaAction::ImeComposition(_)
                         | TextAreaAction::ImeCommit(_)
                         | TextAreaAction::DeleteBackward
+                        | TextAreaAction::DeleteForward
                 ))
     }
 
@@ -83,6 +84,9 @@ impl TextArea {
         if !self.options.ime_enabled {
             return false;
         }
+        if self.discard_stale_ime_commit {
+            return false;
+        }
         self.state.composition = Some(value.clone());
         events.push(TextAreaEvent::ImeComposition(value));
         true
@@ -112,6 +116,25 @@ impl TextArea {
             self.state.caret =
                 caret::delete_previous_grapheme(&mut self.state.value, self.state.caret);
             self.state.selection = TextAreaSelection::collapsed(self.state.caret);
+        }
+        if self.state.value == previous_value {
+            return false;
+        }
+        self.options.value = self.state.value.clone();
+        events.push(TextAreaEvent::Change(self.state.value.clone()));
+        true
+    }
+
+    pub(super) fn delete_forward(&mut self, events: &mut Vec<TextAreaEvent>) -> bool {
+        let previous_value = self.state.value.clone();
+        if self.state.selection.start != self.state.selection.end {
+            self.replace_selection_or_insert("");
+        } else {
+            let caret = caret::clamp_to_char_boundary(&self.state.value, self.state.caret);
+            let end = caret::next_grapheme_end(&self.state.value, caret);
+            self.state.value.replace_range(caret..end, "");
+            self.state.caret = caret;
+            self.state.selection = TextAreaSelection::collapsed(caret);
         }
         if self.state.value == previous_value {
             return false;
@@ -174,4 +197,29 @@ fn contains_emoji(value: &str) -> bool {
     UiEmojiTextSegments::split(value)
         .into_iter()
         .any(|segment| segment.emoji)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forward_delete_removes_one_grapheme_or_the_selected_range() {
+        let mut area = TextArea::new("forward-delete").value("あ⭐️x");
+        let _ =
+            area.apply_text_area_action(TextAreaAction::Select(TextAreaSelection::collapsed(3)));
+        let first = area.apply_text_area_action(TextAreaAction::DeleteForward);
+        assert!(first.handled);
+        assert_eq!(area.state().value, "あx");
+        assert_eq!(area.state().selection, TextAreaSelection::collapsed(3));
+
+        let _ = area.apply_text_area_action(TextAreaAction::Select(TextAreaSelection {
+            start: 0,
+            end: 3,
+        }));
+        let selected = area.apply_text_area_action(TextAreaAction::DeleteForward);
+        assert!(selected.handled);
+        assert_eq!(area.state().value, "x");
+        assert_eq!(area.state().selection, TextAreaSelection::collapsed(0));
+    }
 }

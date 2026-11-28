@@ -68,17 +68,7 @@ fn search_rejects_an_active_mode_that_disappeared_without_mutating_state() {
 #[test]
 fn search_presentation_sync_updates_input_hint_and_invalid_theme_state() {
     let mode_target = KucDialogTarget::from_opaque_bytes(b"mode");
-    let mode = SearchResultMode {
-        target: mode_target.clone(),
-        label: "All".into(),
-        query: String::new(),
-        include: Some(String::new()),
-        exclude: Some(String::new()),
-        options: Vec::new(),
-        history: Vec::new(),
-        results: Vec::new(),
-        searched: false,
-    };
+    let mode = filter_mode(&mode_target);
     let projection = || {
         SelectionDialogProjection::Search(SearchResultProjection {
             modes: vec![mode.clone()],
@@ -102,44 +92,9 @@ fn search_presentation_sync_updates_input_hint_and_invalid_theme_state() {
     let context = egui::Context::default();
     let style = TextCommandSurfaceStyle::standard().expect("standard style");
     let mode_key = mode_target.interaction_key();
-    let render = |state: &mut SelectionDialogRetainedState| {
-        let mut result = None;
-        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
-            let mut search = match state.lease.projection.clone() {
-                SelectionDialogProjection::Search(search) => search,
-                SelectionDialogProjection::File(_) => unreachable!(),
-            };
-            result = Some(state.search(
-                ui,
-                &mut search,
-                &style,
-                true,
-                &mut Vec::new(),
-                &mut Vec::new(),
-            ));
-        });
-        output.textures_delta.clear();
-        result.expect("search rendered").expect("valid search");
-    };
 
-    render(&mut state);
-    let query = &state.inputs[&format!("kuc.dialog.query.{mode_key}")].surface;
-    assert_eq!(query.props().text_area.options().placeholder, "query hint");
-    let include_key = format!("kuc.dialog.filter.{mode_key}.true");
-    let exclude_key = format!("kuc.dialog.filter.{mode_key}.false");
-    let include = &state.inputs[&include_key].surface;
-    let exclude = &state.inputs[&exclude_key].surface;
-    assert_eq!(
-        include.props().text_area.options().placeholder,
-        "include hint"
-    );
-    assert!(include.props().text_area.options().invalid);
-    assert!(include.state().text_area.invalid);
-    assert_eq!(
-        exclude.props().text_area.options().placeholder,
-        "exclude hint"
-    );
-    assert!(!exclude.props().text_area.options().invalid);
+    render_search_inputs(&context, &style, &mut state);
+    let (include_key, exclude_key) = assert_initial_inputs(&state, &mode_key);
 
     let updated = SelectionDialogProjectionLease::new(2, "Search", controls(), projection())
         .expect("updated lease")
@@ -154,41 +109,8 @@ fn search_presentation_sync_updates_input_hint_and_invalid_theme_state() {
         )
         .expect("updated presentation");
     state.synchronize(updated).expect("synchronize");
-    render(&mut state);
-    assert_eq!(
-        state.inputs[&format!("kuc.dialog.query.{mode_key}")]
-            .surface
-            .props()
-            .text_area
-            .options()
-            .placeholder,
-        ""
-    );
-    assert_eq!(
-        state.inputs[&include_key]
-            .surface
-            .props()
-            .text_area
-            .options()
-            .placeholder,
-        "include hint 2"
-    );
-    assert!(
-        !state.inputs[&include_key]
-            .surface
-            .props()
-            .text_area
-            .options()
-            .invalid
-    );
-    assert!(
-        state.inputs[&exclude_key]
-            .surface
-            .props()
-            .text_area
-            .options()
-            .invalid
-    );
+    render_search_inputs(&context, &style, &mut state);
+    assert_updated_inputs(&state, &mode_key, &include_key, &exclude_key);
 }
 
 #[test]
@@ -243,4 +165,106 @@ fn file_projection_validation_rejects_duplicate_targets() {
         result,
         Err(super::super::super::model::SelectionDialogProjectionError::DuplicateTarget)
     ));
+}
+
+fn filter_mode(mode_target: &KucDialogTarget) -> SearchResultMode {
+    SearchResultMode {
+        target: mode_target.clone(),
+        label: "All".into(),
+        query: String::new(),
+        include: Some(String::new()),
+        exclude: Some(String::new()),
+        options: Vec::new(),
+        history: Vec::new(),
+        results: Vec::new(),
+        searched: false,
+    }
+}
+
+fn render_search_inputs(
+    context: &egui::Context,
+    style: &TextCommandSurfaceStyle,
+    state: &mut SelectionDialogRetainedState,
+) {
+    let mut result = None;
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        let mut search = match state.lease.projection.clone() {
+            SelectionDialogProjection::Search(search) => search,
+            SelectionDialogProjection::File(_) => unreachable!(),
+        };
+        result = Some(state.search(
+            ui,
+            &mut search,
+            style,
+            true,
+            &mut Vec::new(),
+            &mut Vec::new(),
+        ));
+    });
+    output.textures_delta.clear();
+    result.expect("search rendered").expect("valid search");
+}
+
+fn assert_initial_inputs(state: &SelectionDialogRetainedState, mode_key: &str) -> (String, String) {
+    let query = &state.inputs[&format!("kuc.dialog.query.{mode_key}")].surface;
+    assert_eq!(query.props().text_area.options().placeholder, "query hint");
+    let include_key = format!("kuc.dialog.filter.{mode_key}.true");
+    let exclude_key = format!("kuc.dialog.filter.{mode_key}.false");
+    let include = &state.inputs[&include_key].surface;
+    let exclude = &state.inputs[&exclude_key].surface;
+    assert_eq!(
+        include.props().text_area.options().placeholder,
+        "include hint"
+    );
+    assert!(include.props().text_area.options().invalid);
+    assert!(include.state().text_area.invalid);
+    assert_eq!(
+        exclude.props().text_area.options().placeholder,
+        "exclude hint"
+    );
+    assert!(!exclude.props().text_area.options().invalid);
+
+    (include_key, exclude_key)
+}
+
+fn assert_updated_inputs(
+    state: &SelectionDialogRetainedState,
+    mode_key: &str,
+    include_key: &str,
+    exclude_key: &str,
+) {
+    assert_eq!(
+        state.inputs[&format!("kuc.dialog.query.{mode_key}")]
+            .surface
+            .props()
+            .text_area
+            .options()
+            .placeholder,
+        ""
+    );
+    assert_eq!(
+        state.inputs[include_key]
+            .surface
+            .props()
+            .text_area
+            .options()
+            .placeholder,
+        "include hint 2"
+    );
+    assert!(
+        !state.inputs[include_key]
+            .surface
+            .props()
+            .text_area
+            .options()
+            .invalid
+    );
+    assert!(
+        state.inputs[exclude_key]
+            .surface
+            .props()
+            .text_area
+            .options()
+            .invalid
+    );
 }

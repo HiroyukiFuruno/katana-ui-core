@@ -11,6 +11,7 @@ PAGE_TOKEN = re.compile(r'"([a-z0-9-]+)"')
 class StorybookUiInteractionHarness:
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.sources = StorybookUiHarnessSources(root)
 
     def failures(self) -> list[str]:
         source = self.read_optional(
@@ -180,9 +181,7 @@ class StorybookUiInteractionHarness:
                 failures.append(
                     f"Inspector option contract test missing token: {token}"
                 )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         if "visual_inspector_option_contract_tests" not in visual_mod:
             failures.append("Inspector option contract test is not wired into visual/mod.rs")
         if "visual_inspector_button_preset_tests" not in visual_mod:
@@ -289,9 +288,7 @@ class StorybookUiInteractionHarness:
         test_source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_preset_tab_scroll_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         contracts = (
             (
@@ -482,9 +479,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_selection_instance_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("selection instance interaction tests are missing")
@@ -752,12 +747,14 @@ class StorybookUiInteractionHarness:
         )
 
     def closeable_tab_strip_context_menu_contract_failures(self) -> list[str]:
-        source = self.read_optional(
+        test_source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_closeable_tab_strip_context_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
+        support_source = self.read_optional(
+            "crates/katana-ui-core-storybook/src/visual/visual_interaction_closeable_tab_strip_context_support.rs"
         )
+        source = "\n".join((test_source, support_source))
+        visual_mod = self.visual_module_graph()
         tokens = (
             "closeable_tab_strip_tab_context_menu_applies_workspace_tab_commands",
             "closeable_tab_strip_context_menu_keeps_pinned_tabs_fixed_until_unpinned",
@@ -781,6 +778,10 @@ class StorybookUiInteractionHarness:
         if "visual_interaction_closeable_tab_strip_context_tests" not in visual_mod:
             failures.append(
                 "closeable-tab-strip context menu tests are not wired into visual/mod.rs"
+            )
+        if "visual_interaction_closeable_tab_strip_context_support" not in visual_mod:
+            failures.append(
+                "closeable-tab-strip context menu support is not wired into visual/mod.rs"
             )
         return failures
 
@@ -833,12 +834,10 @@ class StorybookUiInteractionHarness:
     def specific_instance_interaction_contract_failures(
         self, label: str, file_name: str, tokens: tuple[str, ...]
     ) -> list[str]:
-        source = self.read_optional(
+        source = self.wired_module_source(
             f"crates/katana-ui-core-storybook/src/visual/{file_name}"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         module = file_name.removesuffix(".rs")
         failures: list[str] = []
         if not source:
@@ -857,9 +856,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_binary_choice_state_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("binary choice instance interaction tests are missing")
@@ -892,9 +889,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_toggle_state_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("toggle instance interaction tests are missing")
@@ -924,9 +919,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_segmented_toggle_state_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("segmented-toggle instance interaction tests are missing")
@@ -956,9 +949,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_dynamic_array_editor_state_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("dynamic-array-editor instance interaction tests are missing")
@@ -986,9 +977,7 @@ class StorybookUiInteractionHarness:
         source = self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/visual_interaction_drag_and_drop_state_tests.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         failures: list[str] = []
         if not source:
             failures.append("drag-and-drop instance interaction tests are missing")
@@ -1056,9 +1045,7 @@ class StorybookUiInteractionHarness:
         ) + self.read_optional(
             "crates/katana-ui-core-storybook/src/visual/screen_state_settings_contract.rs"
         )
-        visual_mod = self.read_optional(
-            "crates/katana-ui-core-storybook/src/visual/mod.rs"
-        )
+        visual_mod = self.visual_module_graph()
         contracts = (
             (
                 "toolbar option semantic state",
@@ -1558,7 +1545,7 @@ class StorybookUiInteractionHarness:
         if "semantic_setting_state(page, option)" not in screen_state_source:
             failures.append("Storybook settings registration must use semantic option state")
         for label, file_name, tokens in contracts:
-            source = self.read_optional(
+            source = self.wired_module_source(
                 f"crates/katana-ui-core-storybook/src/visual/{file_name}"
             )
             if file_name == "visual_interaction_runtime_structured_options_tests.rs":
@@ -1584,6 +1571,25 @@ class StorybookUiInteractionHarness:
         sources: list[str] = []
         for path in sorted(visual_root.glob("screen_state_setting_semantics*.rs")):
             sources.append(path.read_text(encoding="utf-8"))
+        return "\n".join(sources)
+
+    def visual_module_graph(self) -> str:
+        visual_root = self.root / "crates/katana-ui-core-storybook/src/visual"
+        pending = [visual_root / "mod.rs"]
+        seen: set[Path] = set()
+        sources: list[str] = []
+        include_pattern = re.compile(r'include!\("([^"/]+\.rs)"\);')
+        while pending:
+            path = pending.pop()
+            if path in seen or not path.is_file():
+                continue
+            seen.add(path)
+            source = path.read_text(encoding="utf-8")
+            sources.append(source)
+            pending.extend(
+                path.parent / include_name
+                for include_name in include_pattern.findall(source)
+            )
         return "\n".join(sources)
 
     @staticmethod
@@ -1777,3 +1783,6 @@ class StorybookUiInteractionHarness:
         if not path.exists():
             return ""
         return path.read_text(encoding="utf-8")
+
+    def wired_module_source(self, relative: str) -> str:
+        return "\n".join(self.sources.reachable_sources(relative))

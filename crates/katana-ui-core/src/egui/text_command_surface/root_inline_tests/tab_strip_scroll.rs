@@ -22,45 +22,9 @@ fn tab_strip_manual_horizontal_scroll_changes_artifact_without_a_proposal()
     )?;
     root.attach_tab_strip(TabStripProjectionLease::new(projection))?;
     let context = context_for_test();
-    let before = render_with_input_at_size(
-        &context,
-        &mut root,
-        egui::RawInput {
-            time: Some(1.0),
-            ..egui::RawInput::default()
-        },
-        egui::vec2(COMPACT_ROOT_WIDTH, ROOT_FRAME_HEIGHT),
-    )?;
-    let _ = render_with_input_at_size(
-        &context,
-        &mut root,
-        egui::RawInput {
-            time: Some(2.0),
-            events: vec![
-                egui::Event::PointerMoved(egui::pos2(
-                    HORIZONTAL_SCROLL_POINTER_X,
-                    TAB_STRIP_POINTER_Y,
-                )),
-                egui::Event::MouseWheel {
-                    unit: egui::MouseWheelUnit::Point,
-                    delta: egui::vec2(-160.0, 0.0),
-                    phase: egui::TouchPhase::Move,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..egui::RawInput::default()
-        },
-        egui::vec2(COMPACT_ROOT_WIDTH, ROOT_FRAME_HEIGHT),
-    )?;
-    let visible = render_with_input_at_size(
-        &context,
-        &mut root,
-        egui::RawInput {
-            time: Some(3.0),
-            ..egui::RawInput::default()
-        },
-        egui::vec2(COMPACT_ROOT_WIDTH, ROOT_FRAME_HEIGHT),
-    )?;
+    let before = render_compact_frame_at_time(&context, &mut root, 1.0)?;
+    let _ = scroll_tab_strip_horizontally(&context, &mut root)?;
+    let visible = render_compact_frame_at_time(&context, &mut root, 3.0)?;
 
     assert_ne!(
         before.evidence_composite.pixel_hash, visible.evidence_composite.pixel_hash,

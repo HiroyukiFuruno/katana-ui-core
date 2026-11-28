@@ -1,14 +1,17 @@
 use super::super::canvas::Canvas;
 use super::super::canvas_text_selection_visual_line::resolve_text_selection_line_id;
-use super::super::text::TextRenderer;
+use super::super::text::{RichTextLineSpan, TextRenderer};
 use super::super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::super::ui_tree_canvas_text_metrics::UiTreeTextMetrics;
 use super::super::ui_tree_canvas_text_role::UiTreeTextRoleRenderer;
 use super::super::ui_tree_canvas_types::UiTreeRenderArea;
-use katana_ui_core::render_model::{UiNode, UiTextSpan};
+use katana_ui_core::render_model::{UiNode, UiTextSpan, UiTextSpanStyle};
+use std::borrow::Cow;
 
 #[path = "ui_tree_canvas_text_lines_bidi_context.rs"]
 mod bidi_context;
+#[path = "ui_tree_canvas_text_lines_draw.rs"]
+mod draw;
 #[path = "ui_tree_canvas_text_lines_decoration.rs"]
 mod line_decoration;
 #[path = "ui_tree_canvas_text_lines_plain.rs"]
@@ -32,15 +35,17 @@ use crate::raster_host::ui_tree_canvas_text_line_width::{
     SpanTextRenderers, preserves_whitespace, span_line_width, span_part_width,
     span_visible_part_bounds, span_visible_part_bounds_with_edges,
 };
-use line_decoration::decoration_y;
+use draw::{SpanLineDrawInput, collect_span_geometry, draw_span_line_artifacts};
 pub(super) use line_decoration::underline_y_offset;
+use line_decoration::{TextDecorationLine, decoration_y};
 use plain::draw_plain_at_logical_y as draw_plain_lines_at_logical_y;
 use raster_run_draw::RasterRun;
-pub(in crate::raster_host) use raster_runs::visual_span_positions;
+pub(in crate::raster_host) use raster_runs::{PositionedSpan, visual_span_positions};
 use rich_span::rich_line_span;
 use span_geometry::push_span_geometry;
 use span_style::{draw_span_background, span_color};
 use text_wrap::UiTreeTextWrap;
+use wrap_state::WrappedTextLine;
 
 const UNDERLINE_HEIGHT_BOTTOM_PADDING: usize = 3;
 
@@ -107,137 +112,17 @@ impl UiTreeTextLines {
         for (line_index, line) in lines.iter().enumerate() {
             let logical_line_id =
                 resolve_text_selection_line_id(&mut logical_line, line.separator_is_explicit);
-            let Some(line_box_top) = visible_line_y(line_index, y, context.area, context.metrics)
-            else {
-                continue;
-            };
-            let line_bold = UiTreeTextRoleRenderer::line_bold(context.node, line_index);
-            let bold_line_storage;
-            let render_line = if line_bold {
-                bold_line_storage = line
-                    .content
-                    .iter()
-                    .cloned()
-                    .map(force_span_bold)
-                    .collect::<Vec<_>>();
-                bold_line_storage.as_slice()
-            } else {
-                line.content.as_slice()
-            };
-            let line_width =
-                span_line_width(renderers, render_line, context.metrics, preserve_whitespace);
-            let line_x = UiTreeTextRoleRenderer::line_x(
-                context.node,
+            draw_span_line(
+                canvas,
+                context,
                 x,
-                x,
-                context.area,
-                line_width,
+                y,
+                renderers,
+                preserve_whitespace,
                 line_index,
-            );
-            let mut rich_line = Vec::with_capacity(render_line.len());
-            for span in render_line {
-                let color = span_color(span, context.palette);
-                rich_line.push(rich_line_span(context, renderers, span, color));
-            }
-            let mut decorations = Vec::new();
-            let mut span_backgrounds = Vec::with_capacity(render_line.len());
-            if let Some(positioned_spans) =
-                visual_span_positions(renderers, render_line, context.metrics, line_x)
-            {
-                for positioned in positioned_spans {
-                    let visible_bounds = positioned.visible_part_bounds(
-                        renderers,
-                        context.metrics,
-                        preserve_whitespace,
-                    );
-                    push_span_geometry(
-                        &mut span_backgrounds,
-                        &mut decorations,
-                        &positioned.span,
-                        positioned.x,
-                        positioned.width,
-                        Some(visible_bounds),
-                        context,
-                        renderers,
-                        preserve_whitespace,
-                    );
-                }
-            } else {
-                let mut cursor_x = line_x;
-                for span in render_line {
-                    let width =
-                        span_part_width(renderers, span, context.metrics, preserve_whitespace);
-                    push_span_geometry(
-                        &mut span_backgrounds,
-                        &mut decorations,
-                        span,
-                        cursor_x,
-                        width,
-                        None,
-                        context,
-                        renderers,
-                        preserve_whitespace,
-                    );
-                    cursor_x += width as isize;
-                }
-            }
-            let runs = RasterRun::for_line(context, render_line, &rich_line, line_x);
-            let raster_baseline = context.metrics.baseline_from_line_box_top.map(|_| {
-                /* WHY: code が先頭でも本文と装飾の基準線を face の選択で動かさない。 */
-                context.renderer.rich_line_raster_baseline(
-                    &rich_line,
-                    context.metrics.line_box_height,
-                    canvas.scale_factor(),
-                )
-            });
-            for (background_x, width, span_style) in &span_backgrounds {
-                draw_span_background(
-                    canvas,
-                    *background_x,
-                    line_box_top,
-                    *width,
-                    *span_style,
-                    context.palette,
-                    context.metrics,
-                    raster_baseline.unwrap_or_default(),
-                );
-            }
-
-            canvas.with_text_selection_line_id(
+                line,
                 logical_line_id,
-                &line.separator_before,
-                line.separator_is_explicit,
-                |canvas| {
-                    if render_line.iter().all(|span| span.text.is_empty())
-                        && context
-                            .node
-                            .props()
-                            .text
-                            .spans
-                            .iter()
-                            .any(|span| !span.text.is_empty())
-                    {
-                        canvas.record_empty_text_selection_line(
-                            line_x.max(0) as usize,
-                            line_box_top.max(0.0).floor() as usize,
-                            context.metrics.line_box_height.ceil() as usize,
-                        );
-                    }
-                    for run in runs {
-                        run.draw(canvas, context.metrics, line_box_top);
-                    }
-                },
             );
-
-            for decoration in decorations {
-                let y = decoration_y(
-                    line_box_top,
-                    context.metrics.baseline_from_line_box_top,
-                    raster_baseline.unwrap_or_default(),
-                    decoration.legacy_offset,
-                );
-                decoration.draw(canvas, y);
-            }
         }
     }
 
@@ -264,6 +149,107 @@ impl UiTreeTextLines {
         .len()
         .max(1)
     }
+}
+
+fn draw_span_line(
+    canvas: &mut Canvas,
+    context: UiTreeTextLineContext<'_>,
+    x: usize,
+    y: f32,
+    renderers: SpanTextRenderers<'_>,
+    preserve_whitespace: bool,
+    line_index: usize,
+    line: &WrappedTextLine<Vec<UiTextSpan>>,
+    logical_line_id: u64,
+) {
+    let Some(line_box_top) = visible_line_y(line_index, y, context.area, context.metrics) else {
+        return;
+    };
+    let render_line = rendered_line(context, line_index, line);
+    let line_x = rendered_line_x(
+        context,
+        x,
+        renderers,
+        preserve_whitespace,
+        &render_line,
+        line_index,
+    );
+    let (rich_line, span_backgrounds, decorations) = span_line_artifacts(
+        context,
+        renderers,
+        preserve_whitespace,
+        &render_line,
+        line_x,
+    );
+    draw_span_line_artifacts(
+        canvas,
+        context,
+        SpanLineDrawInput {
+            line,
+            logical_line_id,
+            line_box_top,
+            line_x,
+            render_line: &render_line,
+            rich_line: &rich_line,
+            backgrounds: span_backgrounds,
+            decorations,
+        },
+    );
+}
+
+fn rendered_line<'a>(
+    context: UiTreeTextLineContext<'_>,
+    line_index: usize,
+    line: &'a WrappedTextLine<Vec<UiTextSpan>>,
+) -> Cow<'a, [UiTextSpan]> {
+    if UiTreeTextRoleRenderer::line_bold(context.node, line_index) {
+        Cow::Owned(line.content.iter().cloned().map(force_span_bold).collect())
+    } else {
+        Cow::Borrowed(line.content.as_slice())
+    }
+}
+
+fn rendered_line_x(
+    context: UiTreeTextLineContext<'_>,
+    x: usize,
+    renderers: SpanTextRenderers<'_>,
+    preserve_whitespace: bool,
+    render_line: &[UiTextSpan],
+    line_index: usize,
+) -> isize {
+    let line_width = span_line_width(renderers, render_line, context.metrics, preserve_whitespace);
+    UiTreeTextRoleRenderer::line_x(context.node, x, x, context.area, line_width, line_index)
+}
+
+type SpanBackground = (usize, usize, UiTextSpanStyle);
+
+fn span_line_artifacts(
+    context: UiTreeTextLineContext<'_>,
+    renderers: SpanTextRenderers<'_>,
+    preserve_whitespace: bool,
+    render_line: &[UiTextSpan],
+    line_x: isize,
+) -> (
+    Vec<RichTextLineSpan>,
+    Vec<SpanBackground>,
+    Vec<TextDecorationLine>,
+) {
+    let rich_line = render_line
+        .iter()
+        .map(|span| rich_line_span(context, renderers, span, span_color(span, context.palette)))
+        .collect();
+    let mut span_backgrounds = Vec::with_capacity(render_line.len());
+    let mut decorations = Vec::new();
+    collect_span_geometry(
+        &mut span_backgrounds,
+        &mut decorations,
+        context,
+        renderers,
+        preserve_whitespace,
+        render_line,
+        line_x,
+    );
+    (rich_line, span_backgrounds, decorations)
 }
 
 fn force_span_bold(mut span: UiTextSpan) -> UiTextSpan {
@@ -318,6 +304,21 @@ mod legacy_fractional_origin_tests {
 
     #[test]
     fn legacy_rich_text_keeps_fractional_origin_until_scaled_draw() {
+        let (renderer, node, area, palette, metrics) = fractional_rich_text_context();
+        let integer = render_fractional_rich_text(&renderer, &node, area, palette, metrics, 31.0);
+        let fractional =
+            render_fractional_rich_text(&renderer, &node, area, palette, metrics, 31.5);
+
+        assert_eq!(first_glyph_row(&integer) + 1, first_glyph_row(&fractional));
+    }
+
+    fn fractional_rich_text_context() -> (
+        TextRenderer,
+        UiNode,
+        UiTreeRenderArea,
+        UiTreeCanvasPalette,
+        UiTreeTextMetrics,
+    ) {
         let facade = UiCoreFacade::new(ThemeSnapshot::dark());
         let renderer = TextRenderer::load(&facade, "body");
         let node: UiNode = Text::new("Current")
@@ -342,38 +343,42 @@ mod legacy_fractional_origin_tests {
             height: HEIGHT,
             scroll_y: 0.0,
         };
+        (renderer, node, area, palette, metrics)
+    }
 
-        let draw = |y: f32| {
-            let mut canvas = Canvas::new_scaled(WIDTH, HEIGHT, 2.0, TEST_BACKGROUND);
-            UiTreeTextLines::draw_spans_at_logical_y(
-                &mut canvas,
-                UiTreeTextLineContext {
-                    renderer: &renderer,
-                    code_renderer: &renderer,
-                    node: &node,
-                    area,
-                    palette,
-                    metrics,
-                },
-                0,
-                y,
-            );
-            canvas
-        };
+    fn render_fractional_rich_text(
+        renderer: &TextRenderer,
+        node: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        metrics: UiTreeTextMetrics,
+        y: f32,
+    ) -> Canvas {
+        let mut canvas = Canvas::new_scaled(WIDTH, HEIGHT, 2.0, TEST_BACKGROUND);
+        UiTreeTextLines::draw_spans_at_logical_y(
+            &mut canvas,
+            UiTreeTextLineContext {
+                renderer,
+                code_renderer: renderer,
+                node,
+                area,
+                palette,
+                metrics,
+            },
+            0,
+            y,
+        );
+        canvas
+    }
 
-        let integer = draw(31.0);
-        let fractional = draw(31.5);
-        let first_glyph_row = |canvas: &Canvas| {
-            (0..canvas.height())
-                .find(|row| {
-                    (0..canvas.width()).any(|column| {
-                        let pixel = canvas.pixels()[row * canvas.width() + column];
-                        pixel != TEST_BACKGROUND && pixel != CURRENT_HIGHLIGHT_BACKGROUND
-                    })
+    fn first_glyph_row(canvas: &Canvas) -> usize {
+        (0..canvas.height())
+            .find(|row| {
+                (0..canvas.width()).any(|column| {
+                    let pixel = canvas.pixels()[row * canvas.width() + column];
+                    pixel != TEST_BACKGROUND && pixel != CURRENT_HIGHLIGHT_BACKGROUND
                 })
-                .expect("rich text glyphs should be visible")
-        };
-
-        assert_eq!(first_glyph_row(&integer) + 1, first_glyph_row(&fractional));
+            })
+            .expect("rich text glyphs should be visible")
     }
 }

@@ -59,27 +59,8 @@ fn text_input_keyboard_routes_to_selected_instance_state() {
     };
     let field = text_input_field_rect();
 
-    state.select_instance("text-input.primary");
-    assert!(apply_click(&mut state, field.x + 1, field.y + 1));
-    assert!(window_interaction::apply_text_input_key(
-        &mut state,
-        TextInputKey::Character('1')
-    ));
-    let primary = state
-        .screen_state
-        .text_input_value_for("text-input.primary")
-        .to_string();
-
-    state.select_instance("text-input.secondary");
-    assert!(apply_click(&mut state, field.x + 1, field.y + 1));
-    assert!(window_interaction::apply_text_input_key(
-        &mut state,
-        TextInputKey::Character('2')
-    ));
-    let secondary = state
-        .screen_state
-        .text_input_value_for("text-input.secondary")
-        .to_string();
+    let primary = input_value_after_key(&mut state, field, "text-input.primary", '1');
+    let secondary = input_value_after_key(&mut state, field, "text-input.secondary", '2');
 
     state.select_instance("text-input.primary");
     assert_eq!(
@@ -104,6 +85,24 @@ fn text_input_keyboard_routes_to_selected_instance_state() {
             .ends_with('2')
     );
     assert_ne!(primary, secondary);
+}
+
+fn input_value_after_key(
+    state: &mut StorybookWindowState,
+    field: super::layout_metrics::LayoutRect,
+    instance_id: &'static str,
+    key: char,
+) -> String {
+    state.select_instance(instance_id);
+    assert!(apply_click(state, field.x + 1, field.y + 1));
+    assert!(window_interaction::apply_text_input_key(
+        state,
+        TextInputKey::Character(key)
+    ));
+    state
+        .screen_state
+        .text_input_value_for(instance_id)
+        .to_string()
 }
 
 fn text_input_field_rect() -> super::layout_metrics::LayoutRect {

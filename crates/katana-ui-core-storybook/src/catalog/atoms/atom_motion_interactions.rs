@@ -32,6 +32,11 @@ const ASPECT_RATIO_WIDTH: u16 = 16;
 const ASPECT_RATIO_HEIGHT: u16 = 9;
 
 pub(super) fn skeleton() -> StoryExample {
+    let (reduced_motion, logs) = reduced_motion_skeleton();
+    StoryCatalog::interactive_story("skeleton", skeleton_variants(reduced_motion), logs)
+}
+
+fn reduced_motion_skeleton() -> (atom::Skeleton, Vec<UiCallbackLog>) {
     let mut reduced_motion = skeleton_preset(
         "reduced motion shape=Text size=220x44 animation=Shimmer tone=Neutral radius=6 reduced_motion=true accessibility_label=Reduced loading text",
         atom::SkeletonShape::Text {
@@ -63,9 +68,17 @@ pub(super) fn skeleton() -> StoryExample {
         "animation=Shimmer reduced_motion=false",
         "animation=None reduced_motion=true event=skeleton_animation_changed",
     ));
-    StoryCatalog::interactive_story(
-        "skeleton",
-        layout::Column::new()
+    (reduced_motion, logs)
+}
+
+fn skeleton_variants(reduced_motion: atom::Skeleton) -> layout::Column {
+    let variants = skeleton_shape_variants();
+    let variants = skeleton_motion_variants(variants);
+    skeleton_accessibility_variants(variants, reduced_motion)
+}
+
+fn skeleton_shape_variants() -> layout::Column {
+    layout::Column::new()
             .child(skeleton_preset(
                 "shape variant shape=Circle size=44x44 animation=Pulse tone=Accent radius=22 reduced_motion=false accessibility_label=Loading avatar",
                 atom::SkeletonShape::Circle,
@@ -110,6 +123,10 @@ pub(super) fn skeleton() -> StoryExample {
                 UiTone::Success,
                 COMPACT_RADIUS_PX,
             ))
+}
+
+fn skeleton_motion_variants(variants: layout::Column) -> layout::Column {
+    variants
             .child(skeleton_preset_with_size(
                 "size fill shape=Rect size=Fill animation=Pulse tone=Neutral radius=8 reduced_motion=false accessibility_label=Loading fill block",
                 atom::SkeletonShape::Rect,
@@ -147,6 +164,13 @@ pub(super) fn skeleton() -> StoryExample {
                 UiTone::Warning,
                 WARNING_RADIUS_PX,
             ))
+}
+
+fn skeleton_accessibility_variants(
+    variants: layout::Column,
+    reduced_motion: atom::Skeleton,
+) -> layout::Column {
+    variants
             .child(reduced_motion)
             .child(skeleton_preset(
                 "a11y label shape=Rect size=220x44 animation=Pulse tone=Neutral radius=8 reduced_motion=false accessibility_label=Loading profile placeholder",
@@ -168,9 +192,7 @@ pub(super) fn skeleton() -> StoryExample {
                     RECT_RADIUS_PX,
                 )
                 .aspect_ratio(ASPECT_RATIO_WIDTH, ASPECT_RATIO_HEIGHT),
-            ),
-        logs,
-    )
+            )
 }
 
 fn skeleton_preset(

@@ -138,14 +138,21 @@ fn first_candidate_faces_replace_generic_regular_and_monospace_families() {
         .family,
         cosmic_text::Family::Name("KatanA monospace")
     );
+    assert_non_ascii_generic_fallbacks(&face, &text_faces);
+}
+
+fn assert_non_ascii_generic_fallbacks(
+    face: &PlatformColorEmojiFaceRecord,
+    text_faces: &ResolvedTextFaces,
+) {
     for text in ["日本語", "a日本"] {
         assert_eq!(
             attrs_for_span(
                 &font(),
                 &UiTextSpan::plain(text),
                 [u8::MAX; RGBA_CHANNEL_COUNT],
-                &face,
-                &text_faces,
+                face,
+                text_faces,
             )
             .expect("non-ASCII generic fallback family")
             .family,

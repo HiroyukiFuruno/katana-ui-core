@@ -59,8 +59,8 @@ pub use layout_model::{
     TextSurfaceCompositionLayout, TextSurfaceGraphemeBox, TextSurfaceLayout, TextSurfaceLineBox,
 };
 pub use props::{
-    TextSurfacePoint, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
-    TextSurfaceViewportSizing,
+    TextSurfaceInputPolicyPresentation, TextSurfacePoint, TextSurfacePresentation,
+    TextSurfaceProps, TextSurfaceViewport, TextSurfaceViewportSizing,
 };
 pub use scroll_request_types::{
     TextSurfaceLogicalPixels, TextSurfaceScrollAlignment, TextSurfaceScrollRequest,

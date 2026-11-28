@@ -246,18 +246,7 @@ mod tests {
                 CommandChromeAction::new("menu", "Menu")
                     .dropdown(dropdown(CommandChromeDropdownTrigger::Primary, false)),
             );
-        toolbar.update_dropdown_layout("missing".into(), layout(0));
-        toolbar.update_dropdown_layout("plain".into(), layout(0));
-        assert!(
-            toolbar
-                .select_dropdown_item(&"menu".into(), &"enabled".into())
-                .is_empty()
-        );
-        assert!(
-            toolbar
-                .apply_dropdown_key(CommandChromeDropdownKey::ArrowDown)
-                .is_empty()
-        );
+        assert_closed_dropdown_rejects_actions(&mut toolbar);
 
         toolbar.update_dropdown_layout("menu".into(), layout(0));
         assert!(toolbar.open_primary_dropdown(&"menu".into()).is_some());
@@ -292,6 +281,10 @@ mod tests {
                 .is_empty()
         );
 
+        assert_focus_boundaries();
+    }
+
+    fn assert_focus_boundaries() {
         assert_eq!(
             next_focus_index(&[1], Some(1), CommandChromeDropdownKey::Enter),
             None
@@ -307,6 +300,21 @@ mod tests {
         assert_eq!(
             next_focus_index(&[1, 3], Some(3), CommandChromeDropdownKey::Home),
             Some(1)
+        );
+    }
+
+    fn assert_closed_dropdown_rejects_actions(toolbar: &mut CommandChromeToolbar) {
+        toolbar.update_dropdown_layout("missing".into(), layout(0));
+        toolbar.update_dropdown_layout("plain".into(), layout(0));
+        assert!(
+            toolbar
+                .select_dropdown_item(&"menu".into(), &"enabled".into())
+                .is_empty()
+        );
+        assert!(
+            toolbar
+                .apply_dropdown_key(CommandChromeDropdownKey::ArrowDown)
+                .is_empty()
         );
     }
 

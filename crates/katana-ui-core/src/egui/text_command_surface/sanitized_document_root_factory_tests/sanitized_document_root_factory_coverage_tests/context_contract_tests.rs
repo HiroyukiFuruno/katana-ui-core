@@ -56,7 +56,10 @@ fn sanitized_document_root_factory_error_messages_and_debug_are_rendered_without
         "sanitized document root revision 9 conflicts"
     );
     assert!(format!("{conflict:?}").contains("RevisionConflict"));
+}
 
+#[test]
+fn coverage_capability_and_render_errors_have_opaque_messages() {
     let render = SanitizedDocumentRootFactoryError::Render("failure".to_string());
     assert_eq!(
         render.to_string(),
@@ -101,36 +104,8 @@ fn context_menu_frame_is_stale_and_fails_closed_when_projection_advances() {
         ))
         .expect("retain succeeds");
     let context = egui::Context::default();
-    let (_, initial) = run_root_frame_events(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerMoved(egui::Pos2::ZERO)],
-    );
-    let viewport = initial.output.evidence_text.record.frame.viewport_bounds;
-    let point = egui::pos2(viewport.x as f32 + 20.0, viewport.y as f32 + 12.0);
-    let _ = run_root_frame_events(&context, &mut root, vec![egui::Event::PointerMoved(point)]);
-    let _ = run_root_frame_events(&context, &mut root, vec![secondary_button(point, true)]);
-    let (_, opened) =
-        run_root_frame_events(&context, &mut root, vec![secondary_button(point, false)]);
-    let item = opened
-        .output
-        .context_menu_record
-        .as_ref()
-        .expect("context menu opens")
-        .items
-        .first()
-        .expect("menu leaf exists");
-    let item_point = egui::pos2(
-        item.bounds.x as f32 + item.bounds.width as f32 / 2.0,
-        item.bounds.y as f32 + item.bounds.height as f32 / 2.0,
-    );
-    let _ = run_root_frame_events(
-        &context,
-        &mut root,
-        vec![egui::Event::PointerMoved(item_point)],
-    );
-    let (_, frame) =
-        run_root_frame_events(&context, &mut root, vec![pointer_button(item_point, false)]);
+    let (_, opened) = coverage_open_context_menu(&context, &mut root);
+    let frame = coverage_release_context_leaf(&context, &mut root, &opened);
     assert_eq!(
         frame
             .context_menu_events
@@ -154,18 +129,45 @@ fn context_menu_frame_is_stale_and_fails_closed_when_projection_advances() {
         synchronize.err()
     );
     let _ = synchronize.expect("newer same-identity input synchronizes");
+    coverage_assert_stale_context_frame(&frame, &calls);
+}
+
+fn coverage_release_context_leaf(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    opened: &super::SanitizedDocumentRootFrame,
+) -> super::SanitizedDocumentRootFrame {
+    let item = opened
+        .output
+        .context_menu_record
+        .as_ref()
+        .expect("context menu opens")
+        .items
+        .first()
+        .expect("menu leaf exists");
+    let item_point = egui::pos2(
+        item.bounds.x as f32 + item.bounds.width as f32 / 2.0,
+        item.bounds.y as f32 + item.bounds.height as f32 / 2.0,
+    );
+    let _ = run_root_frame_events(context, root, vec![egui::Event::PointerMoved(item_point)]);
+    let (_, frame) = run_root_frame_events(context, root, vec![pointer_button(item_point, false)]);
+    frame
+}
+
+fn coverage_assert_stale_context_frame(
+    frame: &super::SanitizedDocumentRootFrame,
+    calls: &Rc<RefCell<usize>>,
+) {
     let mut forwarder = RecordingForwarder {
         calls: 0,
         transport_debug: None,
     };
-    assert_eq!(
-        frame.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
-    );
-    assert_eq!(
-        frame.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::StaleFrame)
-    );
+    for _ in 0..2 {
+        assert_eq!(
+            frame.forward_events_once(&mut forwarder),
+            Err(SanitizedDocumentRootEventForwardError::StaleFrame)
+        );
+    }
     assert_eq!(*calls.borrow(), 0);
     assert_eq!(forwarder.calls, 0);
 }

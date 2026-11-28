@@ -8,6 +8,7 @@ use katana_ui_core::{atom, render_model::UiTree};
 mod app_primitive_contracts;
 mod atom_and_basic_contracts;
 mod binary_atom_contracts;
+mod catalog_acceptance;
 mod choice_story_contracts;
 mod collection_feedback_contracts;
 mod interaction_surface_contracts;

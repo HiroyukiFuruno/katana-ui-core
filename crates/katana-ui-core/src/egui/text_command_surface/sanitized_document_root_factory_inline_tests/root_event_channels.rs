@@ -72,39 +72,8 @@ pub(super) fn verify_public_tab_forwarding() {
         .forward_events_once(&mut forwarder)
         .expect("released tab event forwarding succeeds");
     assert_eq!((forwarder.calls, receipt.event_cardinality()), (1, 1));
-    assert_ne!(
-        root_receipt.event_batch_fingerprint(),
-        receipt.event_batch_fingerprint()
-    );
-    assert_ne!(
-        no_event_receipt.event_batch_fingerprint(),
-        receipt.event_batch_fingerprint()
-    );
-    assert_ne!(
-        root_receipt.correlation_fingerprint(),
-        receipt.correlation_fingerprint()
-    );
-    assert_ne!(
-        no_event_receipt.correlation_fingerprint(),
-        receipt.correlation_fingerprint()
-    );
-    assert_debug_omits(
-        &format!("{released:?}"),
-        &["次の文書", "sanitized-tab-0-1", "payload"],
-    );
-    let transport = forwarder
-        .transport_debug
-        .as_deref()
-        .expect("forwarder recorded transport Debug");
-    assert_debug_omits(
-        transport,
-        &["次の文書", "sanitized-tab-0-1", "opaque payload"],
-    );
-    assert!(transport.contains("<opaque>"));
-    assert_debug_omits(
-        &format!("{receipt:?}"),
-        &["次の文書", "sanitized-tab-0-1", "opaque payload"],
-    );
+    assert_distinct_tab_receipts(&root_receipt, &no_event_receipt, &receipt);
+    assert_tab_forwarding_debug(&released, &receipt, &forwarder);
     assert_eq!(
         released.forward_events_once(&mut forwarder),
         Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
@@ -116,36 +85,13 @@ pub(super) fn verify_rejecting_search_callbacks() {
     for operation in ["query", "replacement", "option"] {
         let text_calls = Rc::new(RefCell::new(0));
         let unit_calls = Rc::new(RefCell::new(0));
-        let mut root = SanitizedDocumentRootFactory::new()
-            .retain(input_with_rejecting_recorders(
-                1,
-                text_calls.clone(),
-                unit_calls.clone(),
-            ))
-            .expect("retain succeeds");
+        let mut root = rejecting_search_root(&text_calls, &unit_calls);
         let context = egui::Context::default();
         context.enable_accesskit();
         let initial_output = run_search_root_frame(&context, &mut root, Vec::new()).0;
-        let event = if operation == "option" {
-            let node = accesskit_button(&initial_output, "大文字小文字 ⭐️").0;
-            vec![accesskit_click(node)]
-        } else {
-            let (label, text) = if operation == "query" {
-                ("検索語 ⭐️", "日本語 ⭐️👩‍💻")
-            } else {
-                ("置換 ⭐️", "置換後 ⭐️👩‍💻")
-            };
-            focus_search(&context, &mut root, label);
-            vec![egui::Event::Ime(egui::ImeEvent::Commit(text.to_string()))]
-        };
+        let event = rejecting_search_input(&context, &mut root, &initial_output, operation);
         let frame = run_search_root_frame(&context, &mut root, event).1;
-        assert_eq!(
-            (
-                frame.output.events().event_cardinality(),
-                frame.search_events.borrow().as_ref().map_or(0, Vec::len)
-            ),
-            (0, 1)
-        );
+        assert_only_one_search_event(&frame);
         let mut forwarder = RetainingForwarder {
             calls: 0,
             transport_debug: None,
@@ -248,4 +194,94 @@ fn consumed_child_event_channels_fail_closed_through_real_root_forwarding() {
         );
         assert_eq!(forwarder.calls, 0);
     }
+}
+
+fn rejecting_search_input(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    initial_output: &egui::FullOutput,
+    operation: &str,
+) -> Vec<egui::Event> {
+    if operation == "option" {
+        let node = accesskit_button(initial_output, "大文字小文字 ⭐️").0;
+        vec![accesskit_click(node)]
+    } else {
+        let (label, text) = if operation == "query" {
+            ("検索語 ⭐️", "日本語 ⭐️👩‍💻")
+        } else {
+            ("置換 ⭐️", "置換後 ⭐️👩‍💻")
+        };
+        focus_search(context, root, label);
+        vec![egui::Event::Ime(egui::ImeEvent::Commit(text.to_string()))]
+    }
+}
+
+fn assert_tab_forwarding_debug(
+    released: &super::SanitizedDocumentRootFrame,
+    receipt: &impl std::fmt::Debug,
+    forwarder: &RecordingForwarder,
+) {
+    assert_debug_omits(
+        &format!("{released:?}"),
+        &["次の文書", "sanitized-tab-0-1", "payload"],
+    );
+    let transport = forwarder
+        .transport_debug
+        .as_deref()
+        .expect("forwarder recorded transport Debug");
+    assert_debug_omits(
+        transport,
+        &["次の文書", "sanitized-tab-0-1", "opaque payload"],
+    );
+    assert!(transport.contains("<opaque>"));
+    assert_debug_omits(
+        &format!("{receipt:?}"),
+        &["次の文書", "sanitized-tab-0-1", "opaque payload"],
+    );
+}
+
+fn assert_distinct_tab_receipts(
+    root_receipt: &crate::egui::text_command_surface::SanitizedDocumentRootEventForwardingReceipt,
+    no_event_receipt: &crate::egui::text_command_surface::SanitizedDocumentRootEventForwardingReceipt,
+    receipt: &crate::egui::text_command_surface::SanitizedDocumentRootEventForwardingReceipt,
+) {
+    assert_ne!(
+        root_receipt.event_batch_fingerprint(),
+        receipt.event_batch_fingerprint()
+    );
+    assert_ne!(
+        no_event_receipt.event_batch_fingerprint(),
+        receipt.event_batch_fingerprint()
+    );
+    assert_ne!(
+        root_receipt.correlation_fingerprint(),
+        receipt.correlation_fingerprint()
+    );
+    assert_ne!(
+        no_event_receipt.correlation_fingerprint(),
+        receipt.correlation_fingerprint()
+    );
+}
+
+fn rejecting_search_root(
+    text_calls: &Rc<RefCell<usize>>,
+    unit_calls: &Rc<RefCell<usize>>,
+) -> super::SanitizedDocumentRoot {
+    SanitizedDocumentRootFactory::new()
+        .retain(input_with_rejecting_recorders(
+            1,
+            text_calls.clone(),
+            unit_calls.clone(),
+        ))
+        .expect("retain succeeds")
+}
+
+fn assert_only_one_search_event(frame: &super::SanitizedDocumentRootFrame) {
+    assert_eq!(
+        (
+            frame.output.events().event_cardinality(),
+            frame.search_events.borrow().as_ref().map_or(0, Vec::len)
+        ),
+        (0, 1)
+    );
 }

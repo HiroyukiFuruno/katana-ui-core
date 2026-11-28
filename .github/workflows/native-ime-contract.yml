@@ -1,17 +1,8 @@
 name: Native IME compile contract
 
 on:
-  workflow_call:
-  push:
-    branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/native-ime-contract.yml'
-      - 'docs/native-ime-evidence.md'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [master]
     paths:
       - '**.rs'
@@ -27,6 +18,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   CARGO_BUILD_JOBS: 2
@@ -45,6 +37,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+
+      - name: Verify release candidate admission
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py
 
       - name: Install Linux GUI headers
         if: matrix.os == 'ubuntu-24.04'

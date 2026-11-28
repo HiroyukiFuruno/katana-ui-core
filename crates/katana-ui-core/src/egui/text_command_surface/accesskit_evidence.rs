@@ -75,7 +75,7 @@ impl BoundAccessKitEvidence {
 struct Ledger(AccessKitFrameEvidence);
 
 fn ledger_id() -> egui::Id {
-    egui::Id::new(LEDGER_ID)
+    egui::Id::unique(LEDGER_ID)
 }
 
 struct AccessKitEvidenceLedger;

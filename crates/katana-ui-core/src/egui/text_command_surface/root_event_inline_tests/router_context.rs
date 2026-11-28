@@ -22,50 +22,16 @@ fn public_facade_exposes_opaque_effect_router_contract() {
     )
     .current_context();
 
-    let effect = crate::egui::text_command_surface::KucRootEffectRouter::route(&mut router, context)
-        .ok()
-        .flatten();
+    let effect =
+        crate::egui::text_command_surface::KucRootEffectRouter::route(&mut router, context)
+            .ok()
+            .flatten();
     assert!(effect.is_some());
 }
 
 #[test]
 fn router_context_snapshots_all_generic_payloads_without_consuming_root_batch() {
-    let search_events = vec![
-        CommandChromeSearchEvent::Strip {
-            event:
-                crate::molecule::structured::SearchControlStripEvent::SearchQueryChanged(
-                    String::from("needle"),
-                ),
-        },
-        CommandChromeSearchEvent::Strip {
-            event:
-                crate::molecule::structured::SearchControlStripEvent::ReplaceValueChanged(
-                    String::from("replacement"),
-                ),
-        },
-        CommandChromeSearchEvent::Strip {
-            event:
-                crate::molecule::structured::SearchControlStripEvent::SearchOptionChanged {
-                    option: crate::molecule::structured::SearchOptionKind::MatchCase,
-                    enabled: true,
-                },
-        },
-    ];
-    let payload = RootEventPayload {
-        text: vec![TextSurfaceEvent::FocusChanged(true)],
-        toolbar: Some(vec![CommandChromeToolbarEvent::CommandActivated {
-            action_id: "toolbar-action".into(),
-        }]),
-        floating: Some(vec![FloatingCommandToolbarEvent::FocusRetained]),
-        search: Some(search_events.clone()),
-        context_menu: Some(vec![
-            crate::molecule::selection::ContextMenuEvent::Closed {
-                reason: crate::molecule::selection::ContextMenuCloseReason::Escape,
-            },
-        ]),
-        source_address_submissions: Vec::new(),
-        ..RootEventPayload::empty()
-    };
+    let (payload, search_events) = snapshot_payload();
     let batch = EguiTextCommandSurfaceRootEventBatch::new(payload, String::new());
     let before = batch.current_context();
     let mut router = move |context: KucRootEventBatchContext| {
@@ -86,11 +52,9 @@ fn router_context_snapshots_all_generic_payloads_without_consuming_root_batch() 
         assert_eq!(context.search_events(), search_events.as_slice());
         assert_eq!(
             context.context_menu_events(),
-            &[
-                crate::molecule::selection::ContextMenuEvent::Closed {
-                    reason: crate::molecule::selection::ContextMenuCloseReason::Escape,
-                }
-            ]
+            &[crate::molecule::selection::ContextMenuEvent::Closed {
+                reason: crate::molecule::selection::ContextMenuCloseReason::Escape,
+            }]
         );
         assert_eq!(
             context
@@ -209,4 +173,39 @@ impl KucRootEventBatchForwarder for CountingForwarder {
         self.calls += 1;
         Ok(())
     }
+}
+
+fn snapshot_payload() -> (RootEventPayload, Vec<CommandChromeSearchEvent>) {
+    let search_events = vec![
+        CommandChromeSearchEvent::Strip {
+            event: crate::molecule::structured::SearchControlStripEvent::SearchQueryChanged(
+                String::from("needle"),
+            ),
+        },
+        CommandChromeSearchEvent::Strip {
+            event: crate::molecule::structured::SearchControlStripEvent::ReplaceValueChanged(
+                String::from("replacement"),
+            ),
+        },
+        CommandChromeSearchEvent::Strip {
+            event: crate::molecule::structured::SearchControlStripEvent::SearchOptionChanged {
+                option: crate::molecule::structured::SearchOptionKind::MatchCase,
+                enabled: true,
+            },
+        },
+    ];
+    let payload = RootEventPayload {
+        text: vec![TextSurfaceEvent::FocusChanged(true)],
+        toolbar: Some(vec![CommandChromeToolbarEvent::CommandActivated {
+            action_id: "toolbar-action".into(),
+        }]),
+        floating: Some(vec![FloatingCommandToolbarEvent::FocusRetained]),
+        search: Some(search_events.clone()),
+        context_menu: Some(vec![crate::molecule::selection::ContextMenuEvent::Closed {
+            reason: crate::molecule::selection::ContextMenuCloseReason::Escape,
+        }]),
+        source_address_submissions: Vec::new(),
+        ..RootEventPayload::empty()
+    };
+    (payload, search_events)
 }

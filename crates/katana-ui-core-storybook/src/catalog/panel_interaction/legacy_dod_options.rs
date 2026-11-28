@@ -82,6 +82,9 @@ pub(super) fn resolved_after_value(
 
 pub(super) fn props_with_option(props: &UiProps, option: &str, value: &str) -> UiProps {
     let mut next = props.clone();
+    if apply_context_menu_option(&mut next, option, value) {
+        return next;
+    }
     match option {
         "theme_id" => next.theme_id = value.to_string(),
         "text.role" => next.text.role = value.to_string(),
@@ -112,27 +115,29 @@ pub(super) fn props_with_option(props: &UiProps, option: &str, value: &str) -> U
         "status.severity" => next.status.severity = tone(value),
         "shortcut.platform" => next.shortcut.platform = value.to_string(),
         "interaction.active" => next.interaction.active = value == "true",
+        _ => next.theme_id = value.to_string(),
+    }
+    next
+}
+
+fn apply_context_menu_option(next: &mut UiProps, option: &str, value: &str) -> bool {
+    match option {
         "context_menu.anchor" => {
             next.context_menu.anchor = legacy_dod_context_menu_options::anchor(value);
         }
-        "context_menu.placement" => {
+        "context_menu.placement" | "context_menu.placement_used" => {
             next.context_menu.placement_used = legacy_dod_context_menu_options::placement(value);
         }
         "context_menu.placement_priority" => {
             next.context_menu.placement_priority =
                 legacy_dod_context_menu_options::placement_priority(value);
         }
-        "context_menu.placement_used" => {
-            next.context_menu.placement_used = legacy_dod_context_menu_options::placement(value);
-        }
         "context_menu.min_width" => next.context_menu.min_width = parse_u32(value),
         "context_menu.max_height" => next.context_menu.max_height = parse_u32(value),
-        "context_menu.item_kind" => {
-            legacy_dod_context_menu_options::set_item_kind(&mut next, value)
-        }
-        _ => next.theme_id = value.to_string(),
+        "context_menu.item_kind" => legacy_dod_context_menu_options::set_item_kind(next, value),
+        _ => return false,
     }
-    next
+    true
 }
 
 fn toggled_bool(before: &str) -> String {

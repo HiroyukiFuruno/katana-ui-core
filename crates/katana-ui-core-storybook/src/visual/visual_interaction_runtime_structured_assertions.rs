@@ -25,7 +25,7 @@ pub(super) fn assert_runtime_structured_state(
 }
 
 fn assert_shortcut_combo(setting: &str, state: &StorybookWindowState) {
-    let runtime = state.screen_state.runtime_structured.shortcut_combo;
+    let runtime = state.screen_state.live.runtime_structured.shortcut_combo;
     match setting {
         "shortcut_combo.platform_display" => assert!(runtime.platform_display_macos),
         "shortcut_combo.separator" => assert!(runtime.separator_none),
@@ -37,7 +37,7 @@ fn assert_shortcut_combo(setting: &str, state: &StorybookWindowState) {
 }
 
 fn assert_skeleton_cluster(setting: &str, state: &StorybookWindowState) {
-    let runtime = state.screen_state.runtime_structured.skeleton_cluster;
+    let runtime = state.screen_state.live.runtime_structured.skeleton_cluster;
     match setting {
         "skeleton_cluster.preset" => assert!(runtime.preset_card),
         "skeleton_cluster.children" => assert!(runtime.children_three),
@@ -48,7 +48,7 @@ fn assert_skeleton_cluster(setting: &str, state: &StorybookWindowState) {
 }
 
 fn assert_window_control(setting: &str, state: &StorybookWindowState) {
-    let runtime = state.screen_state.runtime_structured.window_control;
+    let runtime = state.screen_state.live.runtime_structured.window_control;
     match setting {
         "window_control.position" => assert!(runtime.position_trailing),
         "window_control.size" => assert!(runtime.size_tall),
@@ -59,7 +59,7 @@ fn assert_window_control(setting: &str, state: &StorybookWindowState) {
 }
 
 fn assert_accordion(setting: &str, state: &StorybookWindowState) {
-    let runtime = state.screen_state.runtime_structured.accordion;
+    let runtime = state.screen_state.live.runtime_structured.accordion;
     match setting {
         "accordion.expanded" => assert!(runtime.expanded),
         "accordion.disabled" => assert!(runtime.disabled),

@@ -43,10 +43,12 @@ impl HostRootProcess {
         );
         let mut root =
             EguiTextCommandSurfaceRoot::with_identity(decoded.identity.clone(), surface)?;
+        let selection_identity = std::sync::Arc::new(());
+        root.ordered_history_selection_root = std::sync::Arc::clone(&selection_identity);
         let _ = root.synchronize_presentation(decoded.presentation.clone());
         Ok(Self {
             root,
-            selection_identity: std::sync::Arc::new(()),
+            selection_identity,
             selection_visible: true,
             selection_logical_frame: 0,
             identity: decoded.identity,
@@ -65,7 +67,9 @@ impl HostRootProcess {
     ) -> Result<Self, EguiTextCommandSurfaceRootFactoryError> {
         let mut process = Self::retain(decoded, presentation_revision)?;
         process.effect_router = Some(attachments.router);
+        process.root.ordered_history = attachments.ordered_history;
         process.root.global_actions = attachments.global_actions;
+        process.root.breadcrumb = attachments.breadcrumb;
         if let Some(source_address) = attachments.source_address {
             process.root.attach_source_address(source_address);
         }
@@ -94,6 +98,8 @@ impl HostRootProcess {
         &mut self,
         ui: &mut egui::Ui,
     ) -> Result<EguiTextCommandSurfaceRootOutput, EguiTextCommandSurfaceRootFactoryError> {
+        self.root.ordered_history_selection_root = std::sync::Arc::clone(&self.selection_identity);
+        self.root.ordered_history_selection_visible = self.selection_visible;
         let output = self.root.show(ui, &self.style)?;
         self.selection_logical_frame = ui.ctx().cumulative_frame_nr().saturating_add(1);
         let viewport = output.evidence_text.record.frame.viewport_bounds;

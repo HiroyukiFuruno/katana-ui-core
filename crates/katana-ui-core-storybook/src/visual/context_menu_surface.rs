@@ -68,6 +68,9 @@ pub(super) const fn context_menu_paint_style() -> ContextMenuPaintStyle {
 }
 
 #[cfg(test)]
+#[path = "context_menu_surface_integration_events.rs"]
+mod context_menu_surface_integration_events;
+#[cfg(test)]
 #[path = "context_menu_surface_integration_support.rs"]
 mod context_menu_surface_integration_support;
 #[cfg(test)]

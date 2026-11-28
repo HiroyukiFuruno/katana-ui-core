@@ -6,6 +6,8 @@ use super::render_context::ScenarioContext;
 use super::text::TextRenderer;
 
 const ICON_COUNT: usize = 4;
+const ICON_BLOCK_COUNT: usize = 7;
+const ICON_LABEL_COUNT: usize = 8;
 const CONTENT_VALUE_PRESET_INDEX: usize = 0;
 const VISUAL_ROLE_PRESET_INDEX: usize = 1;
 const A11Y_LABEL_PRESET_INDEX: usize = 2;
@@ -27,12 +29,35 @@ pub(super) fn icon_grid(
     x: usize,
     y: usize,
 ) {
-    let status_color = if scenario.screen_state.has_settings_override() {
+    let status_color = icon_status_color(palette, scenario);
+    let blocks = icon_blocks(palette, scenario, status_color);
+    let labels = icon_labels(palette, scenario);
+    common::preview(
+        canvas,
+        text,
+        palette,
+        Rect::new(x, y, m::PX_0, m::PX_0),
+        "SVG Icon props",
+        &blocks,
+        &labels,
+    );
+    draw_icons(canvas, palette, scenario, x, y, status_color);
+}
+
+fn icon_status_color(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
+    if scenario.screen_state.has_settings_override() {
         common::SUCCESS
     } else {
         icon_custom_color(palette, scenario)
-    };
-    let blocks = [
+    }
+}
+
+fn icon_blocks(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+    status_color: u32,
+) -> [Block; ICON_BLOCK_COUNT] {
+    [
         Block::outlined(m::PX_18, m::PX_36, m::PX_36, m::PX_36, palette.surface),
         Block::outlined(m::PX_62, m::PX_36, m::PX_36, m::PX_36, palette.surface),
         Block::outlined(m::PX_106, m::PX_36, m::PX_36, m::PX_36, palette.surface),
@@ -58,8 +83,14 @@ pub(super) fn icon_grid(
             m::PX_10,
             paint_policy_color(scenario),
         ),
-    ];
-    let labels = [
+    ]
+}
+
+fn icon_labels(
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+) -> [TextSpec; ICON_LABEL_COUNT] {
+    [
         TextSpec::new(m::PX_22, m::PX_78, m::FONT_8, palette.muted, "12"),
         TextSpec::new(m::PX_66, m::PX_78, m::FONT_8, palette.muted, "16"),
         TextSpec::new(m::PX_110, m::PX_78, m::FONT_8, palette.muted, "20"),
@@ -92,17 +123,7 @@ pub(super) fn icon_grid(
             palette.muted,
             contract_label(scenario),
         ),
-    ];
-    common::preview(
-        canvas,
-        text,
-        palette,
-        Rect::new(x, y, m::PX_0, m::PX_0),
-        "SVG Icon props",
-        &blocks,
-        &labels,
-    );
-    draw_icons(canvas, palette, scenario, x, y, status_color);
+    ]
 }
 
 fn draw_icons(

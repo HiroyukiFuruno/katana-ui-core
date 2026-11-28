@@ -73,43 +73,8 @@ pub(super) fn draw_selected_hero(
     let preview_x = preview_scroll_x(scenario);
     let hero_y = HERO_Y.saturating_sub(preview_y);
     let hero_height = hero_height_for(scenario.selected_page);
-    canvas.fill_rect(
-        PREVIEW_X,
-        hero_y,
-        HERO_WIDTH,
-        hero_height,
-        render.palette.surface,
-    );
-    canvas.stroke_rect(
-        PREVIEW_X,
-        hero_y,
-        HERO_WIDTH,
-        hero_height,
-        render.palette.border,
-    );
-    canvas.fill_rect(
-        PREVIEW_X,
-        hero_y,
-        HERO_ACCENT_WIDTH,
-        hero_height,
-        render.palette.accent,
-    );
-    render.text.draw(
-        canvas,
-        &node.props().label,
-        PREVIEW_X + HERO_INSET,
-        hero_y + HERO_TITLE_Y_OFFSET,
-        HERO_TITLE_SIZE,
-        render.palette.text,
-    );
-    render.code_text.draw(
-        canvas,
-        &format!("page={} / kind={:?}", example.page, node.kind()),
-        PREVIEW_X + HERO_INSET,
-        hero_y + HERO_META_Y_OFFSET,
-        PRESET_TEXT_SIZE,
-        render.palette.muted,
-    );
+    draw_hero_frame(canvas, render, hero_y, hero_height);
+    draw_hero_labels(canvas, render, example, node, hero_y);
     let component_x = HERO_PREVIEW_X.saturating_sub(preview_x);
     canvas.with_clip(PREVIEW_X, hero_y, HERO_WIDTH, hero_height, &mut |canvas| {
         dedicated::draw_page(
@@ -132,6 +97,60 @@ pub(super) fn draw_selected_hero(
         );
         draw_runtime_state(canvas, render, scenario);
     });
+}
+
+fn draw_hero_frame(
+    canvas: &mut Canvas,
+    render: RenderContext<'_>,
+    hero_y: usize,
+    hero_height: usize,
+) {
+    canvas.fill_rect(
+        PREVIEW_X,
+        hero_y,
+        HERO_WIDTH,
+        hero_height,
+        render.palette.surface,
+    );
+    canvas.stroke_rect(
+        PREVIEW_X,
+        hero_y,
+        HERO_WIDTH,
+        hero_height,
+        render.palette.border,
+    );
+    canvas.fill_rect(
+        PREVIEW_X,
+        hero_y,
+        HERO_ACCENT_WIDTH,
+        hero_height,
+        render.palette.accent,
+    );
+}
+
+fn draw_hero_labels(
+    canvas: &mut Canvas,
+    render: RenderContext<'_>,
+    example: &crate::catalog::StoryExample,
+    node: &UiNode,
+    hero_y: usize,
+) {
+    render.text.draw(
+        canvas,
+        &node.props().label,
+        PREVIEW_X + HERO_INSET,
+        hero_y + HERO_TITLE_Y_OFFSET,
+        HERO_TITLE_SIZE,
+        render.palette.text,
+    );
+    render.code_text.draw(
+        canvas,
+        &format!("page={} / kind={:?}", example.page, node.kind()),
+        PREVIEW_X + HERO_INSET,
+        hero_y + HERO_META_Y_OFFSET,
+        PRESET_TEXT_SIZE,
+        render.palette.muted,
+    );
 }
 
 fn hero_height_for(page: &str) -> usize {

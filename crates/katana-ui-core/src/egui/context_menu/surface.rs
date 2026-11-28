@@ -175,7 +175,7 @@ mod tests {
             frames = Some(
                 menu_items(
                     ui,
-                    egui::Id::new("clipped-menu-items"),
+                    egui::Id::unique("clipped-menu-items"),
                     menu_bounds,
                     &items,
                     &[],

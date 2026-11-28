@@ -116,90 +116,9 @@ fn full_root_artifact_generates_decodes_and_records_mp4() -> Result<(), FullRoot
     let manifest_path = output.join(FULL_ROOT_MANIFEST_FILE_NAME);
     let manifest: serde_json::Value = serde_json::from_str(&fs::read_to_string(manifest_path)?)?;
     let sequence = run_scripted_sequence()?;
-    let mp4_path = PathBuf::from(
-        manifest["mp4"]["path"]
-            .as_str()
-            .ok_or_else(|| FullRootArtifactError::Contract("manifest mp4 path missing".into()))?,
-    );
-    assert!(mp4_path.is_absolute());
-    assert!(mp4_path.is_file());
-    assert_eq!(
-        sha(&fs::read(&mp4_path)?),
-        manifest["mp4"]["sha256"]
-            .as_str()
-            .ok_or_else(|| FullRootArtifactError::Contract("manifest mp4 SHA missing".into()))?
-    );
-    let frame_paths = sequence
-        .steps
-        .iter()
-        .enumerate()
-        .map(|(index, _)| output.join(format!("frame-{index:03}.png")))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        frame_sequence_sha256(&frame_paths)?,
-        manifest["mp4"]["frame_sequence_sha256"]
-            .as_str()
-            .ok_or_else(|| {
-                FullRootArtifactError::Contract("manifest frame sequence SHA missing".into())
-            })?
-    );
-    assert_eq!(
-        sequence.steps.len(),
-        manifest["mp4"]["frame_count"]
-            .as_u64()
-            .ok_or_else(|| FullRootArtifactError::Contract("manifest frame count missing".into()))?
-            as usize
-    );
-    assert_eq!(manifest["mp4"]["fps"]["numerator"], 1_000);
-    assert_eq!(manifest["mp4"]["fps"]["denominator"], 180);
-    assert_eq!(manifest["mp4"]["container"], VIDEO_MUXER);
-    assert_eq!(manifest["mp4"]["codec"], VIDEO_ENCODER);
-    assert_eq!(manifest["mp4"]["pixel_format"], VIDEO_PIXEL_FORMAT);
-    assert_eq!(manifest["mp4"]["encoder_capability_verified"], true);
-    assert_eq!(manifest["mp4"]["muxer_capability_verified"], true);
-    assert_eq!(manifest["mp4"]["decoder"]["verified"], true);
-    assert_eq!(
-        manifest["mp4"]["decoder"]["decoded_frame_count"],
-        sequence.steps.len()
-    );
-    assert_eq!(
-        manifest["mp4"]["decoder"]["source_frame_hashes"],
-        manifest["mp4"]["decoder"]["decoded_frame_hashes"]
-    );
-    assert_eq!(
-        manifest["mp4"]["decoder"]["decoded_frame_hashes"]
-            .as_array()
-            .map(Vec::len),
-        Some(sequence.steps.len())
-    );
-    assert!(
-        manifest["mp4"]["ffmpeg_path"]
-            .as_str()
-            .is_some_and(|path| Path::new(path).is_absolute())
-    );
-    assert!(
-        manifest["mp4"]["ffmpeg_version"]
-            .as_str()
-            .is_some_and(|version| version.starts_with("ffmpeg version "))
-    );
-    assert!(
-        manifest["gif_path"]
-            .as_str()
-            .is_some_and(|path| Path::new(path).is_absolute())
-    );
-    assert!(
-        manifest["gif_sha256"]
-            .as_str()
-            .is_some_and(|hash| !hash.is_empty())
-    );
-    assert!(output.join("motion.gif").is_file());
-    for index in 0..sequence.steps.len() {
-        assert!(
-            output
-                .join(format!("frame-{index:03}.manifest.json"))
-                .is_file()
-        );
-    }
+    assert_mp4_paths_and_hashes(&output, &manifest, &sequence)?;
+    assert_mp4_format_and_decoder(&manifest, sequence.steps.len());
+    assert_mp4_bundle(&output, &manifest, sequence.steps.len());
     Ok(())
 }
 
@@ -258,4 +177,110 @@ fn command_root_app_covers_bounded_and_unbounded_frame_lifecycles()
         assert_eq!(expected_remaining, app.frames_remaining);
     }
     Ok(())
+}
+
+fn assert_mp4_paths_and_hashes(
+    output: &Path,
+    manifest: &serde_json::Value,
+    sequence: &super::model::FullRootSequence,
+) -> Result<(), FullRootArtifactError> {
+    let mp4_path = PathBuf::from(
+        manifest["mp4"]["path"]
+            .as_str()
+            .ok_or_else(|| FullRootArtifactError::Contract("manifest mp4 path missing".into()))?,
+    );
+    assert!(mp4_path.is_absolute());
+    assert!(mp4_path.is_file());
+    assert_eq!(
+        sha(&fs::read(&mp4_path)?),
+        manifest["mp4"]["sha256"]
+            .as_str()
+            .ok_or_else(|| FullRootArtifactError::Contract("manifest mp4 SHA missing".into()))?
+    );
+    let frame_paths = sequence
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(index, _)| output.join(format!("frame-{index:03}.png")))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        frame_sequence_sha256(&frame_paths)?,
+        manifest["mp4"]["frame_sequence_sha256"]
+            .as_str()
+            .ok_or_else(|| {
+                FullRootArtifactError::Contract("manifest frame sequence SHA missing".into())
+            })?
+    );
+    assert_eq!(
+        sequence.steps.len(),
+        manifest["mp4"]["frame_count"]
+            .as_u64()
+            .ok_or_else(|| FullRootArtifactError::Contract("manifest frame count missing".into()))?
+            as usize
+    );
+    Ok(())
+}
+
+const EXPECTED_MP4_FPS_NUMERATOR: u32 = 1_000;
+const EXPECTED_MP4_FPS_DENOMINATOR: u32 = 180;
+fn assert_mp4_format_and_decoder(manifest: &serde_json::Value, frame_count: usize) {
+    assert_eq!(
+        manifest["mp4"]["fps"]["numerator"],
+        EXPECTED_MP4_FPS_NUMERATOR
+    );
+    assert_eq!(
+        manifest["mp4"]["fps"]["denominator"],
+        EXPECTED_MP4_FPS_DENOMINATOR
+    );
+    assert_eq!(manifest["mp4"]["container"], VIDEO_MUXER);
+    assert_eq!(manifest["mp4"]["codec"], VIDEO_ENCODER);
+    assert_eq!(manifest["mp4"]["pixel_format"], VIDEO_PIXEL_FORMAT);
+    assert_eq!(manifest["mp4"]["encoder_capability_verified"], true);
+    assert_eq!(manifest["mp4"]["muxer_capability_verified"], true);
+    assert_eq!(manifest["mp4"]["decoder"]["verified"], true);
+    assert_eq!(
+        manifest["mp4"]["decoder"]["decoded_frame_count"],
+        frame_count
+    );
+    assert_eq!(
+        manifest["mp4"]["decoder"]["source_frame_hashes"],
+        manifest["mp4"]["decoder"]["decoded_frame_hashes"]
+    );
+    assert_eq!(
+        manifest["mp4"]["decoder"]["decoded_frame_hashes"]
+            .as_array()
+            .map(Vec::len),
+        Some(frame_count)
+    );
+}
+
+fn assert_mp4_bundle(output: &Path, manifest: &serde_json::Value, frame_count: usize) {
+    assert!(
+        manifest["mp4"]["ffmpeg_path"]
+            .as_str()
+            .is_some_and(|path| Path::new(path).is_absolute())
+    );
+    assert!(
+        manifest["mp4"]["ffmpeg_version"]
+            .as_str()
+            .is_some_and(|version| version.starts_with("ffmpeg version "))
+    );
+    assert!(
+        manifest["gif_path"]
+            .as_str()
+            .is_some_and(|path| Path::new(path).is_absolute())
+    );
+    assert!(
+        manifest["gif_sha256"]
+            .as_str()
+            .is_some_and(|hash| !hash.is_empty())
+    );
+    assert!(output.join("motion.gif").is_file());
+    for index in 0..frame_count {
+        assert!(
+            output
+                .join(format!("frame-{index:03}.manifest.json"))
+                .is_file()
+        );
+    }
 }

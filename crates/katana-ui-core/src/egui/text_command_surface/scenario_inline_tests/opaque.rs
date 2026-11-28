@@ -66,24 +66,7 @@ fn workspace_tabs_scenario_keeps_drag_and_artifact_inside_the_same_opaque_root()
     let _ = render(&context, &mut root, Some(&stages[1]));
     let dragging = render(&context, &mut root, Some(&stages[2]));
     let released = render(&context, &mut root, Some(&stages[3]));
-    assert!(
-        released
-            .artifact_order()
-            .contains(&super::super::EguiTextCommandSurfaceChild::StatusBar),
-        "workspace tabs consumes the status projection through the opaque lease"
-    );
-    assert!(
-        released
-            .artifact_order()
-            .contains(&super::super::EguiTextCommandSurfaceChild::DiagnosticsList),
-        "workspace tabs consumes the diagnostics projection through the opaque lease"
-    );
-    assert!(
-        released
-            .artifact_order()
-            .contains(&super::super::EguiTextCommandSurfaceChild::Preview),
-        "workspace tabs consumes the generic preview through the opaque lease"
-    );
+    assert_workspace_auxiliary_children(&released);
     assert_ne!(
         initial.evidence_composite.pixel_hash, dragging.evidence_composite.pixel_hash,
         "the KUC-owned drag ghost must alter the final root composite"
@@ -107,10 +90,7 @@ const RGBA_CHANNEL_COUNT: usize = 4;
 fn rgba_color_count(pixels: &[u8], color: [u8; RGBA_CHANNEL_COUNT]) -> usize {
     let (pixels, remainder) = pixels.as_chunks::<RGBA_CHANNEL_COUNT>();
     assert!(remainder.is_empty());
-    pixels
-        .iter()
-        .filter(|pixel| **pixel == color)
-        .count()
+    pixels.iter().filter(|pixel| **pixel == color).count()
 }
 
 #[test]
@@ -149,14 +129,7 @@ fn motion_frame_capture_continuation_fails_closed_for_invalid_transition_combo()
     let output = render(&egui::Context::default(), &mut root, None);
     let locator = output.interaction_locator();
 
-    let mut frame = FullTextCommandSurfaceMotionFrame {
-        scenario_id: FullTextCommandSurfaceScenarioId::Selection,
-        stage: stage(Vec::new(), 1.0),
-        provenance_id: String::from("kuc-motion-fail"),
-        selection_transition: SelectionMotionTransition::Begin,
-        find_transition: FindMotionTransition::Begin,
-        dropdown_transition: DropdownMotionTransition::None,
-    };
+    let mut frame = invalid_motion_transition_frame();
 
     let mut no_continuation = None;
     assert!(matches!(
@@ -164,25 +137,12 @@ fn motion_frame_capture_continuation_fails_closed_for_invalid_transition_combo()
         Err(FullTextCommandSurfaceMotionPlanError::InvalidTransition)
     ));
 
-    let trigger_frame = FullTextCommandSurfaceMotionFrame {
-        scenario_id: FullTextCommandSurfaceScenarioId::Selection,
-        stage: stage(Vec::new(), 1.0),
-        provenance_id: String::from("kuc-motion-trigger"),
-        selection_transition: SelectionMotionTransition::None,
-        find_transition: FindMotionTransition::None,
-        dropdown_transition: DropdownMotionTransition::BeginTrigger,
-    };
+    let trigger_frame = dropdown_trigger_frame();
     let mut continuation = None;
     trigger_frame
         .capture_continuation(locator, &mut continuation)
         .expect("dropdown continuation opens through capture");
-    assert_eq!(
-        format!(
-            "{:?}",
-            continuation.as_ref().expect("continuation retained")
-        ),
-        "KucOpaqueMotionContinuation(..)"
-    );
+    assert_opaque_motion_debug(continuation.as_ref().expect("continuation retained"));
 
     assert!(matches!(
         trigger_frame.capture_continuation(locator, &mut continuation),
@@ -211,4 +171,53 @@ fn motion_frame_capture_continuation_fails_closed_for_invalid_transition_combo()
         frame.capture_continuation(locator, &mut continuation),
         Err(FullTextCommandSurfaceMotionPlanError::UnexpectedContinuation)
     ));
+}
+
+fn assert_workspace_auxiliary_children(
+    released: &crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput,
+) {
+    assert!(
+        released
+            .artifact_order()
+            .contains(&super::super::EguiTextCommandSurfaceChild::StatusBar),
+        "workspace tabs consumes the status projection through the opaque lease"
+    );
+    assert!(
+        released
+            .artifact_order()
+            .contains(&super::super::EguiTextCommandSurfaceChild::DiagnosticsList),
+        "workspace tabs consumes the diagnostics projection through the opaque lease"
+    );
+    assert!(
+        released
+            .artifact_order()
+            .contains(&super::super::EguiTextCommandSurfaceChild::Preview),
+        "workspace tabs consumes the generic preview through the opaque lease"
+    );
+}
+
+fn invalid_motion_transition_frame() -> FullTextCommandSurfaceMotionFrame {
+    FullTextCommandSurfaceMotionFrame {
+        scenario_id: FullTextCommandSurfaceScenarioId::Selection,
+        stage: stage(Vec::new(), 1.0),
+        provenance_id: String::from("kuc-motion-fail"),
+        selection_transition: SelectionMotionTransition::Begin,
+        find_transition: FindMotionTransition::Begin,
+        dropdown_transition: DropdownMotionTransition::None,
+    }
+}
+
+fn dropdown_trigger_frame() -> FullTextCommandSurfaceMotionFrame {
+    FullTextCommandSurfaceMotionFrame {
+        scenario_id: FullTextCommandSurfaceScenarioId::Selection,
+        stage: stage(Vec::new(), 1.0),
+        provenance_id: String::from("kuc-motion-trigger"),
+        selection_transition: SelectionMotionTransition::None,
+        find_transition: FindMotionTransition::None,
+        dropdown_transition: DropdownMotionTransition::BeginTrigger,
+    }
+}
+
+fn assert_opaque_motion_debug(value: &impl std::fmt::Debug) {
+    assert_eq!(format!("{value:?}"), "KucOpaqueMotionContinuation(..)");
 }

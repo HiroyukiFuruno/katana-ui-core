@@ -100,7 +100,12 @@ fn attachment_chip_preview_action_updates_status_state() {
 #[test]
 fn attachment_chip_live_operations_use_core_attachment_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_pointer_operation(target);
+    assert_hover_operation(target);
+    assert_keyboard_operation(target);
+}
 
+fn assert_pointer_operation(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = attachment_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -116,11 +121,14 @@ fn attachment_chip_live_operations_use_core_attachment_actions() {
     assert!(
         pointer_state
             .screen_state
+            .live
             .runtime_structured
             .attachment_chip
             .status_error
     );
+}
 
+fn assert_hover_operation(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = attachment_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -133,7 +141,9 @@ fn attachment_chip_live_operations_use_core_attachment_actions() {
     assert_eq!("hover_start", hover_state.screen_state.last_event);
     assert_eq!("hover=attachment", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_keyboard_operation(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = attachment_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,

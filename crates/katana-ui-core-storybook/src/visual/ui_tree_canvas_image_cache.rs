@@ -6,6 +6,11 @@ use super::ui_tree_canvas_types::{RgbaBlitRequest, RgbaSourceRect};
 use katana_ui_core::render_model::UiImageSurfaceProps;
 use std::cell::RefCell;
 
+#[path = "ui_tree_canvas_image_cache_spans.rs"]
+mod spans;
+
+use spans::{blit_opaque_spans, blit_translucent_spans};
+
 const MAX_CACHE_ENTRIES: usize = 24;
 thread_local! {
     static IMAGE_CACHE: RefCell<Vec<CachedImageSurface>> = const { RefCell::new(Vec::new()) };
@@ -42,35 +47,62 @@ fn blit_cached_canvas(
     source_height: u32,
     _target_height: usize,
 ) {
-    let left = canvas.to_physical_x(request.area.x);
-    let right = canvas.to_physical_x(request.area.x.saturating_add(request.area.width));
-    let top = canvas.to_physical_y(request.area.y);
-    let bottom = canvas.to_physical_y(request.area.y.saturating_add(request.area.height));
-    let target_width = right.saturating_sub(left).min(cached.width);
-    let target_height = bottom.saturating_sub(top).min(cached.height);
-    if target_width == 0 || target_height == 0 {
+    let target = CachedBlitTarget::from_request(canvas, request, cached);
+    if target.is_empty() {
         return;
     }
     let source_y = cached_source_y(request.source, source_height, cached.height);
     if canvas.clip.is_none() {
-        blit_cached_canvas_unclipped(
-            canvas,
-            cached,
-            left,
-            top,
-            target_width,
-            target_height,
-            source_y,
-        );
+        blit_cached_canvas_unclipped(canvas, cached, target, source_y);
         return;
     }
+    blit_clipped_cached_canvas(canvas, cached, target, source_y);
+}
+
+#[derive(Clone, Copy)]
+struct CachedBlitTarget {
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+}
+
+impl CachedBlitTarget {
+    fn from_request(
+        canvas: &Canvas,
+        request: RgbaBlitRequest<'_>,
+        cached: &CachedImageSurface,
+    ) -> Self {
+        let left = canvas.to_physical_x(request.area.x);
+        let right = canvas.to_physical_x(request.area.x.saturating_add(request.area.width));
+        let top = canvas.to_physical_y(request.area.y);
+        let bottom = canvas.to_physical_y(request.area.y.saturating_add(request.area.height));
+        Self {
+            left,
+            top,
+            width: right.saturating_sub(left).min(cached.width),
+            height: bottom.saturating_sub(top).min(cached.height),
+        }
+    }
+
+    fn is_empty(self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+}
+
+fn blit_clipped_cached_canvas(
+    canvas: &mut Canvas,
+    cached: &CachedImageSurface,
+    target: CachedBlitTarget,
+    source_y: usize,
+) {
     let (draw_left, draw_top, draw_width, draw_height) =
-        cached_draw_rect(canvas, left, top, target_width, target_height);
+        cached_draw_rect(canvas, target.left, target.top, target.width, target.height);
     if draw_width == 0 || draw_height == 0 {
         return;
     }
-    let source_x = draw_left.saturating_sub(left);
-    let source_y = source_y.saturating_add(draw_top.saturating_sub(top));
+    let source_x = draw_left.saturating_sub(target.left);
+    let source_y = source_y.saturating_add(draw_top.saturating_sub(target.top));
     for y in 0..draw_height {
         let cache_y = source_y.saturating_add(y);
         if cache_y >= cached.height {
@@ -134,40 +166,47 @@ fn cached_draw_rect(
 fn blit_cached_canvas_unclipped(
     canvas: &mut Canvas,
     cached: &CachedImageSurface,
-    left: usize,
-    top: usize,
-    target_width: usize,
-    target_height: usize,
+    target: CachedBlitTarget,
     source_y: usize,
 ) {
-    for y in 0..target_height {
+    for y in 0..target.height {
         let cache_y = source_y.saturating_add(y);
         if cache_y >= cached.height {
             break;
         }
         let cache_row = cache_y.saturating_mul(cached.width);
-        if cached.alpha[cache_row..cache_row + target_width]
+        if cached.alpha[cache_row..cache_row + target.width]
             .iter()
             .all(|alpha| *alpha == u8::MAX)
         {
-            let dest_y = top.saturating_add(y);
+            let dest_y = target.top.saturating_add(y);
             if dest_y >= canvas.height {
                 break;
             }
-            let dest_start = dest_y.saturating_mul(canvas.width).saturating_add(left);
+            let dest_start = dest_y
+                .saturating_mul(canvas.width)
+                .saturating_add(target.left);
             let dest_end = dest_start
-                .saturating_add(target_width)
+                .saturating_add(target.width)
                 .min(canvas.pixels.len());
             let copy_width = dest_end.saturating_sub(dest_start);
             canvas.pixels[dest_start..dest_end]
                 .copy_from_slice(&cached.pixels[cache_row..cache_row + copy_width]);
             continue;
         }
-        let dest_y = top.saturating_add(y);
+        let dest_y = target.top.saturating_add(y);
         if dest_y >= canvas.height {
             break;
         }
-        blit_cached_spans(canvas, cached, cache_y, 0, target_width, left, dest_y);
+        blit_cached_spans(
+            canvas,
+            cached,
+            cache_y,
+            0,
+            target.width,
+            target.left,
+            dest_y,
+        );
     }
 }
 
@@ -183,61 +222,24 @@ fn blit_cached_spans(
     if dest_y >= canvas.height || row_start_x >= row_end_x {
         return;
     }
-    let cache_row = cache_y.saturating_mul(cached.width);
-    for &(span_start_x, span_end_x) in cached.opaque_spans.get(cache_y).into_iter().flatten() {
-        let span_start_x = span_start_x.max(row_start_x);
-        let span_end_x = span_end_x.min(row_end_x);
-        if span_start_x >= span_end_x {
-            continue;
-        }
-        let cache_start = cache_row.saturating_add(span_start_x);
-        let cache_end = cache_row
-            .saturating_add(span_end_x)
-            .min(cached.pixels.len());
-        if cache_start >= cache_end {
-            continue;
-        }
-        let dest_x = dest_left.saturating_add(span_start_x.saturating_sub(row_start_x));
-        let dest_start = dest_y.saturating_mul(canvas.width).saturating_add(dest_x);
-        let dest_end = dest_start
-            .saturating_add(cache_end.saturating_sub(cache_start))
-            .min(canvas.pixels.len());
-        let copy_width = dest_end.saturating_sub(dest_start);
-        canvas.pixels[dest_start..dest_end]
-            .copy_from_slice(&cached.pixels[cache_start..cache_start + copy_width]);
-    }
-    let Some(spans) = cached.translucent_spans.get(cache_y) else {
-        return;
-    };
-    for &(span_start_x, span_end_x) in spans {
-        let span_start_x = span_start_x.max(row_start_x);
-        let span_end_x = span_end_x.min(row_end_x);
-        if span_start_x >= span_end_x {
-            continue;
-        }
-        let cache_start = cache_row.saturating_add(span_start_x);
-        let cache_end = cache_row
-            .saturating_add(span_end_x)
-            .min(cached.pixels.len());
-        if cache_start >= cache_end {
-            continue;
-        }
-        let dest_x = dest_left.saturating_add(span_start_x.saturating_sub(row_start_x));
-        let dest_start = dest_y.saturating_mul(canvas.width).saturating_add(dest_x);
-        let dest_end = dest_start
-            .saturating_add(cache_end.saturating_sub(cache_start))
-            .min(canvas.pixels.len());
-        let copy_width = dest_end.saturating_sub(dest_start);
-        for index in 0..copy_width {
-            let source_index = cache_start.saturating_add(index);
-            let dest_index = dest_start.saturating_add(index);
-            canvas.pixels[dest_index] = super::canvas_color::blend_color(
-                canvas.pixels[dest_index],
-                cached.pixels[source_index],
-                cached.alpha[source_index],
-            );
-        }
-    }
+    blit_opaque_spans(
+        canvas,
+        cached,
+        cache_y,
+        row_start_x,
+        row_end_x,
+        dest_left,
+        dest_y,
+    );
+    blit_translucent_spans(
+        canvas,
+        cached,
+        cache_y,
+        row_start_x,
+        row_end_x,
+        dest_left,
+        dest_y,
+    );
 }
 
 fn blit_cached_surface(
@@ -342,47 +344,51 @@ mod tests {
         let opaque_image = image_surface("opaque", u8::MAX);
         let opaque = rasterize_cached_surface(&opaque_image, 2, 2, 1.0);
         let mut canvas = Canvas::new(2, 2, 0);
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 0, 0, 0, 2),
-            opaque_image.height,
-            2,
-        );
+        draw_empty_cached_canvas(&mut canvas, &opaque_image, &opaque);
+        draw_clipped_cached_canvas(&mut canvas, &opaque_image, &opaque);
+        draw_out_of_range_cached_canvases(&mut canvas, &opaque_image, &opaque);
+    }
 
+    fn draw_empty_cached_canvas(
+        canvas: &mut Canvas,
+        image: &UiImageSurfaceProps,
+        cached: &CachedImageSurface,
+    ) {
+        blit_cached_canvas(canvas, cached, request(image, 0, 0, 0, 2), image.height, 2);
+    }
+
+    fn draw_clipped_cached_canvas(
+        canvas: &mut Canvas,
+        image: &UiImageSurfaceProps,
+        cached: &CachedImageSurface,
+    ) {
         canvas.clip = Some(CanvasClip {
             x: 0,
             y: 0,
             width: 1,
             height: 1,
         });
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 1, 1, 1, 1),
-            opaque_image.height,
-            2,
-        );
-        let mut clipped_source_outside = request(&opaque_image, 0, 0, 1, 1);
+        blit_cached_canvas(canvas, cached, request(image, 1, 1, 1, 1), image.height, 2);
+        let mut clipped_source_outside = request(image, 0, 0, 1, 1);
         clipped_source_outside.source.y = 10.0;
         clipped_source_outside.source.height = 1.0;
-        blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            clipped_source_outside,
-            opaque_image.height,
-            2,
-        );
+        blit_cached_canvas(canvas, cached, clipped_source_outside, image.height, 2);
+    }
 
+    fn draw_out_of_range_cached_canvases(
+        canvas: &mut Canvas,
+        opaque_image: &UiImageSurfaceProps,
+        opaque: &CachedImageSurface,
+    ) {
         canvas.clip = None;
-        let mut source_outside = request(&opaque_image, 0, 0, 1, 1);
+        let mut source_outside = request(opaque_image, 0, 0, 1, 1);
         source_outside.source.y = 10.0;
         source_outside.source.height = 1.0;
-        blit_cached_canvas(&mut canvas, &opaque, source_outside, opaque_image.height, 2);
+        blit_cached_canvas(canvas, opaque, source_outside, opaque_image.height, 2);
         blit_cached_canvas(
-            &mut canvas,
-            &opaque,
-            request(&opaque_image, 0, 3, 1, 1),
+            canvas,
+            opaque,
+            request(opaque_image, 0, 3, 1, 1),
             opaque_image.height,
             2,
         );
@@ -390,7 +396,7 @@ mod tests {
         let translucent_image = image_surface("translucent", 128);
         let translucent = rasterize_cached_surface(&translucent_image, 2, 2, 1.0);
         blit_cached_canvas(
-            &mut canvas,
+            canvas,
             &translucent,
             request(&translucent_image, 0, 3, 1, 1),
             translucent_image.height,
@@ -424,11 +430,31 @@ mod tests {
         let opaque_image = image_surface("opaque-outside", u8::MAX);
         let opaque = rasterize_cached_surface(&opaque_image, 2, 2, 1.0);
         let mut canvas = Canvas::new(2, 2, 0);
-        blit_cached_canvas_unclipped(&mut canvas, &opaque, 0, 3, 1, 1, 0);
+        blit_cached_canvas_unclipped(
+            &mut canvas,
+            &opaque,
+            CachedBlitTarget {
+                left: 0,
+                top: 3,
+                width: 1,
+                height: 1,
+            },
+            0,
+        );
 
         let translucent_image = image_surface("translucent-outside", 128);
         let translucent = rasterize_cached_surface(&translucent_image, 2, 2, 1.0);
-        blit_cached_canvas_unclipped(&mut canvas, &translucent, 0, 3, 1, 1, 0);
+        blit_cached_canvas_unclipped(
+            &mut canvas,
+            &translucent,
+            CachedBlitTarget {
+                left: 0,
+                top: 3,
+                width: 1,
+                height: 1,
+            },
+            0,
+        );
     }
 
     #[test]

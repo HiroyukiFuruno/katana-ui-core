@@ -156,7 +156,7 @@ fn capture_rejects_a_resolved_face_when_the_supplied_policy_does_not_pin_it() {
 fn capture_extract_accesskit_text_input_rejects_missing_text_input_node() {
     let update = egui::accesskit::TreeUpdate {
         nodes: vec![],
-        tree: Some(egui::accesskit::Tree {
+        tree: Some(egui::accesskit::TreeInfo {
             root: 0.into(),
             toolkit_name: None,
             toolkit_version: None,
@@ -178,7 +178,7 @@ fn capture_extract_accesskit_text_input_rejects_input_without_value() {
             egui::accesskit::NodeId(1),
             egui::accesskit::Node::new(egui::accesskit::Role::MultilineTextInput),
         )],
-        tree: Some(egui::accesskit::Tree {
+        tree: Some(egui::accesskit::TreeInfo {
             root: 0.into(),
             toolkit_name: None,
             toolkit_version: None,
@@ -200,7 +200,7 @@ fn capture_extract_accesskit_text_input_rejects_input_without_bounds() {
 
     let update = egui::accesskit::TreeUpdate {
         nodes: vec![(egui::accesskit::NodeId(1), node)],
-        tree: Some(egui::accesskit::Tree {
+        tree: Some(egui::accesskit::TreeInfo {
             root: 0.into(),
             toolkit_name: None,
             toolkit_version: None,

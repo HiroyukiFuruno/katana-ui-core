@@ -218,20 +218,7 @@ impl Canvas {
             self.text_runs.push(copied_run);
             return;
         }
-        let glyph_positions = run
-            .text()
-            .graphemes(true)
-            .enumerate()
-            .filter_map(|(index, _)| {
-                let glyph = run
-                    .model()
-                    .highlight_rects(UiTextSelectionRange::new(index, index + 1))
-                    .into_iter()
-                    .next()?;
-                let offset_x = (glyph.x - rect.x as i32).max(0) as usize;
-                Some((offset_x, glyph.width as usize))
-            })
-            .collect::<Vec<_>>();
+        let glyph_positions = Self::source_glyph_positions(run, rect.x);
         if glyph_positions.is_empty() {
             let run_start = self.text_runs.len();
             self.record_text_run_in_logical_line_with_separator(
@@ -262,6 +249,27 @@ impl Canvas {
             );
         copied_run.visual_line = visual_line;
         self.text_runs.push(copied_run);
+    }
+
+    fn source_glyph_positions(
+        run: &super::text_selection::SelectableTextRun,
+        rect_x: usize,
+    ) -> Vec<(usize, usize)> {
+        run.text()
+            .graphemes(true)
+            .enumerate()
+            .filter_map(|(index, _)| {
+                let glyph = run
+                    .model()
+                    .highlight_rects(UiTextSelectionRange::new(index, index + 1))
+                    .into_iter()
+                    .next()?;
+                Some((
+                    (glyph.x - rect_x as i32).max(0) as usize,
+                    glyph.width as usize,
+                ))
+            })
+            .collect()
     }
 
     fn target_logical_line_id(

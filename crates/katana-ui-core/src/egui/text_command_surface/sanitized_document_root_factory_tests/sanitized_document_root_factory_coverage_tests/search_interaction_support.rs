@@ -269,3 +269,13 @@ fn recorded_search_case() -> (
     context.enable_accesskit();
     (context, root, text_events, unit_events)
 }
+
+fn coverage_click_search_point(
+    context: &egui::Context,
+    root: &mut super::SanitizedDocumentRoot,
+    point: egui::Pos2,
+) {
+    for pressed in [true, false] {
+        let _ = run_search_root_frame(context, root, vec![pointer_button(point, pressed)]);
+    }
+}

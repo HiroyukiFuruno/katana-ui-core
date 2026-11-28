@@ -15,10 +15,16 @@ use std::sync::Arc;
 const ROW_HEIGHT: f32 = 28.0;
 const PADDING: f32 = 10.0;
 
+#[path = "global_action_render/menu.rs"]
+mod menu;
 #[path = "global_action_render/paint.rs"]
 mod paint;
 pub(super) use paint::ui_rect;
 use paint::{GlobalActionRow, paint_row};
+
+#[cfg(test)]
+#[path = "global_action_render_tests.rs"]
+mod tests;
 
 pub(crate) struct KucGlobalActionsRenderer {
     rasterizer: PlatformTextRasterizer,
@@ -57,130 +63,30 @@ impl KucGlobalActionsRenderer {
         }
         let mut operations = Vec::new();
         let mut events = Vec::new();
-        let trigger = self.raster(
-            &projection.menu_label,
-            ui.ctx().pixels_per_point(),
-            raster_style,
-        )?;
-        let scale = ui.ctx().pixels_per_point();
-        let trigger_width = LogicalRasterExtent::from_physical(trigger.width as usize, scale);
-        let trigger_height = LogicalRasterExtent::from_physical(trigger.height as usize, scale);
-        let width = (trigger_width as f32 + PADDING * 2.0).max(ROW_HEIGHT);
-        let trigger_bounds = egui::Rect::from_min_size(bounds.min, egui::vec2(width, ROW_HEIGHT));
-        let response = ui.interact(
-            trigger_bounds,
-            ui.id().with(root).with("global-menu-trigger"),
-            egui::Sense::click(),
-        );
-        if activated(ui, &response, enabled) {
-            self.open = !self.open;
-            ui.ctx().request_repaint();
-        }
-        paint_row(
-            ui,
-            &mut self.textures,
-            &mut operations,
+        let frame = menu::MenuFrame {
+            root,
+            bounds,
             canvas,
-            GlobalActionRow {
-                rect: trigger_bounds,
-                texture: trigger,
-                logical_texture_size: egui::vec2(trigger_width as f32, trigger_height as f32),
-                enabled,
-                response_id: response.id,
-                label: &projection.menu_label,
-                identity: "kuc.global-menu",
-                class: AccessKitTargetClass::GlobalActionMenu,
-            },
+            projection,
+            enabled,
+            raster_style,
             paint_style,
-        );
+        };
+        let (trigger_bounds, width) = self.render_menu_trigger(ui, &frame, &mut operations)?;
         if self.open && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
             self.open = false;
             ui.ctx().request_repaint();
         }
         if enabled {
-            let mut entries = Vec::with_capacity(projection.actions.len());
-            let mut entry_width = width;
-            for action in &projection.actions {
-                let texture =
-                    self.raster(&action.label, ui.ctx().pixels_per_point(), raster_style)?;
-                let logical_width =
-                    LogicalRasterExtent::from_physical(texture.width as usize, scale);
-                let logical_height =
-                    LogicalRasterExtent::from_physical(texture.height as usize, scale);
-                entry_width = entry_width.max(logical_width as f32 + PADDING * 2.0);
-                entries.push((
-                    texture,
-                    egui::vec2(logical_width as f32, logical_height as f32),
-                ));
-            }
-            let menu_bounds = egui::Rect::from_min_size(
-                egui::pos2(bounds.min.x, bounds.max.y),
-                egui::vec2(entry_width, ROW_HEIGHT * entries.len() as f32),
-            );
-            let outside = ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::PointerButton { pos, pressed: true, .. } if !trigger_bounds.contains(*pos) && !menu_bounds.contains(*pos))));
-            if self.open && outside {
-                self.open = false;
-                ui.ctx().request_repaint();
-            }
-            {
-                egui::Area::new(ui.id().with(root).with("global-menu-entries"))
-                    .fixed_pos(menu_bounds.min)
-                    .interactable(self.open)
-                    .order(egui::Order::Foreground)
-                    .show(ui.ctx(), |child| {
-                        child.set_clip_rect(child.clip_rect().intersect(clip));
-                        child.set_min_size(menu_bounds.size());
-                        if !self.open {
-                            return;
-                        }
-                        if !child.is_enabled() {
-                            child.ctx().request_repaint();
-                            return;
-                        }
-                        for (index, (action, (texture, logical_texture_size))) in
-                            projection.actions.iter().zip(entries).enumerate()
-                        {
-                            let rect = egui::Rect::from_min_size(
-                                egui::pos2(
-                                    menu_bounds.min.x,
-                                    menu_bounds.min.y + index as f32 * ROW_HEIGHT,
-                                ),
-                                egui::vec2(entry_width, ROW_HEIGHT),
-                            );
-                            let identity = action.target.identity();
-                            let response = child.interact(
-                                rect,
-                                child.id().with(&identity),
-                                egui::Sense::click(),
-                            );
-                            child.allocate_rect(rect, egui::Sense::hover());
-                            if activated(child, &response, action.enabled) {
-                                events.push(KucGlobalActionEvent {
-                                    target: action.target.clone(),
-                                });
-                                self.open = false;
-                                child.ctx().request_repaint();
-                            }
-                            paint_row(
-                                child,
-                                &mut self.textures,
-                                &mut operations,
-                                canvas,
-                                GlobalActionRow {
-                                    rect,
-                                    texture,
-                                    logical_texture_size,
-                                    enabled: action.enabled,
-                                    response_id: response.id,
-                                    label: &action.label,
-                                    identity: &identity,
-                                    class: AccessKitTargetClass::GlobalAction,
-                                },
-                                paint_style,
-                            );
-                        }
-                    });
-            }
+            self.render_menu_entries(
+                ui,
+                &frame,
+                clip,
+                width,
+                trigger_bounds,
+                &mut operations,
+                &mut events,
+            )?;
         }
         Ok((
             events,

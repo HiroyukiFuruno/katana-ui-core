@@ -24,20 +24,7 @@ impl Raster {
         style: &SourceAddressRenderStyle,
     ) -> Result<egui::Response, EguiSourceAddressStripError> {
         let scale = ui.ctx().pixels_per_point();
-        let request = PlatformTextRasterRequest {
-            spans: UiTextSpan::emoji_marked_spans(
-                label,
-                UiTextSpanStyle {
-                    color_rgba: style.label_color_rgba,
-                    ..UiTextSpanStyle::default()
-                },
-            ),
-            font: style.label_font.clone(),
-            fallback_color_rgba: style.label_color_rgba,
-            line_height_px: style.label_font.size * LABEL_LINE_HEIGHT_MULTIPLIER,
-            max_width_px: None,
-            scale_factor: scale,
-        };
+        let request = Self::label_request(label, style, scale);
         let measured = adapter.metrics.borrow_mut().measure_text(
             &mut adapter.text_rasterizer,
             &PlatformTextMetricsRequest::from_text(label, style.label_font.clone(), scale),
@@ -59,22 +46,7 @@ impl Raster {
         };
         ui.painter()
             .rect_filled(rect, 0.0, super::paint::Paint::color(fill));
-        let pixels: Vec<u8> = raster.rgba_pixels.iter().flatten().copied().collect();
-        let label_fingerprint = Self::source_address_label_fingerprint(label);
-        let raster_fingerprint = hex::encode(Sha256::digest(&pixels));
-        let identity = format!(
-            "source-address-label:{label_fingerprint}:{:?}:{scale}:{raster_fingerprint}",
-            style.label_font,
-        );
-        adapter
-            .last_label_rasters
-            .push(SourceAddressLabelRasterEvidence {
-                label_fingerprint,
-                width: raster.width as u32,
-                height: raster.height as u32,
-                chromatic_pixel_count: raster.chromatic_pixel_count(),
-                sha256: raster_fingerprint,
-            });
+        let (identity, pixels) = Self::record_label_evidence(adapter, label, style, scale, &raster);
         let image_size = egui::vec2(raster.width as f32 / scale, raster.height as f32 / scale);
         let image_rect = egui::Rect::from_center_size(rect.center(), image_size);
         paint_plan.operations.push(SourceAddressPaintOperation {
@@ -97,6 +69,53 @@ impl Raster {
             },
         });
         Ok(response.on_hover_text(tooltip))
+    }
+
+    fn label_request(
+        label: &str,
+        style: &SourceAddressRenderStyle,
+        scale: f32,
+    ) -> PlatformTextRasterRequest {
+        PlatformTextRasterRequest {
+            spans: UiTextSpan::emoji_marked_spans(
+                label,
+                UiTextSpanStyle {
+                    color_rgba: style.label_color_rgba,
+                    ..UiTextSpanStyle::default()
+                },
+            ),
+            font: style.label_font.clone(),
+            fallback_color_rgba: style.label_color_rgba,
+            line_height_px: style.label_font.size * LABEL_LINE_HEIGHT_MULTIPLIER,
+            max_width_px: None,
+            scale_factor: scale,
+        }
+    }
+
+    fn record_label_evidence(
+        adapter: &mut EguiSourceAddressStripAdapter,
+        label: &str,
+        style: &SourceAddressRenderStyle,
+        scale: f32,
+        raster: &crate::text_raster::PlatformTextRaster,
+    ) -> (String, Vec<u8>) {
+        let pixels: Vec<u8> = raster.rgba_pixels.iter().flatten().copied().collect();
+        let label_fingerprint = Self::source_address_label_fingerprint(label);
+        let raster_fingerprint = hex::encode(Sha256::digest(&pixels));
+        let identity = format!(
+            "source-address-label:{label_fingerprint}:{:?}:{scale}:{raster_fingerprint}",
+            style.label_font
+        );
+        adapter
+            .last_label_rasters
+            .push(SourceAddressLabelRasterEvidence {
+                label_fingerprint,
+                width: raster.width as u32,
+                height: raster.height as u32,
+                chromatic_pixel_count: raster.chromatic_pixel_count(),
+                sha256: raster_fingerprint,
+            });
+        (identity, pixels)
     }
 
     fn source_address_label_fingerprint(label: &str) -> String {

@@ -73,14 +73,7 @@ fn context_menu_preview_submenu_and_item_selection_use_real_core_actions() {
         ..StorybookWindowState::default()
     };
     let component = preview_detail::component_action_hit_rect(PAGE);
-
-    assert!(super::window_interaction::apply_context_click_for_test(
-        &mut state,
-        component.x + 1,
-        component.y + 1,
-    ));
-    assert_eq!("context_menu_open", state.screen_state.last_action);
-    assert_eq!("context_menu_opened", state.screen_state.last_event);
+    assert_context_menu_open(&mut state, component.x, component.y);
 
     let closed = render::render_storybook_canvas_with_screen_state(
         state.theme_id,
@@ -120,6 +113,16 @@ fn context_menu_preview_submenu_and_item_selection_use_real_core_actions() {
         state.screen_state.clone(),
     );
     assert!(component_body_pixel_diff(PAGE, &submenu, &selected) > BODY_DIFF_THRESHOLD);
+}
+
+fn assert_context_menu_open(state: &mut StorybookWindowState, x: usize, y: usize) {
+    assert!(super::window_interaction::apply_context_click_for_test(
+        state,
+        x + 1,
+        y + 1,
+    ));
+    assert_eq!("context_menu_open", state.screen_state.last_action);
+    assert_eq!("context_menu_opened", state.screen_state.last_event);
 }
 
 #[test]

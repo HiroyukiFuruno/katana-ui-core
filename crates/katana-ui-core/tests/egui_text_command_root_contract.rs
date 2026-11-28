@@ -883,7 +883,7 @@ fn public_root_event_forwarding_contract_is_opaque_and_child_free() {
             .contains("formatter.write_str(\"EguiTextCommandSurfaceRootEventTransport(..)\")")
     );
 
-    let batch_source = include_str!("../src/egui/text_command_surface/root_event_types.rs");
+    let batch_source = include_str!("../src/egui/text_command_surface/root_event.rs");
     let batch_definition = batch_source
         .split_once("pub struct EguiTextCommandSurfaceRootEventBatch")
         .map(|(_, value)| value)
@@ -892,11 +892,14 @@ fn public_root_event_forwarding_contract_is_opaque_and_child_free() {
     assert!(!batch_definition.contains("Serialize"));
     let split_contract = concat!(
         include_str!("../src/egui/text_command_surface/root_event.rs"),
-        include_str!("../src/egui/text_command_surface/root_event_contract.rs"),
-        include_str!("../src/egui/text_command_surface/root_event_core.rs"),
-        include_str!("../src/egui/text_command_surface/root_event_detach.rs"),
-        include_str!("../src/egui/text_command_surface/root_event_transport.rs"),
-        include_str!("../src/egui/text_command_surface/root_event_types.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/api.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/batch.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/context.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/effect.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/transport.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/dispatch_children.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/dispatch_receipt.rs"),
+        include_str!("../src/egui/text_command_surface/root_event/receipt.rs"),
     );
     assert!(!split_contract.contains("pub fn hash"));
     assert!(!split_contract.contains("pub fn len"));
@@ -905,7 +908,7 @@ fn public_root_event_forwarding_contract_is_opaque_and_child_free() {
 
 #[test]
 fn opaque_host_effect_batch_contract_has_no_semantic_readback_or_value_traits() {
-    let source = include_str!("../src/egui/text_command_surface/root_event_contract.rs");
+    let source = include_str!("../src/egui/text_command_surface/root_event/effect.rs");
     let batch_contract = source
         .split_once("pub struct KucOpaqueHostEffectBatch")
         .and_then(|(_, value)| value.split_once("/// Generic KUC router"))
@@ -913,6 +916,12 @@ fn opaque_host_effect_batch_contract_has_no_semantic_readback_or_value_traits() 
     let Some(batch_contract) = batch_contract else {
         panic!("opaque host effect batch contract was not found");
     };
+
+    let methods = include_str!("../src/egui/text_command_surface/root_event/api.rs")
+        .split_once("impl KucOpaqueHostEffectBatch")
+        .map(|(_, methods)| methods)
+        .expect("active opaque effect batch implementation");
+    let batch_contract = format!("{batch_contract}\nimpl KucOpaqueHostEffectBatch{methods}");
 
     for forbidden in [
         "#[derive(Clone",

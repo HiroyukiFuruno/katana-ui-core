@@ -75,7 +75,7 @@ fn scroll_area_scroll_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "scroll_area_scroll"
         && state.screen_state.last_event == "scroll_area_scrolled"
         && state.screen_state.state_label == "scroll=48"
-        && state.screen_state.scroll_area.offset_y() > 0
+        && state.screen_state.live.scroll_area.offset_y() > 0
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,
@@ -103,7 +103,7 @@ fn scroll_area_drag_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "scroll_area_drag_thumb"
         && state.screen_state.last_event == "scroll_area_scrolled"
         && state.screen_state.state_label == "drag=72"
-        && state.screen_state.scroll_area.dragging()
+        && state.screen_state.live.scroll_area.dragging()
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,
@@ -128,7 +128,7 @@ fn scroll_area_hover_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=viewport"
         && state.screen_state.preview_hovered
-        && state.screen_state.scroll_area.hovered()
+        && state.screen_state.live.scroll_area.hovered()
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,
@@ -154,7 +154,7 @@ fn scroll_area_focus_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_event == "focus"
         && state.screen_state.state_label == "focus=viewport"
         && state.screen_state.is_button_focused()
-        && state.screen_state.scroll_area.focused()
+        && state.screen_state.live.scroll_area.focused()
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,
@@ -181,7 +181,7 @@ fn scroll_area_keyboard_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "scroll_area_keyboard_scroll"
         && state.screen_state.last_event == "scroll_area_scrolled"
         && state.screen_state.state_label == "keyboard=36"
-        && state.screen_state.scroll_area.offset_y() > 0
+        && state.screen_state.live.scroll_area.offset_y() > 0
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,
@@ -209,7 +209,7 @@ fn scroll_area_resize_scenario() -> StorybookLiveInteractionScenario {
         && state.screen_state.last_action == "scrollbar_visibility_changed"
         && state.screen_state.last_event == "scroll_area_resized"
         && state.screen_state.state_label == "resize=viewport"
-        && state.screen_state.scroll_area.resized()
+        && state.screen_state.live.scroll_area.resized()
         && body_pixel_diff > 0;
     scenario(
         SCROLL_AREA_PAGE,

@@ -28,7 +28,7 @@ impl SelectionCommit {
 
     pub(super) fn watch(&self, context: &egui::Context) {
         self.0.store(PENDING, Ordering::Release);
-        let key = egui::Id::new("kuc.selection-pass-commit");
+        let key = egui::Id::unique("kuc.selection-pass-commit");
         let (passes, install) = context.data_mut(|data| {
             if let Some(passes) = data.get_temp::<Arc<egui::mutex::Mutex<PendingPass>>>(key) {
                 (passes, false)

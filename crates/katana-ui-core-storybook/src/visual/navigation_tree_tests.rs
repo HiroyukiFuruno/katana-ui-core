@@ -7,6 +7,9 @@ use crate::requirements::StoryRequirements;
 use crate::visual::layout_metrics;
 use crate::visual::navigation_tree::row_from_click;
 
+#[path = "navigation_tree_hierarchy_tests.rs"]
+mod navigation_tree_hierarchy_tests;
+
 #[cfg(test)]
 #[test]
 fn all_required_pages_are_registered_once() {
@@ -56,74 +59,6 @@ fn all_required_pages_are_registered_once() {
             );
         }
     }
-}
-
-#[cfg(test)]
-#[test]
-fn tree_rows_include_groups_and_sections() {
-    let rows = visible_rows(TreeExpansionState::default());
-    for group in STORY_GROUPS {
-        assert!(rows.iter().any(|row| {
-            matches!(row, NavigationRow::Group(found_group) if *found_group == *group)
-        }));
-    }
-
-    let forms_section = StorySection::Selection;
-    assert!(rows.iter().any(|row| {
-        matches!(row, NavigationRow::Section { group: StoryGroup::Forms, section: found_section } if *found_section == forms_section)
-    }));
-    let has_select_box = rows
-        .iter()
-        .position(|it| {
-            matches!(
-                it,
-                NavigationRow::Page {
-                    page: "select-box",
-                    group: StoryGroup::Forms,
-                    section: StorySection::Selection
-                }
-            )
-        })
-        .is_some();
-    assert!(
-        has_select_box,
-        "select-box should be under Forms > Selection"
-    );
-
-    let has_theme_tokens = rows
-        .iter()
-        .position(|it| {
-            matches!(
-                it,
-                NavigationRow::Page {
-                    page: "theme-tokens",
-                    group: StoryGroup::Foundation,
-                    section: StorySection::Theme
-                }
-            )
-        })
-        .is_some();
-    assert!(
-        has_theme_tokens,
-        "theme-tokens should be under Foundation > Theme"
-    );
-
-    let rows_str = rows
-        .iter()
-        .map(|row| match row {
-            NavigationRow::Group { .. } => "group",
-            NavigationRow::Section { .. } => "section",
-            NavigationRow::Page { .. } => "page",
-            NavigationRow::PageWithoutSection { .. } => "page-without-section",
-        })
-        .collect::<Vec<_>>();
-    let has_two_level_sequence = rows_str
-        .windows(3)
-        .any(|it| it[0] == "group" && it[1] == "section" && it[2] == "page");
-    assert!(
-        has_two_level_sequence,
-        "left menu should render at least one 2-level hierarchy row"
-    );
 }
 
 #[cfg(test)]

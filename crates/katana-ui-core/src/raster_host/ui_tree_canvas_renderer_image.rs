@@ -12,32 +12,35 @@ use katana_ui_core::render_model::{UiNode, UiVisualRole};
 
 const EXPORT_MEDIA_FRAME_TOP_MARGIN: usize = 18;
 
-impl UiTreeCanvasRenderer {
-    pub(super) fn draw_image(
-        &self,
-        canvas: &mut Canvas,
-        node: &UiNode,
-        x: usize,
-        y: &mut usize,
-        area: UiTreeRenderArea,
-        palette: UiTreeCanvasPalette,
-    ) {
+#[derive(Clone, Copy)]
+struct ImageDrawGeometry {
+    max_width: usize,
+    target_height: usize,
+    draw_width: usize,
+    draw_height: usize,
+    base_x: usize,
+    scrolled_base_y: i64,
+    container_height: usize,
+    media_frame: bool,
+}
+
+impl ImageDrawGeometry {
+    fn resolve(canvas: &Canvas, node: &UiNode, x: usize, y: usize, area: UiTreeRenderArea) -> Self {
         let image = &node.props().image_surface;
-        let width = logical_image_width_exact(image);
-        let height = logical_image_height_exact(image);
         let max_width = area.width.saturating_sub(x.saturating_sub(area.x)).max(1);
         let requested_height = dimension_px(&node.props().common.height);
         let media_frame = matches!(
             node.props().visual_role,
             UiVisualRole::MediaFrame | UiVisualRole::ExportMediaFrame
         );
-        let (target_width, target_height) =
-            image_target_size(width, height, max_width, requested_height);
-        let intrinsic_width = logical_image_extent(image.width, image.content_scale) as f32;
-        let reference_capture_raster_extent = media_frame
-            && canvas.uses_reference_capture_image_surface_extents()
-            && intrinsic_width <= max_width as f32;
-        let fixed_display_extent = !reference_capture_raster_extent;
+        let (target_width, target_height) = image_target_size(
+            logical_image_width_exact(image),
+            logical_image_height_exact(image),
+            max_width,
+            requested_height,
+        );
+        let fixed_display_extent =
+            !uses_reference_capture_extent(canvas, image, max_width, media_frame);
         let draw_width = raster_scaled_extent(
             target_width,
             canvas.scale_factor(),
@@ -55,50 +58,136 @@ impl UiTreeCanvasRenderer {
         } else {
             x
         };
-        let base_y = if node.props().visual_role == UiVisualRole::ExportMediaFrame {
-            (*y).saturating_add(EXPORT_MEDIA_FRAME_TOP_MARGIN)
-        } else if media_frame && requested_height > draw_height {
-            (*y).saturating_add(requested_height.saturating_sub(draw_height) / 2)
-        } else {
-            *y
-        };
-        let scrolled_base_y = (base_y as i64).saturating_sub(area.scroll_y.round().max(0.0) as i64);
-        let container_height = image_container_height(requested_height, draw_height, media_frame);
-        if media_frame {
-            canvas.fill_rect(x, *y, max_width, container_height, palette.background);
-        }
-        if let Some(request) = transformed_image_blit_request(
-            image,
-            base_x,
-            scrolled_base_y,
+        let base_y = image_base_y(node, y, requested_height, draw_height, media_frame);
+        Self {
+            max_width,
+            target_height,
             draw_width,
             draw_height,
-            x,
-            *y,
-            max_width,
-            container_height,
-        ) {
-            canvas.with_clip(x, *y, max_width, container_height, &mut |canvas| {
-                if !try_blit_cached_image(canvas, image, request, draw_width, draw_height) {
-                    canvas.blit_rgba(request);
-                }
-            });
+            base_x,
+            scrolled_base_y: (base_y as i64).saturating_sub(area.scroll_y.round().max(0.0) as i64),
+            container_height: image_container_height(requested_height, draw_height, media_frame),
+            media_frame,
         }
-        if node.props().common.selectable && !image.selection_text.is_empty() {
-            canvas.record_text_run(
-                &image.selection_text,
-                base_x,
-                scrolled_text_y(scrolled_base_y),
-                draw_width,
-                draw_height,
+    }
+}
+
+impl UiTreeCanvasRenderer {
+    pub(super) fn draw_image(
+        &self,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        x: usize,
+        y: &mut usize,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
+        let image = &node.props().image_surface;
+        let geometry = ImageDrawGeometry::resolve(canvas, node, x, *y, area);
+        if geometry.media_frame {
+            canvas.fill_rect(
+                x,
+                *y,
+                geometry.max_width,
+                geometry.container_height,
+                palette.background,
             );
         }
-        let advance = if requested_height > 0 {
-            requested_height
-        } else {
-            target_height.saturating_add(NODE_GAP)
-        };
+        draw_image_pixels(canvas, image, x, *y, geometry);
+        record_image_selection(canvas, node, image, geometry);
+        let requested_height = dimension_px(&node.props().common.height);
+        let advance = image_advance(requested_height, geometry.target_height);
         *y = y.saturating_add(advance);
+    }
+}
+
+fn uses_reference_capture_extent(
+    canvas: &Canvas,
+    image: &katana_ui_core::render_model::UiImageSurfaceProps,
+    max_width: usize,
+    media_frame: bool,
+) -> bool {
+    media_frame
+        && canvas.uses_reference_capture_image_surface_extents()
+        && logical_image_extent(image.width, image.content_scale) as f32 <= max_width as f32
+}
+
+fn image_base_y(
+    node: &UiNode,
+    y: usize,
+    requested_height: usize,
+    draw_height: usize,
+    media_frame: bool,
+) -> usize {
+    if node.props().visual_role == UiVisualRole::ExportMediaFrame {
+        y.saturating_add(EXPORT_MEDIA_FRAME_TOP_MARGIN)
+    } else if media_frame && requested_height > draw_height {
+        y.saturating_add(requested_height.saturating_sub(draw_height) / 2)
+    } else {
+        y
+    }
+}
+
+fn draw_image_pixels(
+    canvas: &mut Canvas,
+    image: &katana_ui_core::render_model::UiImageSurfaceProps,
+    x: usize,
+    y: usize,
+    geometry: ImageDrawGeometry,
+) {
+    if let Some(request) = transformed_image_blit_request(
+        image,
+        geometry.base_x,
+        geometry.scrolled_base_y,
+        geometry.draw_width,
+        geometry.draw_height,
+        x,
+        y,
+        geometry.max_width,
+        geometry.container_height,
+    ) {
+        canvas.with_clip(
+            x,
+            y,
+            geometry.max_width,
+            geometry.container_height,
+            &mut |canvas| {
+                if !try_blit_cached_image(
+                    canvas,
+                    image,
+                    request,
+                    geometry.draw_width,
+                    geometry.draw_height,
+                ) {
+                    canvas.blit_rgba(request);
+                }
+            },
+        );
+    }
+}
+
+fn record_image_selection(
+    canvas: &mut Canvas,
+    node: &UiNode,
+    image: &katana_ui_core::render_model::UiImageSurfaceProps,
+    geometry: ImageDrawGeometry,
+) {
+    if node.props().common.selectable && !image.selection_text.is_empty() {
+        canvas.record_text_run(
+            &image.selection_text,
+            geometry.base_x,
+            scrolled_text_y(geometry.scrolled_base_y),
+            geometry.draw_width,
+            geometry.draw_height,
+        );
+    }
+}
+
+fn image_advance(requested_height: usize, target_height: usize) -> usize {
+    if requested_height > 0 {
+        requested_height
+    } else {
+        target_height.saturating_add(NODE_GAP)
     }
 }
 
@@ -165,6 +254,18 @@ mod tests {
 
     #[test]
     fn image_renderer_preserves_media_frame_selection_and_export_offsets() {
+        let (image, renderer, palette, area) = image_render_fixture();
+        assert_standard_image_render(&renderer, palette, area, &image);
+        assert_media_and_export_image_render(&renderer, palette, area, &image);
+        assert_image_geometry_helpers();
+    }
+
+    fn image_render_fixture() -> (
+        UiImageSurfaceProps,
+        UiTreeCanvasRenderer,
+        UiTreeCanvasPalette,
+        UiTreeRenderArea,
+    ) {
         let image = UiImageSurfaceProps::new("image", 8, 4, vec![0xaa; 8 * 4 * 4])
             .kuc_expect("test image must be valid")
             .content_scale(200)
@@ -181,7 +282,15 @@ mod tests {
             height: 24,
             scroll_y: 1.0,
         };
+        (image, renderer, palette, area)
+    }
 
+    fn assert_standard_image_render(
+        renderer: &UiTreeCanvasRenderer,
+        palette: UiTreeCanvasPalette,
+        area: UiTreeRenderArea,
+        image: &UiImageSurfaceProps,
+    ) {
         let standard = UiNode::new(UiNodeKind::ImageSurface, "")
             .image_surface(image.clone())
             .selectable(true);
@@ -202,7 +311,14 @@ mod tests {
                 .iter()
                 .any(|run| run.text() == "image text")
         );
+    }
 
+    fn assert_media_and_export_image_render(
+        renderer: &UiTreeCanvasRenderer,
+        palette: UiTreeCanvasPalette,
+        area: UiTreeRenderArea,
+        image: &UiImageSurfaceProps,
+    ) {
         let media = UiNode::new(UiNodeKind::ImageSurface, "")
             .image_surface(image.clone())
             .visual_role(UiVisualRole::MediaFrame)
@@ -215,14 +331,16 @@ mod tests {
         assert_eq!(12, media_y);
 
         let export = UiNode::new(UiNodeKind::ImageSurface, "")
-            .image_surface(image)
+            .image_surface(image.clone())
             .visual_role(UiVisualRole::ExportMediaFrame)
             .height(UiDimension::Px(12));
         let mut export_canvas = Canvas::new(24, 32, palette.background);
         let mut export_y = 0;
         renderer.draw_image(&mut export_canvas, &export, 0, &mut export_y, area, palette);
         assert_eq!(12, export_y);
+    }
 
+    fn assert_image_geometry_helpers() {
         assert_eq!(5, image_container_height(0, 5, false));
         assert_eq!(7, image_container_height(7, 5, true));
         assert_eq!(7, image_container_height(7, 5, false));

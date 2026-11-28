@@ -2,17 +2,22 @@ use super::super::command_chrome_fixture::{FRAME_HEIGHT, FRAME_WIDTH};
 use super::super::text_surface_fixture::{
     paint_style as text_paint_style, raster_style as text_raster_style, text_surface_fixture,
 };
-use super::{command_chrome_surface_fixture, show_command_chrome};
+use super::{
+    CommandChromeSurfaceFixture, CommandChromeSurfaceFrame, command_chrome_surface_fixture,
+    show_command_chrome,
+};
 use katana_ui_core::egui::artifact_compositor::{
     ArtifactCanvasBounds, ArtifactCompositeRequest, ArtifactCompositor, ArtifactPaintPlanRef,
 };
-use katana_ui_core::egui::text_surface::{EguiTextSurfaceAdapter, TextSurfacePaintOperationKind};
+use katana_ui_core::egui::text_surface::{
+    EguiTextSurfaceAdapter, EguiTextSurfaceOutput, TextSurfacePaintOperationKind,
+};
 use katana_ui_core::interaction::placement::Rect;
 use katana_ui_core::molecule::command_chrome::{
     FloatingCommandToolbarPresentation, FloatingCommandToolbarVisibility,
 };
 use katana_ui_core::render_model::UiRect;
-use katana_ui_core::text_surface::TextSurfacePresentation;
+use katana_ui_core::text_surface::{TextSurface, TextSurfacePresentation};
 use std::io;
 
 const STAR: &str = "⭐️";
@@ -97,78 +102,14 @@ fn run_actual_integrated_frame() -> Result<IntegratedArtifactFacts, Box<dyn std:
     let mut result = None;
     let mut full_output = context.run_ui(raw_input, |ui| {
         result = Some((|| -> Result<IntegratedArtifactFacts, io::Error> {
-            let text = text_adapter
-                .show(
-                    ui,
-                    &mut text_surface,
-                    &text_raster_style(),
-                    &text_paint_style(),
-                )
-                .map_err(adapter_error)?;
-            let selection_anchor = text
-                .record
-                .frame
-                .selection
-                .rects
-                .first()
-                .copied()
-                .ok_or_else(|| {
-                    io::Error::other("TextSurface selection did not produce an anchor rect")
-                })?;
-            assert!(chrome.floating.synchronize_presentation(
-                FloatingCommandToolbarPresentation::new(
-                    placement_rect(selection_anchor),
-                    placement_rect(actual_canvas),
-                    FloatingCommandToolbarVisibility::Visible,
-                )
-            ));
-            let command_chrome = show_command_chrome(
+            let (text, command_chrome, selection_anchor) = render_integrated_surface(
                 ui,
-                &mut chrome.adapter,
-                &mut chrome.toolbar,
-                &mut chrome.floating,
-                &mut chrome.search,
-            )
-            .map_err(adapter_error)?;
-            let floating = command_chrome.floating.artifact.as_ref().ok_or_else(|| {
-                io::Error::other("selection-anchored floating toolbar was absent")
-            })?;
-            let floating_panel_bounds = command_chrome
-                .floating
-                .record
-                .as_ref()
-                .ok_or_else(|| io::Error::other("selection-anchored floating record was absent"))?
-                .panel_bounds;
-            let plans = [
-                ArtifactPaintPlanRef::TextSurface(&text.artifact.paint_plan),
-                ArtifactPaintPlanRef::CommandChrome(&command_chrome.toolbar.artifact.paint_plan),
-                ArtifactPaintPlanRef::CommandChrome(&floating.paint_plan),
-                ArtifactPaintPlanRef::CommandChrome(&command_chrome.search.artifact.paint_plan),
-            ];
-            let composite = ArtifactCompositor::compose(ArtifactCompositeRequest {
-                canvas: ArtifactCanvasBounds::new(actual_canvas),
-                plans: &plans,
-            })
-            .map_err(adapter_error)?;
-            let floating_record_hash = floating.frame_record_hash.clone();
-            let floating_plan_hash = floating.paint_plan_hash.clone();
-            Ok(IntegratedArtifactFacts {
-                canvas: composite.canvas.ui_rect(),
-                selection_anchor,
-                floating_panel_bounds,
-                text_record_hash: text.artifact.frame_record_hash,
-                text_plan_hash: text.artifact.paint_plan_hash,
-                toolbar_record_hash: command_chrome.toolbar.artifact.frame_record_hash,
-                toolbar_plan_hash: command_chrome.toolbar.artifact.paint_plan_hash,
-                floating_record_hash,
-                floating_plan_hash,
-                search_record_hash: command_chrome.search.artifact.frame_record_hash,
-                search_plan_hash: command_chrome.search.artifact.paint_plan_hash,
-                composite_plan_hash: composite.paint_plan_hash,
-                rgba_hash: composite.pixel_hash,
-                colored_star_texture: text_plan_has_colored_star(&text.artifact.paint_plan),
-                accesskit_labels: Vec::new(),
-            })
+                &mut text_adapter,
+                &mut text_surface,
+                &mut chrome,
+                actual_canvas,
+            )?;
+            collect_integrated_facts(text, command_chrome, selection_anchor, actual_canvas)
         })());
     });
     full_output.textures_delta.clear();
@@ -176,6 +117,91 @@ fn run_actual_integrated_frame() -> Result<IntegratedArtifactFacts, Box<dyn std:
         result.ok_or_else(|| io::Error::other("actual egui frame was not produced"))??;
     facts.accesskit_labels = accesskit_labels(full_output);
     Ok(facts)
+}
+
+fn render_integrated_surface(
+    ui: &mut egui::Ui,
+    text_adapter: &mut EguiTextSurfaceAdapter,
+    text_surface: &mut TextSurface,
+    chrome: &mut CommandChromeSurfaceFixture,
+    actual_canvas: UiRect,
+) -> Result<(EguiTextSurfaceOutput, CommandChromeSurfaceFrame, UiRect), io::Error> {
+    let text = text_adapter
+        .show(ui, text_surface, &text_raster_style(), &text_paint_style())
+        .map_err(adapter_error)?;
+    let selection_anchor = text
+        .record
+        .frame
+        .selection
+        .rects
+        .first()
+        .copied()
+        .ok_or_else(|| io::Error::other("TextSurface selection did not produce an anchor rect"))?;
+    assert!(
+        chrome
+            .floating
+            .synchronize_presentation(FloatingCommandToolbarPresentation::new(
+                placement_rect(selection_anchor),
+                placement_rect(actual_canvas),
+                FloatingCommandToolbarVisibility::Visible,
+            ))
+    );
+    let command_chrome = show_command_chrome(
+        ui,
+        &mut chrome.adapter,
+        &mut chrome.toolbar,
+        &mut chrome.floating,
+        &mut chrome.search,
+    )
+    .map_err(adapter_error)?;
+    Ok((text, command_chrome, selection_anchor))
+}
+
+fn collect_integrated_facts(
+    text: EguiTextSurfaceOutput,
+    command_chrome: CommandChromeSurfaceFrame,
+    selection_anchor: UiRect,
+    actual_canvas: UiRect,
+) -> Result<IntegratedArtifactFacts, io::Error> {
+    let floating = command_chrome
+        .floating
+        .artifact
+        .as_ref()
+        .ok_or_else(|| io::Error::other("selection-anchored floating toolbar was absent"))?;
+    let floating_panel_bounds = command_chrome
+        .floating
+        .record
+        .as_ref()
+        .ok_or_else(|| io::Error::other("selection-anchored floating record was absent"))?
+        .panel_bounds;
+    let plans = [
+        ArtifactPaintPlanRef::TextSurface(&text.artifact.paint_plan),
+        ArtifactPaintPlanRef::CommandChrome(&command_chrome.toolbar.artifact.paint_plan),
+        ArtifactPaintPlanRef::CommandChrome(&floating.paint_plan),
+        ArtifactPaintPlanRef::CommandChrome(&command_chrome.search.artifact.paint_plan),
+    ];
+    let composite = ArtifactCompositor::compose(ArtifactCompositeRequest {
+        canvas: ArtifactCanvasBounds::new(actual_canvas),
+        plans: &plans,
+    })
+    .map_err(adapter_error)?;
+    Ok(IntegratedArtifactFacts {
+        canvas: composite.canvas.ui_rect(),
+        selection_anchor,
+        floating_panel_bounds,
+        text_record_hash: text.artifact.frame_record_hash,
+        text_plan_hash: text.artifact.paint_plan_hash,
+        toolbar_record_hash: command_chrome.toolbar.artifact.frame_record_hash,
+        toolbar_plan_hash: command_chrome.toolbar.artifact.paint_plan_hash,
+        floating_record_hash: floating.frame_record_hash.clone(),
+        floating_plan_hash: floating.paint_plan_hash.clone(),
+        search_record_hash: command_chrome.search.artifact.frame_record_hash,
+        search_plan_hash: command_chrome.search.artifact.paint_plan_hash,
+        composite_plan_hash: composite.paint_plan_hash,
+        rgba_hash: composite.pixel_hash,
+        colored_star_texture: text_plan_has_colored_star(&text.artifact.paint_plan),
+        accesskit_labels: Vec::new(),
+    })
 }
 
 fn ui_rect(rect: egui::Rect) -> UiRect {

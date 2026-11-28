@@ -159,17 +159,42 @@ impl UiTreeCanvasRenderer {
         let metrics = UiTreeTextMetrics::for_node_with_typography(node, self.typography);
         let physical_y = logical_canvas_boundary(*logical_y);
         let logical_label_y = accordion_label_origin(*logical_y, metrics.top_margin);
-        let label = if document_accordion {
-            node.props().label.clone()
-        } else if node.props().interaction.open {
-            format!("v {}", node.props().label)
-        } else {
-            format!("> {}", node.props().label)
-        };
+        let label = accordion_label(node, document_accordion);
+        self.draw_accordion_label(
+            canvas,
+            &label,
+            x,
+            physical_y,
+            logical_label_y,
+            metrics,
+            palette,
+        );
+        *logical_y += accordion_header_height(metrics);
+        self.draw_accordion_children(
+            canvas,
+            node,
+            x,
+            logical_y,
+            area,
+            palette,
+            document_accordion,
+        );
+    }
+
+    fn draw_accordion_label(
+        &self,
+        canvas: &mut Canvas,
+        label: &str,
+        x: usize,
+        physical_y: usize,
+        logical_label_y: f32,
+        metrics: UiTreeTextMetrics,
+        palette: UiTreeCanvasPalette,
+    ) {
         if let Some(baseline_from_line_box_top) = metrics.baseline_from_line_box_top {
             self.text.draw_signed_styled_in_line_box(
                 canvas,
-                &label,
+                label,
                 x as isize,
                 logical_label_y,
                 metrics.line_box_height,
@@ -181,7 +206,7 @@ impl UiTreeCanvasRenderer {
             canvas.with_fractional_y_origin(logical_label_y, integer_label_y, |canvas| {
                 self.text.draw(
                     canvas,
-                    &label,
+                    label,
                     x,
                     integer_label_y,
                     metrics.font_size,
@@ -189,22 +214,42 @@ impl UiTreeCanvasRenderer {
                 );
             });
         }
-        *logical_y += accordion_header_height(metrics);
-        if node.props().interaction.open {
-            let child_x = if document_accordion {
-                x
-            } else {
-                x.saturating_add(INDENT)
-            };
-            for child in node.children() {
-                self.render_node_with_logical_cursor(
-                    canvas, child, child_x, logical_y, area, palette,
-                );
-            }
-            if !document_accordion {
-                *logical_y += NODE_GAP as f32;
-            }
+    }
+
+    fn draw_accordion_children(
+        &self,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        x: usize,
+        logical_y: &mut f32,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        document_accordion: bool,
+    ) {
+        if !node.props().interaction.open {
+            return;
         }
+        let child_x = if document_accordion {
+            x
+        } else {
+            x.saturating_add(INDENT)
+        };
+        for child in node.children() {
+            self.render_node_with_logical_cursor(canvas, child, child_x, logical_y, area, palette);
+        }
+        if !document_accordion {
+            *logical_y += NODE_GAP as f32;
+        }
+    }
+}
+
+fn accordion_label(node: &UiNode, document_accordion: bool) -> String {
+    if document_accordion {
+        node.props().label.clone()
+    } else if node.props().interaction.open {
+        format!("v {}", node.props().label)
+    } else {
+        format!("> {}", node.props().label)
     }
 }
 
@@ -234,6 +279,18 @@ mod tests {
     };
     use crate::theme::ThemeSnapshot;
 
+    const ACCORDION_CANVAS_WIDTH: usize = 240;
+    const ACCORDION_CANVAS_HEIGHT: usize = 120;
+    const ACCORDION_SCALE: f32 = 2.0;
+    const INTEGRAL_ACCORDION_Y: f32 = 31.0;
+    const FRACTIONAL_ACCORDION_Y: f32 = 31.5;
+    const CONTAINER_CANVAS_WIDTH: usize = 180;
+    const CONTAINER_CANVAS_HEIGHT: usize = 80;
+    const CONTAINER_CONTENT_HEIGHT: u16 = 10;
+    const CONTAINER_SAMPLE_X: usize = 100;
+    const INTEGRAL_CONTAINER_ROW: usize = 62;
+    const FRACTIONAL_CONTAINER_ROW: usize = 63;
+
     #[test]
     fn document_accordion_labels_keep_fractional_origins_until_scaled_paint() {
         let theme = ThemeSnapshot::dark();
@@ -243,49 +300,62 @@ mod tests {
             UiTreeDocumentTypography::new()
                 .with_body_baseline(UiTreeTextRoleBaselineTypography::new(16.0, 31.5, 18.5)),
         );
+        for role in ["html-accordion", "html-accordion-preview"] {
+            assert_document_accordion_role(&renderer, palette, role);
+        }
+    }
+
+    fn assert_document_accordion_role(
+        renderer: &UiTreeCanvasRenderer,
+        palette: UiTreeCanvasPalette,
+        role: &str,
+    ) {
+        let node = UiNode::new(UiNodeKind::Accordion, "Document").text(UiTextProps {
+            role: role.to_owned(),
+            ..UiTextProps::default()
+        });
         let area = UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 240,
-            height: 120,
+            width: ACCORDION_CANVAS_WIDTH,
+            height: ACCORDION_CANVAS_HEIGHT,
             scroll_y: 0.0,
         };
-
-        for role in ["html-accordion", "html-accordion-preview"] {
-            let node = UiNode::new(UiNodeKind::Accordion, "Document").text(UiTextProps {
-                role: role.to_owned(),
-                ..UiTextProps::default()
-            });
-            let mut integral_canvas = Canvas::new_scaled(240, 120, 2.0, palette.background);
-            let mut integral_y = 31.0;
-            renderer.draw_accordion_with_logical_cursor(
-                &mut integral_canvas,
-                &node,
-                0,
-                &mut integral_y,
-                area,
-                palette,
-            );
-            let integral_top = first_non_background_row(&integral_canvas, palette.background);
-
-            let mut fractional_canvas = Canvas::new_scaled(240, 120, 2.0, palette.background);
-            let mut fractional_y = 31.5;
-            renderer.draw_accordion_with_logical_cursor(
-                &mut fractional_canvas,
-                &node,
-                0,
-                &mut fractional_y,
-                area,
-                palette,
-            );
-            let fractional_top = first_non_background_row(&fractional_canvas, palette.background);
-
-            assert_eq!(
-                integral_top + 1,
-                fractional_top,
-                "{role} label must retain its half-pixel logical origin at scale 2"
-            );
-        }
+        let mut integral_canvas = Canvas::new_scaled(
+            ACCORDION_CANVAS_WIDTH,
+            ACCORDION_CANVAS_HEIGHT,
+            ACCORDION_SCALE,
+            palette.background,
+        );
+        let mut integral_y = INTEGRAL_ACCORDION_Y;
+        renderer.draw_accordion_with_logical_cursor(
+            &mut integral_canvas,
+            &node,
+            0,
+            &mut integral_y,
+            area,
+            palette,
+        );
+        let mut fractional_canvas = Canvas::new_scaled(
+            ACCORDION_CANVAS_WIDTH,
+            ACCORDION_CANVAS_HEIGHT,
+            ACCORDION_SCALE,
+            palette.background,
+        );
+        let mut fractional_y = FRACTIONAL_ACCORDION_Y;
+        renderer.draw_accordion_with_logical_cursor(
+            &mut fractional_canvas,
+            &node,
+            0,
+            &mut fractional_y,
+            area,
+            palette,
+        );
+        assert_eq!(
+            first_non_background_row(&integral_canvas, palette.background) + 1,
+            first_non_background_row(&fractional_canvas, palette.background),
+            "{role} label must retain its half-pixel logical origin at scale 2"
+        );
     }
 
     #[test]
@@ -335,52 +405,63 @@ mod tests {
         let palette = UiTreeCanvasPalette::from_theme(&theme);
         let renderer = UiTreeCanvasRenderer::new(theme);
         let node = UiNode::new(UiNodeKind::Card, "Card")
-            .height(UiDimension::px(10))
+            .height(UiDimension::px(CONTAINER_CONTENT_HEIGHT))
             .visual_role(UiVisualRole::HoverSurface);
         let area = UiTreeRenderArea {
             x: 0,
             y: 0,
-            width: 180,
-            height: 80,
+            width: CONTAINER_CANVAS_WIDTH,
+            height: CONTAINER_CANVAS_HEIGHT,
             scroll_y: 0.0,
         };
-        let mut integral_canvas = Canvas::new_scaled(180, 80, 2.0, palette.background);
-        let mut integral_y = 31.0;
-        renderer.draw_container_with_logical_cursor(
-            &mut integral_canvas,
-            &node,
-            0,
-            &mut integral_y,
-            area,
-            palette,
-        );
-        let mut fractional_canvas = Canvas::new_scaled(180, 80, 2.0, palette.background);
-        let mut fractional_y = 31.5;
-        renderer.draw_container_with_logical_cursor(
-            &mut fractional_canvas,
-            &node,
-            0,
-            &mut fractional_y,
-            area,
-            palette,
-        );
+        let integral_canvas =
+            render_container_at(&renderer, &node, area, palette, INTEGRAL_ACCORDION_Y);
+        let fractional_canvas =
+            render_container_at(&renderer, &node, area, palette, FRACTIONAL_ACCORDION_Y);
 
-        let x = 100;
         assert_ne!(
             palette.background,
-            integral_canvas.pixels()[62 * integral_canvas.width() + x],
+            integral_canvas.pixels()
+                [INTEGRAL_CONTAINER_ROW * integral_canvas.width() + CONTAINER_SAMPLE_X],
             "the integral container hover surface starts on physical row 62"
         );
         assert_eq!(
             palette.background,
-            fractional_canvas.pixels()[62 * fractional_canvas.width() + x],
+            fractional_canvas.pixels()
+                [INTEGRAL_CONTAINER_ROW * fractional_canvas.width() + CONTAINER_SAMPLE_X],
             "a 31.5px container origin must not paint chrome on physical row 62"
         );
         assert_ne!(
             palette.background,
-            fractional_canvas.pixels()[63 * fractional_canvas.width() + x],
+            fractional_canvas.pixels()
+                [FRACTIONAL_CONTAINER_ROW * fractional_canvas.width() + CONTAINER_SAMPLE_X],
             "a 31.5px container origin must paint chrome on physical row 63"
         );
+    }
+
+    fn render_container_at(
+        renderer: &UiTreeCanvasRenderer,
+        node: &UiNode,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        y: f32,
+    ) -> Canvas {
+        let mut canvas = Canvas::new_scaled(
+            CONTAINER_CANVAS_WIDTH,
+            CONTAINER_CANVAS_HEIGHT,
+            ACCORDION_SCALE,
+            palette.background,
+        );
+        let mut logical_y = y;
+        renderer.draw_container_with_logical_cursor(
+            &mut canvas,
+            node,
+            0,
+            &mut logical_y,
+            area,
+            palette,
+        );
+        canvas
     }
 
     #[test]
@@ -708,6 +789,15 @@ mod tests {
             height: 20,
             scroll_y: 0.0,
         };
+        assert_absolute_overlay_cursor(&renderer, area, palette);
+        assert_outside_cursor_is_not_painted(&renderer, area, palette);
+    }
+
+    fn assert_absolute_overlay_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let overlay = UiNode::new(UiNodeKind::Stack, "")
             .height(UiDimension::px(20))
             .child(
@@ -729,7 +819,13 @@ mod tests {
             51.5, overlay_y,
             "absolute stack must consume its frame height"
         );
+    }
 
+    fn assert_outside_cursor_is_not_painted(
+        renderer: &UiTreeCanvasRenderer,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+    ) {
         let outside = UiNode::new(UiNodeKind::Button, "outside");
         let expected_height =
             renderer.measured_scroll_node_height(&outside, renderer.text_context(palette), 0, area)

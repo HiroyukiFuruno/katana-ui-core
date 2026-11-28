@@ -1,7 +1,8 @@
 use super::{
     TextSurface, TextSurfaceAccessibilityActionKind, TextSurfaceAccessibilityLabels,
-    TextSurfaceAccessibilityTarget, TextSurfaceAction, TextSurfaceGraphemeBox, TextSurfaceGutter,
-    TextSurfaceGutterRow, TextSurfaceLayout, TextSurfaceProps, TextSurfaceViewport,
+    TextSurfaceAccessibilityTarget, TextSurfaceAction, TextSurfaceFrameRecord,
+    TextSurfaceGraphemeBox, TextSurfaceGutter, TextSurfaceGutterRow, TextSurfaceLayout,
+    TextSurfaceProps, TextSurfaceViewport,
 };
 use crate::accessibility::AccessibilityRole;
 use crate::atom::{TextArea, TextAreaAction, TextAreaSelection};
@@ -28,7 +29,20 @@ fn accessibility_labels_default_to_the_empty_closed_set() {
 #[test]
 fn accessibility_tree_projects_selection_gutter_context_and_readonly_actions() {
     let text = "日本⭐️A";
-    let mut surface = TextSurface::new(
+    let mut surface = accessibility_surface(text);
+    let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
+    let _ = surface.apply_action(TextSurfaceAction::TextArea(TextAreaAction::Select(
+        TextAreaSelection {
+            start: "日本".len(),
+            end: "日本⭐️".len(),
+        },
+    )));
+
+    assert_accessibility_projection(&surface.frame(&layout(text)));
+}
+
+fn accessibility_surface(text: &str) -> TextSurface {
+    TextSurface::new(
         TextSurfaceProps::new(
             TextArea::new("editor").value(text).readonly(true),
             vec![UiTextSpan::plain(text)],
@@ -44,16 +58,10 @@ fn accessibility_tree_projects_selection_gutter_context_and_readonly_actions() {
                     .accessibility_label("1 行目"),
             ),
         ),
-    );
-    let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
-    let _ = surface.apply_action(TextSurfaceAction::TextArea(TextAreaAction::Select(
-        TextAreaSelection {
-            start: "日本".len(),
-            end: "日本⭐️".len(),
-        },
-    )));
+    )
+}
 
-    let frame = surface.frame(&layout(text));
+fn assert_accessibility_projection(frame: &TextSurfaceFrameRecord) {
     let root = &frame.accessibility.root;
 
     assert_eq!(AccessibilityRole::Input, root.role);
@@ -85,6 +93,10 @@ fn accessibility_tree_projects_selection_gutter_context_and_readonly_actions() {
     );
     assert_eq!(root.selection, context_target.selection);
     assert_eq!(root.bounds, context_target.bounds);
+    assert_readonly_actions(frame);
+}
+
+fn assert_readonly_actions(frame: &TextSurfaceFrameRecord) {
     assert_eq!(
         vec![
             (TextSurfaceAccessibilityActionKind::Copy, true),

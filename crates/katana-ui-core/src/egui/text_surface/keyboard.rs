@@ -7,6 +7,14 @@ use crate::text_surface::{
     TextSurfaceHistoryOperation, TextSurfaceLayout,
 };
 
+mod control;
+mod navigation;
+use navigation::{target_grapheme, vertical_target_grapheme};
+
+pub(super) fn normalize_event(event: egui::Event) -> egui::Event {
+    control::normalize_event(event, cfg!(target_os = "macos"))
+}
+
 #[cfg(test)]
 #[path = "keyboard_boundary_tests.rs"]
 mod boundary_tests;
@@ -16,15 +24,22 @@ pub(super) fn input_event(
     layout: &TextSurfaceLayout,
     event: egui::Event,
 ) -> Vec<TextSurfaceEvent> {
-    let vertical = matches!(
-        event,
-        egui::Event::Key {
-            key: egui::Key::ArrowUp | egui::Key::ArrowDown,
-            pressed: true,
-            ..
-        }
-    );
-    let preferred_column = vertical.then(|| {
+    let preferred_column = preferred_column_for_event(surface, layout, &event);
+    if preferred_column.is_some() {
+        surface.set_preferred_column(preferred_column);
+    }
+    let Some(action) = action_for_event(surface, layout, event) else {
+        return Vec::new();
+    };
+    apply_input_action(surface, action, preferred_column)
+}
+
+fn preferred_column_for_event(
+    surface: &TextSurface,
+    layout: &TextSurfaceLayout,
+    event: &egui::Event,
+) -> Option<i32> {
+    is_vertical_key(event).then(|| {
         surface.preferred_column().unwrap_or_else(|| {
             let selection = layout.grapheme_range_for_byte_offsets(
                 surface.state().text_area.selection.start,
@@ -35,11 +50,26 @@ pub(super) fn input_event(
                 .x
                 .saturating_sub(layout.content_bounds.x)
         })
-    });
-    if vertical {
-        surface.set_preferred_column(preferred_column);
-    }
-    let action = match event {
+    })
+}
+
+fn is_vertical_key(event: &egui::Event) -> bool {
+    matches!(
+        event,
+        egui::Event::Key {
+            key: egui::Key::ArrowUp | egui::Key::ArrowDown,
+            pressed: true,
+            ..
+        }
+    )
+}
+
+fn action_for_event(
+    surface: &TextSurface,
+    layout: &TextSurfaceLayout,
+    event: egui::Event,
+) -> Option<TextSurfaceAction> {
+    Some(match event {
         egui::Event::Copy => {
             TextSurfaceAction::ClipboardRequest(TextSurfaceClipboardOperation::Copy)
         }
@@ -64,14 +94,16 @@ pub(super) fn input_event(
             pressed: true,
             modifiers,
             ..
-        } => {
-            let Some(action) = key_action(surface, layout, key, modifiers) else {
-                return Vec::new();
-            };
-            action
-        }
-        _ => return Vec::new(),
-    };
+        } => key_action(surface, layout, key, modifiers)?,
+        _ => return None,
+    })
+}
+
+fn apply_input_action(
+    surface: &mut TextSurface,
+    action: TextSurfaceAction,
+    preferred_column: Option<i32>,
+) -> Vec<TextSurfaceEvent> {
     let outcome = surface.apply_action(action);
     if outcome.handled {
         surface.set_preferred_column(preferred_column);
@@ -91,7 +123,7 @@ fn key_action(
         | egui::Key::ArrowUp
         | egui::Key::ArrowDown
         | egui::Key::Home
-        | egui::Key::End => Some(select_action(surface, layout, key, modifiers.shift)),
+        | egui::Key::End => Some(select_action(surface, layout, key, modifiers)),
         egui::Key::A if modifiers.command => Some(select_all_action(layout)),
         egui::Key::Z if modifiers.command && modifiers.shift => Some(
             TextSurfaceAction::HistoryRequest(TextSurfaceHistoryOperation::Redo),
@@ -99,9 +131,8 @@ fn key_action(
         egui::Key::Z if modifiers.command => Some(TextSurfaceAction::HistoryRequest(
             TextSurfaceHistoryOperation::Undo,
         )),
-        egui::Key::Backspace | egui::Key::Delete => {
-            Some(TextSurfaceAction::TextArea(TextAreaAction::DeleteBackward))
-        }
+        egui::Key::Backspace => Some(TextSurfaceAction::TextArea(TextAreaAction::DeleteBackward)),
+        egui::Key::Delete => Some(TextSurfaceAction::TextArea(TextAreaAction::DeleteForward)),
         egui::Key::Enter | egui::Key::Tab => Some(TextSurfaceAction::Key(TextAreaKeyChord {
             key: if key == egui::Key::Enter {
                 TextAreaKey::Enter
@@ -119,8 +150,9 @@ fn select_action(
     surface: &TextSurface,
     layout: &TextSurfaceLayout,
     key: egui::Key,
-    extend_selection: bool,
+    modifiers: egui::Modifiers,
 ) -> TextSurfaceAction {
+    let extend_selection = modifiers.shift;
     let current = layout.grapheme_range_for_byte_offsets(
         surface.state().text_area.selection.start,
         surface.state().text_area.selection.end,
@@ -130,20 +162,14 @@ fn select_action(
     } else {
         current
     };
-    let target = if matches!(key, egui::Key::ArrowUp | egui::Key::ArrowDown) {
-        let mut caret_rect = layout.caret_rect(current);
-        if let Some(column) = surface.preferred_column() {
-            caret_rect.x = layout.content_bounds.x.saturating_add(column);
-        }
-        vertical_target_grapheme(
-            layout,
-            navigation_selection.caret_position(),
-            caret_rect,
-            key == egui::Key::ArrowDown,
-        )
-    } else {
-        target_grapheme(layout, navigation_selection, key)
-    };
+    let target = navigation_target(
+        surface,
+        layout,
+        current,
+        navigation_selection,
+        key,
+        modifiers,
+    );
     let range = if extend_selection {
         UiTextSelectionRange::new(current.anchor, target)
     } else {
@@ -153,72 +179,119 @@ fn select_action(
     TextSurfaceAction::TextArea(TextAreaAction::Select(TextAreaSelection { start, end }))
 }
 
-fn select_all_action(layout: &TextSurfaceLayout) -> TextSurfaceAction {
-    let (start, end) = layout
-        .byte_offsets_for_grapheme_range(UiTextSelectionRange::new(0, layout.graphemes.len()));
-    TextSurfaceAction::TextArea(TextAreaAction::Select(TextAreaSelection { start, end }))
+fn navigation_target(
+    surface: &TextSurface,
+    layout: &TextSurfaceLayout,
+    current: UiTextSelectionRange,
+    selection: UiTextSelectionRange,
+    key: egui::Key,
+    modifiers: egui::Modifiers,
+) -> usize {
+    if command_navigation(modifiers) && matches!(key, egui::Key::ArrowUp | egui::Key::ArrowDown) {
+        return if key == egui::Key::ArrowUp {
+            0
+        } else {
+            layout.graphemes.len()
+        };
+    }
+    if command_navigation(modifiers) && matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight)
+    {
+        return command_horizontal_target(layout, selection, key);
+    }
+    if word_navigation(modifiers) && matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight) {
+        return word_target_grapheme(
+            layout,
+            selection.caret_position(),
+            key == egui::Key::ArrowRight,
+        );
+    }
+    if matches!(key, egui::Key::ArrowUp | egui::Key::ArrowDown) {
+        return vertical_navigation_target(surface, layout, current, selection, key);
+    }
+    target_grapheme(layout, selection, key)
 }
 
-fn target_grapheme(
+fn command_horizontal_target(
     layout: &TextSurfaceLayout,
     selection: UiTextSelectionRange,
     key: egui::Key,
 ) -> usize {
-    if !selection.is_collapsed() {
-        match key {
-            egui::Key::ArrowLeft => return selection.ordered().start,
-            egui::Key::ArrowRight => return selection.ordered().end,
-            _ => {}
-        }
-    }
-    let caret = selection.caret_position();
-    let current_rect = layout.caret_rect(UiTextSelectionRange::caret(caret));
-    match key {
-        egui::Key::ArrowLeft => caret.saturating_sub(1),
-        egui::Key::ArrowRight => caret.saturating_add(1).min(layout.graphemes.len()),
-        egui::Key::Home => layout
-            .hit_test(layout.content_bounds.x, current_rect.y)
-            .caret_position(),
-        egui::Key::End => layout
-            .hit_test(
-                layout
-                    .content_bounds
-                    .x
-                    .saturating_add(layout.content_bounds.width as i32),
-                current_rect.y,
-            )
-            .caret_position(),
-        egui::Key::ArrowUp => vertical_target_grapheme(layout, caret, current_rect, false),
-        egui::Key::ArrowDown => vertical_target_grapheme(layout, caret, current_rect, true),
-        _ => caret,
-    }
+    let caret_rect = layout.caret_rect(UiTextSelectionRange::caret(selection.caret_position()));
+    let x = if key == egui::Key::ArrowLeft {
+        layout.content_bounds.x
+    } else {
+        layout
+            .content_bounds
+            .x
+            .saturating_add(layout.content_bounds.width as i32)
+    };
+    /* WHY: 隣接行と共有する上端ではなく行の中央を使い、前行の末端を選ぶ境界誤判定を避ける。 */
+    let y = caret_rect.y.saturating_add((caret_rect.height / 2) as i32);
+    layout.hit_test(x, y).caret_position()
 }
 
-fn vertical_target_grapheme(
+fn vertical_navigation_target(
+    surface: &TextSurface,
     layout: &TextSurfaceLayout,
-    caret: usize,
-    current_rect: crate::render_model::UiRect,
-    down: bool,
+    current: UiTextSelectionRange,
+    selection: UiTextSelectionRange,
+    key: egui::Key,
 ) -> usize {
-    let Some(current_index) = layout.lines.iter().position(|line| {
-        current_rect.y >= line.bounds.y
-            && current_rect.y < line.bounds.y.saturating_add_unsigned(line.bounds.height)
-    }) else {
-        return caret;
-    };
-    let target_index = if down {
-        current_index
-            .saturating_add(1)
-            .min(layout.lines.len().saturating_sub(1))
+    let mut caret_rect = layout.caret_rect(current);
+    if let Some(column) = surface.preferred_column() {
+        caret_rect.x = layout.content_bounds.x.saturating_add(column);
+    }
+    vertical_target_grapheme(
+        layout,
+        selection.caret_position(),
+        caret_rect,
+        key == egui::Key::ArrowDown,
+    )
+}
+
+fn word_navigation(modifiers: egui::Modifiers) -> bool {
+    modifiers.alt || (modifiers.ctrl && !modifiers.mac_cmd)
+}
+
+fn command_navigation(modifiers: egui::Modifiers) -> bool {
+    modifiers.mac_cmd || (modifiers.command && !modifiers.ctrl)
+}
+
+fn word_target_grapheme(layout: &TextSurfaceLayout, caret: usize, forward: bool) -> usize {
+    let boundaries =
+        unicode_segmentation::UnicodeSegmentation::split_word_bound_indices(layout.text())
+            .filter_map(|(byte_offset, segment)| {
+                segment
+                    .chars()
+                    .any(char::is_alphanumeric)
+                    .then_some(byte_offset)
+            })
+            .chain(std::iter::once(layout.text().len()))
+            .collect::<Vec<_>>();
+    let byte_offset = layout
+        .byte_offsets_for_grapheme_range(UiTextSelectionRange::caret(caret))
+        .0;
+    let target_offset = if forward {
+        boundaries
+            .into_iter()
+            .find(|boundary| *boundary > byte_offset)
+            .unwrap_or(layout.text().len())
     } else {
-        current_index.saturating_sub(1)
+        boundaries
+            .into_iter()
+            .take_while(|boundary| *boundary < byte_offset)
+            .last()
+            .unwrap_or(0)
     };
-    let target_line = &layout.lines[target_index];
-    let target_y = target_line
-        .bounds
-        .y
-        .saturating_add_unsigned(target_line.bounds.height / 2);
-    layout.hit_test(current_rect.x, target_y).caret_position()
+    layout
+        .grapheme_range_for_byte_offsets(target_offset, target_offset)
+        .caret_position()
+}
+
+fn select_all_action(layout: &TextSurfaceLayout) -> TextSurfaceAction {
+    let (start, end) = layout
+        .byte_offsets_for_grapheme_range(UiTextSelectionRange::new(0, layout.graphemes.len()));
+    TextSurfaceAction::TextArea(TextAreaAction::Select(TextAreaSelection { start, end }))
 }
 
 #[cfg(test)]
@@ -290,7 +363,20 @@ mod tests {
     #[test]
     fn input_events_cover_clipboard_ime_text_history_and_ignored_boundaries() {
         let (mut surface, layout) = fixture();
-        let emitted = [
+        let emitted = collected_input_events(&mut surface, &layout);
+        assert_ignored_input_events(&mut surface, &layout);
+        assert!(
+            emitted
+                .iter()
+                .any(|event| matches!(event, TextSurfaceEvent::TextArea(TextAreaEvent::Change(_))))
+        );
+    }
+
+    fn collected_input_events(
+        surface: &mut TextSurface,
+        layout: &TextSurfaceLayout,
+    ) -> Vec<TextSurfaceEvent> {
+        [
             egui::Event::Copy,
             egui::Event::Cut,
             egui::Event::Paste("x".to_string()),
@@ -331,13 +417,16 @@ mod tests {
             key(egui::Key::Tab, egui::Modifiers::default()),
         ]
         .into_iter()
-        .flat_map(|event| input_event(&mut surface, &layout, event))
-        .collect::<Vec<_>>();
-        assert!(input_event(&mut surface, &layout, egui::Event::Text("\n".to_string())).is_empty());
+        .flat_map(|event| input_event(surface, layout, event))
+        .collect()
+    }
+
+    fn assert_ignored_input_events(surface: &mut TextSurface, layout: &TextSurfaceLayout) {
+        assert!(input_event(surface, layout, egui::Event::Text("\n".to_string())).is_empty());
         assert!(
             input_event(
-                &mut surface,
-                &layout,
+                surface,
+                layout,
                 egui::Event::Key {
                     key: egui::Key::Escape,
                     physical_key: None,
@@ -350,16 +439,11 @@ mod tests {
         );
         assert!(
             input_event(
-                &mut surface,
-                &layout,
+                surface,
+                layout,
                 key(egui::Key::Escape, egui::Modifiers::default())
             )
             .is_empty()
-        );
-        assert!(
-            emitted
-                .iter()
-                .any(|event| matches!(event, TextSurfaceEvent::TextArea(TextAreaEvent::Change(_))))
         );
     }
 
@@ -408,5 +492,66 @@ mod tests {
             0,
             vertical_target_grapheme(&empty, 0, UiRect::new(0, 0, 1, 1), true)
         );
+    }
+
+    #[test]
+    fn modified_arrows_preserve_selection_anchor_at_word_line_and_document_boundaries() {
+        let (surface, layout) = fixture();
+        let words = TextSurfaceLayout::from_grapheme_boxes(
+            "word-boundaries",
+            UiRect::new(0, 0, 160, 20),
+            "alpha beta gamma",
+            (0..16)
+                .map(|index| TextSurfaceGraphemeBox {
+                    grapheme_index: index,
+                    byte_start: index,
+                    byte_end: index + 1,
+                    bounds: UiRect::new(index as i32 * 10, 0, 10, 20),
+                })
+                .collect(),
+        );
+        assert_eq!(word_target_grapheme(&words, 8, false), 6);
+        assert_eq!(word_target_grapheme(&words, 8, true), 11);
+        assert_command_left(&surface, &layout);
+        assert_document_end(&surface, &layout);
+    }
+
+    fn assert_command_left(surface: &TextSurface, layout: &TextSurfaceLayout) {
+        let command_left = select_action(
+            surface,
+            layout,
+            egui::Key::ArrowLeft,
+            egui::Modifiers {
+                command: true,
+                shift: true,
+                ..egui::Modifiers::NONE
+            },
+        );
+        assert_eq!(
+            command_left,
+            TextSurfaceAction::TextArea(TextAreaAction::Select(TextAreaSelection {
+                start: 5,
+                end: 3
+            }))
+        );
+    }
+
+    fn assert_document_end(surface: &TextSurface, layout: &TextSurfaceLayout) {
+        let document_end = select_action(
+            surface,
+            layout,
+            egui::Key::ArrowDown,
+            egui::Modifiers {
+                command: true,
+                ..egui::Modifiers::NONE
+            },
+        );
+        assert!(matches!(
+            document_end,
+            TextSurfaceAction::TextArea(TextAreaAction::Select(TextAreaSelection {
+                start: 5,
+                end: 5
+            }))
+        ));
     }
 }

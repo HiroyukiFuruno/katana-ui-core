@@ -132,9 +132,20 @@ fn root_scroll_area_hit_rects_and_render_keep_viewport_origin_when_scrolled() {
         hit.rect
     );
 
-    let mut canvas = Canvas::new(180, 120, palette.background);
-    renderer.render(&mut canvas, &root, area);
+    assert_scrolled_render_uses_viewport_origin(&renderer, &root, area, palette, hit);
+}
 
+fn assert_scrolled_render_uses_viewport_origin(
+    renderer: &UiTreeCanvasRenderer,
+    root: &UiNode,
+    area: UiTreeRenderArea,
+    palette: UiTreeCanvasPalette,
+    hit: &UiTreeHostActionHit,
+) {
+    const CANVAS_WIDTH: usize = 180;
+    const CANVAS_HEIGHT: usize = 120;
+    let mut canvas = Canvas::new(CANVAS_WIDTH, CANVAS_HEIGHT, palette.background);
+    renderer.render(&mut canvas, root, area);
     assert_eq!(
         palette.selection,
         canvas.pixels()[hit.rect.y * canvas.width() + hit.rect.x]

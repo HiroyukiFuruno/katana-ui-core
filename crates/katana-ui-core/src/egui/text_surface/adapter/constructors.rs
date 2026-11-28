@@ -14,6 +14,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+fn replay_slot() -> egui::Id {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_REPLAY_SLOT: AtomicU64 = AtomicU64::new(0);
+    egui::Id::unique((
+        "kuc-text-surface-discard-replay",
+        NEXT_REPLAY_SLOT.fetch_add(1, Ordering::Relaxed),
+    ))
+}
+
 impl EguiTextSurfaceAdapter {
     #[cfg(test)]
     pub(crate) fn catalog(&self) -> Arc<crate::text_raster::PlatformFontCatalog> {
@@ -28,6 +37,7 @@ impl EguiTextSurfaceAdapter {
             textures: RgbaTextureCache::new(DEFAULT_TEXTURE_CACHE_CAPACITY),
             pending_focus_request: None,
             pointer_exclusion_bounds: Vec::new(),
+            replay_slot: replay_slot(),
             metrics: Rc::new(RefCell::new(
                 crate::text_raster::PlatformTextMetricsFrame::new(),
             )),
@@ -45,6 +55,7 @@ impl EguiTextSurfaceAdapter {
             textures: RgbaTextureCache::new(DEFAULT_TEXTURE_CACHE_CAPACITY),
             pending_focus_request: None,
             pointer_exclusion_bounds: Vec::new(),
+            replay_slot: replay_slot(),
             metrics,
         })
     }
@@ -59,6 +70,7 @@ impl EguiTextSurfaceAdapter {
             textures: RgbaTextureCache::new(DEFAULT_TEXTURE_CACHE_CAPACITY),
             pending_focus_request: None,
             pointer_exclusion_bounds: Vec::new(),
+            replay_slot: replay_slot(),
             metrics,
         }
     }

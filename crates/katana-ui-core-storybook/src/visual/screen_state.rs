@@ -87,6 +87,12 @@ pub(super) struct StorybookScreenState {
     pub(super) tree_view_focused_id: &'static str,
     pub(super) text_inputs: TextInputStateStore,
     pub(super) text_areas: TextAreaStateStore,
+    pub(super) live: LiveComponentStates,
+}
+
+/* WHY: 各部品が所有する状態と画面全体の操作記録を分け、既存の初期化順序を保つ。 */
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(super) struct LiveComponentStates {
     pub(super) collapsible_panel: CollapsiblePanelScreenState,
     pub(super) command_palette: CommandPaletteScreenState,
     pub(super) color_picker: ColorPickerScreenState,

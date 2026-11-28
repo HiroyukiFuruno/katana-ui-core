@@ -46,6 +46,43 @@ fn all_command_chrome_icons_define_non_empty_viewbox_and_summary_for_registry() 
 }
 
 #[test]
+fn icon_catalog_keeps_semantic_roles_and_geometry_for_each_dispatch_family() {
+    let cases = [
+        (
+            CommandChromeIcon::InlineCode,
+            "command.icon.inline-code",
+            "inline-angle-brackets",
+        ),
+        (
+            CommandChromeIcon::HeadingThree,
+            "command.icon.heading-three",
+            "heading-h3",
+        ),
+        (
+            CommandChromeIcon::TaskList,
+            "command.icon.task-list",
+            "task-list",
+        ),
+        (
+            CommandChromeIcon::Image,
+            "command.icon.image",
+            "image-frame-mountain-and-point",
+        ),
+    ];
+
+    for (icon, role, path_summary) in cases {
+        let props = icon.icon_props();
+
+        assert_eq!(role, props.role, "{icon:?}");
+        assert_eq!(path_summary, props.path_summary, "{icon:?}");
+        assert!(
+            props.svg_source.contains("fill=\"currentColor\""),
+            "{icon:?}"
+        );
+    }
+}
+
+#[test]
 fn command_icons_are_local_monochrome_path_only_sources() {
     for icon in CommandChromeIcon::all() {
         let source = icon.icon_props().svg_source;

@@ -8,12 +8,17 @@ const POPOVER_ARROW_SIZE: u16 = 10;
 pub(super) fn popover_story() -> StoryExample {
     let anchor = "node:toolbar.more-actions";
     let focus_return = "trigger:popover-anchor";
-    let slots = molecule::PopoverSlots::new()
-        .heading("Quick actions")
-        .body("Operate on the current selection")
-        .footer("Esc closes and returns focus")
-        .action(molecule::PopoverActionSlot::new("copy-action", "Copy"));
-    let popover = molecule::Popover::new("Popover")
+    let popover = configured_popover(anchor, focus_return);
+    let target = popover.state_id().clone();
+    StoryCatalog::interactive_story(
+        "popover",
+        popover,
+        popover_logs(target, anchor, focus_return),
+    )
+}
+
+fn configured_popover(anchor: &str, focus_return: &str) -> molecule::Popover {
+    molecule::Popover::new("Popover")
         .open(true)
         .anchor_summary(anchor)
         .placement("bottom-start")
@@ -26,7 +31,7 @@ pub(super) fn popover_story() -> StoryExample {
             POPOVER_ARROW_SIZE,
             "surface-raised",
         ))
-        .slots(slots)
+        .slots(popover_slots())
         .focus_management(molecule::PopoverFocusManagement::FirstInteractive)
         .focus_return_target(UiNodeId::new(focus_return))
         .focus_handling("FirstInteractive + return:trigger:popover-anchor")
@@ -50,15 +55,15 @@ pub(super) fn popover_story() -> StoryExample {
         .child(atom::Text::new(
             "focus handling preset=focus handling focus=FirstInteractive focus_return=trigger:popover-anchor",
         ))
-        .child(atom::Button::new(
-            "slot content preset=slot content heading/body/footer/action=Copy",
-        ));
-    let target = popover.state_id().clone();
-    StoryCatalog::interactive_story(
-        "popover",
-        popover,
-        popover_logs(target, anchor, focus_return),
-    )
+        .child(atom::Button::new("slot content preset=slot content heading/body/footer/action=Copy"))
+}
+
+fn popover_slots() -> molecule::PopoverSlots {
+    molecule::PopoverSlots::new()
+        .heading("Quick actions")
+        .body("Operate on the current selection")
+        .footer("Esc closes and returns focus")
+        .action(molecule::PopoverActionSlot::new("copy-action", "Copy"))
 }
 
 fn popover_logs(target: UiStateId, anchor: &str, focus_return: &str) -> Vec<UiCallbackLog> {

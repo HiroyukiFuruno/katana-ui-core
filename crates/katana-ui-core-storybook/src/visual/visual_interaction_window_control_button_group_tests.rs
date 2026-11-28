@@ -80,7 +80,12 @@ fn window_controls_preview_action_updates_pressed_state() {
 #[test]
 fn window_controls_live_operations_use_core_window_control_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_window_control_pointer(target);
+    assert_window_control_hover(target);
+    assert_window_control_keyboard(target);
+}
 
+fn assert_window_control_pointer(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = window_control_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -99,11 +104,14 @@ fn window_controls_live_operations_use_core_window_control_actions() {
     assert!(
         pointer_state
             .screen_state
+            .live
             .runtime_structured
             .window_control
             .pressed_close
     );
+}
 
+fn assert_window_control_hover(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = window_control_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -119,7 +127,9 @@ fn window_controls_live_operations_use_core_window_control_actions() {
     );
     assert_eq!("visible=true", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_window_control_keyboard(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = window_control_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,

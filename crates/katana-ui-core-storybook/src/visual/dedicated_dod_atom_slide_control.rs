@@ -86,6 +86,17 @@ fn draw_track(
         KNOB_SIZE,
         palette.border,
     );
+    draw_track_interaction_chrome(canvas, palette, scenario, x, y, knob_x);
+}
+
+fn draw_track_interaction_chrome(
+    canvas: &mut Canvas,
+    palette: &VisualPalette,
+    scenario: ScenarioContext<'_>,
+    x: usize,
+    y: usize,
+    knob_x: usize,
+) {
     if scenario.screen_state.preview_hovered {
         canvas.stroke_rect(
             x + TRACK_X,

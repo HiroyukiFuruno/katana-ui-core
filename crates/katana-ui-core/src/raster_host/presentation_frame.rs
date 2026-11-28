@@ -321,31 +321,7 @@ mod tests {
         assert_eq!((5, 4), (target.width(), target.height()));
         assert!(target.pixels().contains(&WHITE));
 
-        assert!(present_frame_region_for_window_into(
-            &source,
-            &mut target,
-            0,
-            0,
-            0,
-            1
-        ));
-        assert!(!present_frame_region_for_window_into(
-            &empty,
-            &mut target,
-            0,
-            0,
-            1,
-            1
-        ));
-        let mut empty_target = Canvas::new(0, 0, BLACK);
-        assert!(!present_frame_region_for_window_into(
-            &source,
-            &mut empty_target,
-            0,
-            0,
-            1,
-            1
-        ));
+        assert_region_boundaries(&source, &empty, &mut target);
 
         assert_eq!((1, 1), {
             let frame = present_frame(&source, 0, 2, BACKGROUND);
@@ -355,5 +331,23 @@ mod tests {
         assert_eq!(source.pixels(), same.pixels());
         let from_empty = present_frame(&empty, 3, 2, BACKGROUND);
         assert!(from_empty.pixels().iter().all(|pixel| *pixel == BACKGROUND));
+    }
+
+    fn assert_region_boundaries(source: &Canvas, empty: &Canvas, target: &mut Canvas) {
+        assert!(present_frame_region_for_window_into(
+            source, target, 0, 0, 0, 1
+        ));
+        assert!(!present_frame_region_for_window_into(
+            empty, target, 0, 0, 1, 1
+        ));
+        let mut empty_target = Canvas::new(0, 0, BLACK);
+        assert!(!present_frame_region_for_window_into(
+            source,
+            &mut empty_target,
+            0,
+            0,
+            1,
+            1
+        ));
     }
 }

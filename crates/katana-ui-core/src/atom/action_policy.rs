@@ -235,6 +235,13 @@ mod tests {
     #[test]
     fn policy_covers_each_button_kind_and_action_family_boundary() {
         let target = UiStateId::new("atom-boundary");
+        assert_button_policy(&target);
+        assert_input_policy(&target);
+        assert_selection_policy(&target);
+        assert_specialized_policy(target);
+    }
+
+    fn assert_button_policy(target: &UiStateId) {
         for kind in [
             UiNodeKind::Button,
             UiNodeKind::SvgButton,
@@ -256,7 +263,9 @@ mod tests {
                 false,
             ));
         }
+    }
 
+    fn assert_input_policy(target: &UiStateId) {
         for action in [
             UiAction::input_value(target.clone(), "value"),
             UiAction::clear_value(target.clone()),
@@ -273,7 +282,9 @@ mod tests {
                 false,
             ));
         }
+    }
 
+    fn assert_selection_policy(target: &UiStateId) {
         for kind in [UiNodeKind::Checkbox, UiNodeKind::Radio, UiNodeKind::Toggle] {
             assert!(!AtomActionPolicy::blocks(
                 kind,
@@ -283,6 +294,9 @@ mod tests {
                 false,
             ));
         }
+    }
+
+    fn assert_specialized_policy(target: UiStateId) {
         assert!(!AtomActionPolicy::blocks(
             UiNodeKind::ColorSwatch,
             &UiAction::focus(target.clone()),

@@ -7,6 +7,11 @@ mod closeable_tab_strip_adapter_tests;
 mod closeable_tab_strip_data;
 #[path = "closeable_tab_strip_render.rs"]
 mod closeable_tab_strip_render;
+#[path = "closeable_tab_strip_tab.rs"]
+mod closeable_tab_strip_tab;
+#[cfg(test)]
+#[path = "closeable_tab_strip_disabled_tests.rs"]
+mod disabled_tests;
 
 pub(crate) struct CloseableTabStripAdapter;
 

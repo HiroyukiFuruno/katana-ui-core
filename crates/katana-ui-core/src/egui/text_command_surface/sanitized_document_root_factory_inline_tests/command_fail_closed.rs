@@ -11,33 +11,12 @@ fn command_disabled_hidden_and_missing_capability_never_forward_callbacks() {
         (true, true, false),
     ] {
         let calls = Rc::new(RefCell::new(0));
-        let mut root = SanitizedDocumentRootFactory::new()
-            .retain(command_input(
-                1,
-                calls.clone(),
-                enabled,
-                visible,
-                capability,
-                false,
-                false,
-            ))
-            .expect("retain succeeds");
+        let mut root = command_capability_root(&calls, enabled, visible, capability);
         let context = egui::Context::default();
         context.enable_accesskit();
         let (output, _) = run_command_root_frame(&context, &mut root, Vec::new());
         if !visible {
-            assert!(
-                output
-                    .platform_output
-                    .accesskit_update
-                    .as_ref()
-                    .is_none_or(|update| {
-                        !update
-                            .nodes
-                            .iter()
-                            .any(|(_, node)| node.label() == Some("直接 日本語 ⭐️👩‍💻"))
-                    })
-            );
+            assert_hidden_command_absent(&output);
             continue;
         }
         let (node, _) = command_node(&output, "直接 日本語 ⭐️👩‍💻");
@@ -160,4 +139,38 @@ fn newer_revision_rejects_physical_command_frame_as_stale_before_callback() {
         frame.forward_events_once(&mut forwarder),
         Err(SanitizedDocumentRootEventForwardError::StaleFrame)
     );
+}
+
+fn assert_hidden_command_absent(output: &egui::FullOutput) {
+    assert!(
+        output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .is_none_or(|update| {
+                !update
+                    .nodes
+                    .iter()
+                    .any(|(_, node)| node.label() == Some("直接 日本語 ⭐️👩‍💻"))
+            })
+    );
+}
+
+fn command_capability_root(
+    calls: &Rc<RefCell<usize>>,
+    enabled: bool,
+    visible: bool,
+    capability: bool,
+) -> super::SanitizedDocumentRoot {
+    SanitizedDocumentRootFactory::new()
+        .retain(command_input(
+            1,
+            calls.clone(),
+            enabled,
+            visible,
+            capability,
+            false,
+            false,
+        ))
+        .expect("retain succeeds")
 }

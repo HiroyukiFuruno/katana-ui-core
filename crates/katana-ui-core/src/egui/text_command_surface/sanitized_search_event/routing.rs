@@ -74,77 +74,112 @@ fn route_strip_event(
             revision,
             correlation,
         ),
-        SearchControlStripEvent::SearchNavigationRequested { direction } => match direction {
-            SearchNavigationDirection::Previous => operation_event(
-                projection.previous.enabled,
-                projection.previous.target.as_ref(),
-                SanitizedSearchEventKind::Previous,
-                None,
-                None,
-                revision,
-                correlation,
-            ),
-            SearchNavigationDirection::Next => operation_event(
-                projection.next.enabled,
-                projection.next.target.as_ref(),
-                SanitizedSearchEventKind::Next,
-                None,
-                None,
-                revision,
-                correlation,
-            ),
-        },
-        SearchControlStripEvent::SearchOptionChanged { option, enabled } => match option {
-            SearchOptionKind::MatchCase => operation_event(
-                projection.match_case.enabled,
-                projection.match_case.target.as_ref(),
-                SanitizedSearchEventKind::MatchCase,
-                None,
-                Some(*enabled),
-                revision,
-                correlation,
-            ),
-            SearchOptionKind::WholeWord => operation_event(
-                projection.whole_word.enabled,
-                projection.whole_word.target.as_ref(),
-                SanitizedSearchEventKind::WholeWord,
-                None,
-                Some(*enabled),
-                revision,
-                correlation,
-            ),
-            SearchOptionKind::UseRegex => operation_event(
-                projection.regex.enabled,
-                projection.regex.target.as_ref(),
-                SanitizedSearchEventKind::Regex,
-                None,
-                Some(*enabled),
-                revision,
-                correlation,
-            ),
-        },
-        SearchControlStripEvent::ReplaceRequested { scope, value } => match scope {
-            SearchReplaceScope::One => operation_event(
-                projection.replace.enabled,
-                projection.replace.target.as_ref(),
-                SanitizedSearchEventKind::Replace,
-                Some(SanitizedSearchOneShotText::new(value.clone())),
-                None,
-                revision,
-                correlation,
-            ),
-            SearchReplaceScope::All => operation_event(
-                projection.replace_all.enabled,
-                projection.replace_all.target.as_ref(),
-                SanitizedSearchEventKind::ReplaceAll,
-                Some(SanitizedSearchOneShotText::new(value.clone())),
-                None,
-                revision,
-                correlation,
-            ),
-        },
+        SearchControlStripEvent::SearchNavigationRequested { direction } => {
+            route_navigation(projection, direction, revision, correlation)
+        }
+        SearchControlStripEvent::SearchOptionChanged { option, enabled } => {
+            route_option(projection, option, *enabled, revision, correlation)
+        }
+        SearchControlStripEvent::ReplaceRequested { scope, value } => {
+            route_replacement(projection, scope, value, revision, correlation)
+        }
         SearchControlStripEvent::ReplaceModeChanged(_)
         | SearchControlStripEvent::SearchResultPositionChanged { .. } => Ok(None),
+    }
+}
+
+fn route_navigation(
+    projection: &SanitizedSearchProjection,
+    direction: &SearchNavigationDirection,
+    revision: u64,
+    correlation: &str,
+) -> Result<Option<SanitizedSearchEventTransport>, SanitizedSearchCapabilityRejection> {
+    match direction {
+        SearchNavigationDirection::Previous => operation_event(
+            projection.previous.enabled,
+            projection.previous.target.as_ref(),
+            SanitizedSearchEventKind::Previous,
+            None,
+            None,
+            revision,
+            correlation,
+        ),
+        SearchNavigationDirection::Next => operation_event(
+            projection.next.enabled,
+            projection.next.target.as_ref(),
+            SanitizedSearchEventKind::Next,
+            None,
+            None,
+            revision,
+            correlation,
+        ),
+    }
+}
+
+fn route_option(
+    projection: &SanitizedSearchProjection,
+    option: &SearchOptionKind,
+    enabled: bool,
+    revision: u64,
+    correlation: &str,
+) -> Result<Option<SanitizedSearchEventTransport>, SanitizedSearchCapabilityRejection> {
+    match option {
+        SearchOptionKind::MatchCase => operation_event(
+            projection.match_case.enabled,
+            projection.match_case.target.as_ref(),
+            SanitizedSearchEventKind::MatchCase,
+            None,
+            Some(enabled),
+            revision,
+            correlation,
+        ),
+        SearchOptionKind::WholeWord => operation_event(
+            projection.whole_word.enabled,
+            projection.whole_word.target.as_ref(),
+            SanitizedSearchEventKind::WholeWord,
+            None,
+            Some(enabled),
+            revision,
+            correlation,
+        ),
+        SearchOptionKind::UseRegex => operation_event(
+            projection.regex.enabled,
+            projection.regex.target.as_ref(),
+            SanitizedSearchEventKind::Regex,
+            None,
+            Some(enabled),
+            revision,
+            correlation,
+        ),
+    }
+}
+
+fn route_replacement(
+    projection: &SanitizedSearchProjection,
+    scope: &SearchReplaceScope,
+    value: &str,
+    revision: u64,
+    correlation: &str,
+) -> Result<Option<SanitizedSearchEventTransport>, SanitizedSearchCapabilityRejection> {
+    match scope {
+        SearchReplaceScope::One => operation_event(
+            projection.replace.enabled,
+            projection.replace.target.as_ref(),
+            SanitizedSearchEventKind::Replace,
+            Some(SanitizedSearchOneShotText::new(value.to_owned())),
+            None,
+            revision,
+            correlation,
+        ),
+        SearchReplaceScope::All => operation_event(
+            projection.replace_all.enabled,
+            projection.replace_all.target.as_ref(),
+            SanitizedSearchEventKind::ReplaceAll,
+            Some(SanitizedSearchOneShotText::new(value.to_owned())),
+            None,
+            revision,
+            correlation,
+        ),
     }
 }
 

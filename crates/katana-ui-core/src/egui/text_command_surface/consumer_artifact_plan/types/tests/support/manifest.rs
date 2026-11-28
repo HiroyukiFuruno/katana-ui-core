@@ -154,6 +154,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
         accesskit_snapshot_hash: "accesskit".to_owned(),
         unicode_evidence_hash: "unicode".to_owned(),
         unicode_evidence_json: r#"{"glyph":"日本語⭐️"}"#.as_bytes().to_vec(),
+        clipboard_receipt: None,
         receipt: ConsumerArtifactForwardingReceipt {
             leaf: ConsumerArtifactLeafId::new("leaf-a").expect("leaf"),
             stage_id: "consumer-stage-0001".to_owned(),
@@ -173,6 +174,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
         accesskit_snapshot_hash: "accesskit".to_owned(),
         unicode_evidence_hash: "unicode".to_owned(),
         unicode_evidence_json: r#"{"glyph":"日本語⭐️"}"#.as_bytes().to_vec(),
+        clipboard_receipt: None,
         receipt: ConsumerArtifactForwardingReceipt {
             leaf: ConsumerArtifactLeafId::new("leaf-a").expect("leaf"),
             stage_id: "consumer-stage-0000".to_owned(),
@@ -200,6 +202,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
         accesskit_snapshot_hash: "accesskit".to_owned(),
         unicode_evidence_hash: "unicode".to_owned(),
         unicode_evidence_json: r#"{"glyph":"日本語⭐️"}"#.as_bytes().to_vec(),
+        clipboard_receipt: None,
         receipt: ConsumerArtifactForwardingReceipt {
             leaf: ConsumerArtifactLeafId::new("leaf-write-error").expect("leaf"),
             stage_id: "consumer-stage-write-error".to_owned(),

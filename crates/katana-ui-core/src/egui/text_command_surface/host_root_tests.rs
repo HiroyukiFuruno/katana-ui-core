@@ -61,7 +61,10 @@ fn host_root_factory_error_variants_are_rendered_and_debuggable() {
         "root presentation revision 9 was already retained"
     );
     assert!(format!("{revision_conflict:?}").contains("RevisionConflict"));
+}
 
+#[test]
+fn host_root_factory_error_transport_variants_are_rendered_and_debuggable() {
     let decode = EguiTextCommandSurfaceRootFactoryError::Decode("corrupt token".to_string());
     assert_eq!(
         decode.to_string(),
@@ -94,7 +97,10 @@ fn host_root_factory_error_variants_are_rendered_and_debuggable() {
         "root lease revision 11 was already consumed"
     );
     assert!(format!("{duplicate_lease:?}").contains("DuplicateLease"));
+}
 
+#[test]
+fn host_root_factory_error_conversions_preserve_the_rendered_cause() {
     let surface_conversion = EguiTextCommandSurfaceRootFactoryError::from(
         crate::egui::text_command_surface::EguiTextCommandSurfaceError::DuplicateCommandFamilyMount {
             family: crate::molecule::command_chrome::CommandChromeFamilyId::new(

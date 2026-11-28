@@ -107,23 +107,9 @@ impl UiTreeContextMenuRenderer {
         palette: UiTreeCanvasPalette,
     ) {
         let item_y = rect.y.saturating_add(index.saturating_mul(ITEM_HEIGHT));
-        if highlighted(node, index) {
-            canvas.fill_rect(
-                rect.x + 1,
-                item_y,
-                rect.width.saturating_sub(2),
-                ITEM_HEIGHT,
-                palette.hover_background,
-            );
-        }
+        Self::draw_item_highlight(canvas, rect, node, index, item_y, palette);
         if item.kind == UiContextMenuItemKind::Divider {
-            canvas.fill_rect(
-                rect.x + DIVIDER_X_INSET,
-                item_y + ITEM_HEIGHT / 2,
-                rect.width.saturating_sub(DIVIDER_WIDTH_INSET),
-                DIVIDER_HEIGHT,
-                palette.muted_border,
-            );
+            Self::draw_divider(canvas, rect, item_y, palette);
             return;
         }
         if item.checked {
@@ -135,6 +121,51 @@ impl UiTreeContextMenuRenderer {
                 palette.selection,
             );
         }
+        Self::draw_item_labels(canvas, text, item, rect, item_y, palette);
+    }
+
+    fn draw_item_highlight(
+        canvas: &mut Canvas,
+        rect: ContextMenuRect,
+        node: &UiNode,
+        index: usize,
+        y: usize,
+        palette: UiTreeCanvasPalette,
+    ) {
+        if highlighted(node, index) {
+            canvas.fill_rect(
+                rect.x + 1,
+                y,
+                rect.width.saturating_sub(2),
+                ITEM_HEIGHT,
+                palette.hover_background,
+            );
+        }
+    }
+
+    fn draw_divider(
+        canvas: &mut Canvas,
+        rect: ContextMenuRect,
+        y: usize,
+        palette: UiTreeCanvasPalette,
+    ) {
+        canvas.fill_rect(
+            rect.x + DIVIDER_X_INSET,
+            y + ITEM_HEIGHT / 2,
+            rect.width.saturating_sub(DIVIDER_WIDTH_INSET),
+            DIVIDER_HEIGHT,
+            palette.muted_border,
+        );
+    }
+
+    fn draw_item_labels(
+        canvas: &mut Canvas,
+        text: &TextRenderer,
+        item: &UiContextMenuItem,
+        rect: ContextMenuRect,
+        y: usize,
+        palette: UiTreeCanvasPalette,
+    ) {
         let color = if item.destructive {
             palette.danger_accent
         } else if item.disabled {
@@ -146,7 +177,7 @@ impl UiTreeContextMenuRenderer {
             canvas,
             &item.label,
             rect.x + LABEL_X,
-            item_y + LABEL_Y,
+            y + LABEL_Y,
             TEXT_SIZE,
             color,
         );
@@ -156,7 +187,7 @@ impl UiTreeContextMenuRenderer {
                 canvas,
                 &item.shortcut,
                 shortcut_x,
-                item_y + LABEL_Y,
+                y + LABEL_Y,
                 TEXT_SIZE,
                 palette.muted_border,
             );

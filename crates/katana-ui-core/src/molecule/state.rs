@@ -117,34 +117,7 @@ impl MoleculeState {
             UiAction::CopySelection { .. } => {}
             UiAction::PasteText { text, .. } => self.paste_text(text),
             UiAction::Dismiss { .. } => self.open = false,
-            UiAction::InvokeCallback { .. }
-            | UiAction::ScrollTo { .. }
-            | UiAction::ScrollBy { .. }
-            | UiAction::ScrollIntoView { .. }
-            | UiAction::SetScrollbarVisibility { .. }
-            | UiAction::SplitPaneSetRatio { .. }
-            | UiAction::SplitPaneResizeBy { .. }
-            | UiAction::SplitPaneResetRatio { .. }
-            | UiAction::SplitPaneStartResize { .. }
-            | UiAction::SplitPaneEndResize { .. }
-            | UiAction::TabSelect { .. }
-            | UiAction::TabAdd { .. }
-            | UiAction::TabClose { .. }
-            | UiAction::TabCloseOthers { .. }
-            | UiAction::TabCloseToRight { .. }
-            | UiAction::TabCloseToLeft { .. }
-            | UiAction::TabCloseAll { .. }
-            | UiAction::TabRestoreClosed { .. }
-            | UiAction::TabPin { .. }
-            | UiAction::TabMove { .. }
-            | UiAction::TabMoveToGroup { .. }
-            | UiAction::TabMoveToNewGroup { .. }
-            | UiAction::TabMoveGroup { .. }
-            | UiAction::TabRenameGroup { .. }
-            | UiAction::TabSetGroupColor { .. }
-            | UiAction::TabUngroup { .. }
-            | UiAction::TabCloseGroup { .. }
-            | UiAction::TabToggleGroupCollapse { .. } => {}
+            _ => {}
         }
     }
 
@@ -220,17 +193,7 @@ mod tests {
         ] {
             assert!(state.apply_action(&action, false).handled);
         }
-
-        let interaction = state.interaction();
-        assert!(interaction.focused);
-        assert!(interaction.hovered);
-        assert!(interaction.active);
-        assert!(interaction.dragging);
-        assert_eq!(7, interaction.animation_phase);
-        assert!(interaction.reduced_motion);
-        assert!(interaction.has_selection);
-        assert_eq!(3, interaction.selected_index);
-        assert_eq!("value", interaction.value);
+        assert_complete_interaction(&state);
 
         assert!(
             state
@@ -248,6 +211,19 @@ mod tests {
         let node = state.node(UiNodeKind::ComboBox, "Combo");
         assert_eq!(UiNodeKind::ComboBox, node.kind());
         assert_eq!(target, node.props().state_id);
+    }
+
+    fn assert_complete_interaction(state: &MoleculeState) {
+        let interaction = state.interaction();
+        assert!(interaction.focused);
+        assert!(interaction.hovered);
+        assert!(interaction.active);
+        assert!(interaction.dragging);
+        assert_eq!(7, interaction.animation_phase);
+        assert!(interaction.reduced_motion);
+        assert!(interaction.has_selection);
+        assert_eq!(3, interaction.selected_index);
+        assert_eq!("value", interaction.value);
     }
 
     #[test]

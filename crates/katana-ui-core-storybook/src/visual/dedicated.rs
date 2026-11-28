@@ -51,6 +51,7 @@ use super::render_context::ScenarioContext;
 use super::text::TextRenderer;
 use katana_ui_core::render_model::UiNode;
 
+#[derive(Clone, Copy)]
 pub(super) struct DedicatedPageRequest<'a> {
     pub(super) text: &'a TextRenderer,
     pub(super) page: &'a str,
@@ -61,194 +62,28 @@ pub(super) struct DedicatedPageRequest<'a> {
     pub(super) y: usize,
 }
 
+#[path = "dedicated_dispatch_primary.rs"]
+mod dedicated_dispatch_primary;
+#[path = "dedicated_dispatch_secondary.rs"]
+mod dedicated_dispatch_secondary;
+
 pub(super) fn draw_page(canvas: &mut Canvas, request: DedicatedPageRequest<'_>) {
-    let DedicatedPageRequest {
-        text,
-        page,
-        node,
-        palette,
-        scenario,
-        x,
-        y,
-    } = request;
-    match page {
-        "panel" => dedicated_foundation_panel::draw(canvas, text, node, palette, scenario, x, y),
-        "theme-tokens" => dedicated_dod_atoms::theme(canvas, text, palette, scenario, x, y),
-        "text" => dedicated_dod_atoms::text_grid(canvas, text, palette, scenario, x, y),
-        "icon" => dedicated_dod_atoms::icon_grid(canvas, text, palette, scenario, x, y),
-        "divider" => dedicated_dod_atom_divider::divider(canvas, text, palette, scenario, x, y),
-        "spacer" => dedicated_dod_atom_spacer::spacer(canvas, text, palette, scenario, x, y),
-        "loading-dots" => dedicated_dod_atoms::loading_dots(canvas, text, palette, scenario, x, y),
-        "spinner" => dedicated_dod_atoms::spinner(canvas, text, palette, scenario, x, y),
-        "progress-bar" => dedicated_dod_atoms::progress(canvas, text, palette, scenario, x, y),
-        "skeleton" => dedicated_dod_atoms::skeleton(canvas, text, palette, scenario, x, y),
-        "button" => {
-            dedicated_dod_atoms::button_matrix(canvas, text, palette, scenario, x, y, "Button");
-        }
-        "text-button" => {
-            dedicated_dod_atoms::button_matrix(canvas, text, palette, scenario, x, y, "TextButton");
-        }
-        "svg-button" => {
-            dedicated_dod_atoms::button_matrix(canvas, text, palette, scenario, x, y, "SvgButton");
-        }
-        "icon-text-button" => {
-            dedicated_dod_atoms::button_matrix(
-                canvas,
-                text,
-                palette,
-                scenario,
-                x,
-                y,
-                "IconTextButton",
-            );
-        }
-        "toggle" => dedicated_dod_atoms::toggle(canvas, text, palette, scenario, x, y),
-        "segmented-toggle" => dedicated_dod_forms::segmented(canvas, text, palette, scenario, x, y),
-        "select-box" => dedicated_dod_forms::select_box(canvas, text, palette, scenario, x, y),
-        "combo-box" => dedicated_dod_forms::combo_box(canvas, text, palette, scenario, x, y),
-        "color-swatch" => dedicated_dod_atoms::swatch(canvas, text, palette, scenario, x, y),
-        "slide-control" => {
-            dedicated_dod_atoms::slide_control(canvas, text, palette, scenario, x, y)
-        }
-        "text-input" => dedicated_dod_forms::input(canvas, text, palette, scenario, x, y),
-        "text-area" => dedicated_dod_forms::text_area(canvas, text, palette, scenario, x, y),
-        "search-box" => dedicated_dod_forms::search(canvas, text, palette, scenario, x, y),
-        "search-control-strip" => {
-            dedicated_search_control_strip::search_control_strip(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "form-field" => dedicated_dod_forms::form_field(canvas, text, palette, scenario, x, y),
-        "selection-list" => {
-            dedicated_dod_forms::selection_list(canvas, text, palette, scenario, x, y)
-        }
-        "checkbox" => dedicated_dod_forms::checkbox(canvas, text, palette, scenario, x, y),
-        "radio" => dedicated_dod_forms::radio(canvas, text, palette, scenario, x, y),
-        "tooltip" => dedicated_tooltip::tooltip(canvas, text, palette, scenario, x, y),
-        "badge" => dedicated_dod_molecules::badge(canvas, text, palette, scenario, x, y),
-        "chip" => dedicated_chip::chip(canvas, text, palette, scenario, x, y),
-        "attachment-chip" => {
-            dedicated_attachment_chip::attachment_chip(canvas, text, palette, scenario, x, y);
-        }
-        "chip-group" => {
-            dedicated_chip_group::chip_group(canvas, text, palette, scenario, x, y);
-        }
-        "empty-state" => {
-            dedicated_empty_state::empty_state(canvas, text, palette, scenario, x, y);
-        }
-        "key-cap" => dedicated_dod_molecules::key_cap(canvas, text, palette, scenario, x, y),
-        "card" => dedicated_dod_molecules::card(canvas, text, palette, scenario, x, y),
-        "diagnostics-list" => {
-            dedicated_diagnostics_list::diagnostics_list(canvas, text, palette, scenario, x, y);
-        }
-        "list" => dedicated_list::list(canvas, text, palette, scenario, x, y),
-        "settings-list" => {
-            dedicated_settings_list::settings_list(canvas, text, palette, scenario, x, y);
-        }
-        "accordion" => dedicated_dod_molecules::accordion(canvas, text, palette, scenario, x, y),
-        "tree-view" => {
-            dedicated_dod_molecules::tree_view(
-                canvas,
-                text,
-                node,
-                palette,
-                dedicated_dod_molecules::TreeViewRenderState {
-                    scroll_offset_y: scenario.screen_state.tree_view_scroll_offset,
-                    selected_id: scenario.screen_state.tree_view_selected_id,
-                    focused_id: scenario.screen_state.tree_view_focused_id,
-                    keyboard_committed: scenario.screen_state.last_action == "tree_keyboard_select",
-                },
-                x,
-                y,
-            );
-        }
-        "context-menu" => {
-            dedicated_context_menu::context_menu(canvas, text, palette, scenario, x, y);
-        }
-        "split-pane" => dedicated_dod_molecules::split_pane(canvas, text, palette, scenario, x, y),
-        "modal" | "modal-overlay" => {
-            dedicated_modal::modal(canvas, text, palette, scenario, x, y);
-        }
-        "notification-toast" => {
-            dedicated_notification_toast::notification_toast(canvas, text, palette, scenario, x, y);
-        }
-        "banner" => dedicated_banner::banner(canvas, text, palette, scenario, x, y),
-        "toast-stack-manager" => {
-            dedicated_toast_stack_manager::toast_stack_manager(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "popover" => dedicated_dod_forms::popover(canvas, text, palette, scenario, x, y),
-        "hover-card" => dedicated_hover_card::hover_card(canvas, text, palette, scenario, x, y),
-        "tabs" => dedicated_tabs::tabs(canvas, text, palette, scenario, x, y),
-        "toolbar" => dedicated_toolbar::toolbar(canvas, text, palette, scenario, x, y),
-        "breadcrumb" => dedicated_breadcrumb::breadcrumb(canvas, text, palette, scenario, x, y),
-        "status-bar" => {
-            dedicated_status_bar::status_bar(canvas, text, palette, scenario, x, y);
-        }
-        "shortcut-combo" => {
-            dedicated_shortcut_combo::shortcut_combo(canvas, text, palette, scenario, x, y);
-        }
-        "shortcut-cheatsheet" => {
-            dedicated_shortcut_cheatsheet::shortcut_cheatsheet(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "closeable-tab-strip" => {
-            dedicated_closeable_tab_strip::closeable_tab_strip(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "collapsible-panel" => {
-            dedicated_collapsible_panel::collapsible_panel(canvas, text, palette, scenario, x, y);
-        }
-        "color-picker-rgba" => {
-            dedicated_dod_molecules::color_picker(canvas, text, palette, scenario, x, y);
-        }
-        "code-diff" => dedicated_dod_molecules::code_diff(canvas, text, palette, scenario, x, y),
-        "dynamic-array-editor" => {
-            dedicated_dynamic_array_editor::dynamic_array_editor(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "motion" => dedicated_dod_runtime_motion::motion(canvas, text, palette, scenario, x, y),
-        "virtualization" => {
-            dedicated_virtualization::virtualization(canvas, text, palette, scenario, x, y);
-        }
-        "drag-and-drop" => {
-            dedicated_drag_and_drop::drag_and_drop(canvas, text, palette, scenario, x, y);
-        }
-        "skeleton-cluster" => {
-            dedicated_skeleton_cluster::skeleton_cluster(canvas, text, palette, scenario, x, y);
-        }
-        "window-control-button-group" => {
-            dedicated_window_control_button_group::window_control_button_group(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "startup-state-panel" => {
-            dedicated_startup_state_panel::startup_state_panel(
-                canvas, text, palette, scenario, x, y,
-            );
-        }
-        "menu" => dedicated_dod_molecule_menu::menu(canvas, text, palette, scenario, x, y),
-        "command-palette" => {
-            dedicated_command_palette::command_palette(canvas, text, palette, scenario, x, y);
-        }
-        "menu-button" => {
-            dedicated_menu_button::menu_button(canvas, text, palette, scenario, x, y);
-        }
-        "side-menu" => dedicated_side_menu::side_menu(canvas, text, palette, scenario, x, y),
-        "row" => dedicated_dod_layouts::row(canvas, text, palette, scenario, x, y),
-        "column" => dedicated_dod_layout_column::column(canvas, text, palette, scenario, x, y),
-        "stack" => dedicated_dod_layout_stack::stack(canvas, text, palette, scenario, x, y),
-        "grid" => dedicated_dod_layout_grid::grid(canvas, text, palette, scenario, x, y),
-        "align-center" => {
-            dedicated_dod_layout_align_center::align_center(canvas, text, palette, scenario, x, y);
-        }
-        "scroll-area" => {
-            dedicated_dod_layout_scroll_area::scroll_area(canvas, text, palette, scenario, x, y);
-        }
-        _ => dedicated_fallback::draw(canvas, text, node, palette, x, y),
+    if dedicated_dispatch_primary::foundation(canvas, request)
+        || dedicated_dispatch_primary::buttons(canvas, request)
+        || dedicated_dispatch_primary::forms(canvas, request)
+        || dedicated_dispatch_primary::components(canvas, request)
+        || dedicated_dispatch_secondary::tree(canvas, request)
+        || dedicated_dispatch_secondary::overlays(canvas, request)
+        || dedicated_dispatch_secondary::navigation(canvas, request)
+    {
+        return;
     }
+    dedicated_fallback::draw(
+        canvas,
+        request.text,
+        request.node,
+        request.palette,
+        request.x,
+        request.y,
+    );
 }

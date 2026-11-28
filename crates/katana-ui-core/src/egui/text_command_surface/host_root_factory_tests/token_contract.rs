@@ -1,5 +1,8 @@
 use super::*;
 
+const OPAQUE_TOKEN_REVISION: u64 = 7;
+const ENCODED_TOKEN_REVISION: u64 = 8;
+
 #[test]
 fn empty_status_diagnostics_lease_is_opaque_and_consumes_to_empty_parts() {
     let lease = StatusDiagnosticsProjectionLease::default();
@@ -11,25 +14,32 @@ fn empty_status_diagnostics_lease_is_opaque_and_consumes_to_empty_parts() {
 
 #[test]
 fn opaque_token_and_encoder_entry_points_execute_in_the_unit_crate() {
+    assert_opaque_token_debug_output();
+    assert_encoder_entry_points();
+}
+
+fn assert_opaque_token_debug_output() {
     let target = EguiTextCommandSurfaceHostTargetToken::from_opaque_bytes(b"target".to_vec());
     assert_eq!(
         format!("{target:?}"),
         "EguiTextCommandSurfaceHostTargetToken(..)"
     );
     let opaque = EguiTextCommandSurfacePresentationToken::from_opaque_bytes(
-        7,
+        OPAQUE_TOKEN_REVISION,
         EguiTextCommandSurfaceHostTargetToken::from_opaque_bytes(b"opaque".to_vec()),
         b"payload".to_vec(),
     );
     assert!(format!("{opaque:?}").contains("<opaque>"));
 
     let encoded = EguiTextCommandSurfacePresentationToken::from_encoded(
-        8,
+        ENCODED_TOKEN_REVISION,
         EguiTextCommandSurfaceHostTargetToken::from_opaque_bytes(b"encoded".to_vec()),
         b"encoded-payload".to_vec(),
     );
-    assert_eq!(encoded.revision, 8);
+    assert_eq!(encoded.revision, ENCODED_TOKEN_REVISION);
+}
 
+fn assert_encoder_entry_points() {
     let style = TextCommandSurfaceStyle::standard().expect("standard style");
     let encoder = <EguiTextCommandSurfaceHostProjectionEncoder as Default>::default();
     assert!(

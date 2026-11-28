@@ -16,7 +16,7 @@ pub(super) fn shortcut_cheatsheet_hover_scenario() -> StorybookLiveInteractionSc
         && state.screen_state.last_action == "shortcut_cheatsheet_hover"
         && state.screen_state.last_event == "hover_start"
         && state.screen_state.state_label == "hover=true"
-        && state.screen_state.shortcut_cheatsheet.hovered
+        && state.screen_state.live.shortcut_cheatsheet.hovered
         && body_pixel_diff > 0;
     scenario(
         SHORTCUT_CHEATSHEET_PAGE,

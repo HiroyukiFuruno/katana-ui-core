@@ -336,8 +336,16 @@ mod tests {
     -> Result<(), TextSurfaceArtifactError> {
         let sequence = run_scripted_sequence()?;
         assert_sequence_contract(&sequence)?;
+        assert_copy_and_undo_raw_events(&sequence)?;
+        assert_ime_and_context_raw_events(&sequence)?;
+        assert_non_empty_step_pixels(&sequence);
+        Ok(())
+    }
 
-        let copy_step = step(&sequence, "copy")?;
+    fn assert_copy_and_undo_raw_events(
+        sequence: &TextSurfaceScriptResult,
+    ) -> Result<(), TextSurfaceArtifactError> {
+        let copy_step = step(sequence, "copy")?;
         assert!(
             copy_step
                 .raw_events
@@ -346,7 +354,7 @@ mod tests {
         );
         assert!(copy_step.surface_focused);
 
-        let undo_step = step(&sequence, "history-undo")?;
+        let undo_step = step(sequence, "history-undo")?;
         assert!(undo_step.raw_events.iter().any(|event| {
             matches!(
                 event,
@@ -360,7 +368,13 @@ mod tests {
             )
         }));
 
-        let ime_preedit = step(&sequence, "ime-preedit-star")?;
+        Ok(())
+    }
+
+    fn assert_ime_and_context_raw_events(
+        sequence: &TextSurfaceScriptResult,
+    ) -> Result<(), TextSurfaceArtifactError> {
+        let ime_preedit = step(sequence, "ime-preedit-star")?;
         assert!(ime_preedit.raw_events.iter().any(|event| {
             matches!(
                 event,
@@ -369,7 +383,7 @@ mod tests {
             )
         }));
 
-        let ime_commit = step(&sequence, "ime-commit-star")?;
+        let ime_commit = step(sequence, "ime-commit-star")?;
         assert!(ime_commit.raw_events.iter().any(|event| {
             matches!(
                 event,
@@ -378,7 +392,7 @@ mod tests {
             )
         }));
 
-        let context_target = step(&sequence, "context-target")?;
+        let context_target = step(sequence, "context-target")?;
         assert!(context_target.raw_events.iter().any(|event| matches!(
             event,
             egui::Event::PointerButton {
@@ -387,6 +401,10 @@ mod tests {
             }
         )));
 
+        Ok(())
+    }
+
+    fn assert_non_empty_step_pixels(sequence: &TextSurfaceScriptResult) {
         assert!(
             sequence
                 .steps
@@ -394,16 +412,21 @@ mod tests {
                 .all(|step| !step.pixels.rgba.is_empty()),
             "each step must render non-empty paint plan raster"
         );
-        Ok(())
     }
 
     #[test]
     fn assert_sequence_contract_rejects_each_remaining_invalid_frame_fact()
     -> Result<(), TextSurfaceArtifactError> {
         let base = run_scripted_sequence()?;
+        assert_missing_and_empty_sequences_are_rejected(&base);
+        assert_invalid_pixels_and_scroll_are_rejected(&base);
+        assert_invalid_ime_artifacts_are_rejected(base);
+        Ok(())
+    }
 
+    fn assert_missing_and_empty_sequences_are_rejected(base: &TextSurfaceScriptResult) {
         assert!(matches!(
-            step(&base, "missing"),
+            step(base, "missing"),
             Err(TextSurfaceArtifactError::Contract(error)) if error.contains("missing missing")
         ));
 
@@ -413,7 +436,9 @@ mod tests {
             Err(TextSurfaceArtifactError::Contract(error))
                 if error.contains("produced no frames")
         ));
+    }
 
+    fn assert_invalid_pixels_and_scroll_are_rejected(base: &TextSurfaceScriptResult) {
         let mut invalid_pixels = base.clone();
         invalid_pixels.steps[0].pixels.rgba.clear();
         assert!(matches!(
@@ -433,7 +458,9 @@ mod tests {
             Err(TextSurfaceArtifactError::Contract(error))
                 if error.contains("did not produce a scrolled actual-egui frame")
         ));
+    }
 
+    fn assert_invalid_ime_artifacts_are_rejected(base: TextSurfaceScriptResult) {
         let mut invalid_caret = base.clone();
         invalid_caret
             .steps
@@ -460,6 +487,5 @@ mod tests {
             Err(TextSurfaceArtifactError::Contract(error))
                 if error.contains("IME commit did not reach")
         ));
-        Ok(())
     }
 }

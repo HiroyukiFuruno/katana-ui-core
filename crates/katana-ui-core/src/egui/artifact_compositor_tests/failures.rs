@@ -126,22 +126,7 @@ fn every_clipped_plan_skips_a_disjoint_operation() {
         ArtifactPaintPlanRef::CommandChrome(&chrome),
         ArtifactPaintPlanRef::ContextMenu(&context),
     ];
-    let Some(frame) = require_ok(
-        ArtifactCompositor::compose(ArtifactCompositeRequest {
-            canvas: ArtifactCanvasBounds::new(UiRect::new(
-                CANVAS_X,
-                CANVAS_Y,
-                SURFACE_WIDTH,
-                SURFACE_HEIGHT,
-            )),
-            plans: &plans,
-        }),
-        "disjoint clips must be ignored for every clipped plan",
-    ) else {
-        return;
-    };
-    assert_eq!(frame.non_transparent_pixel_count, 0);
-    assert!(frame.rgba_pixels.iter().all(|value| *value == 0));
+    assert_disjoint_clips_are_ignored(&plans);
 }
 
 #[test]
@@ -191,14 +176,37 @@ fn every_clipped_plan_propagates_surface_geometry_overflow() {
         ArtifactPaintPlanRef::CommandChrome(&chrome),
         ArtifactPaintPlanRef::ContextMenu(&context),
     ] {
-        assert!(matches!(
-            ArtifactCompositor::compose(ArtifactCompositeRequest {
-                canvas: ArtifactCanvasBounds::new(UiRect::new(0, 0, 4, 4)),
-                plans: &[plan]
-            }),
-            Err(ArtifactCompositeError::Overflow { .. })
-        ));
+        assert_surface_geometry_overflow(plan);
     }
+}
+
+fn assert_disjoint_clips_are_ignored(plans: &[ArtifactPaintPlanRef<'_>]) {
+    let Some(frame) = require_ok(
+        ArtifactCompositor::compose(ArtifactCompositeRequest {
+            canvas: ArtifactCanvasBounds::new(UiRect::new(
+                CANVAS_X,
+                CANVAS_Y,
+                SURFACE_WIDTH,
+                SURFACE_HEIGHT,
+            )),
+            plans,
+        }),
+        "disjoint clips must be ignored for every clipped plan",
+    ) else {
+        return;
+    };
+    assert_eq!(frame.non_transparent_pixel_count, 0);
+    assert!(frame.rgba_pixels.iter().all(|value| *value == 0));
+}
+
+fn assert_surface_geometry_overflow(plan: ArtifactPaintPlanRef<'_>) {
+    assert!(matches!(
+        ArtifactCompositor::compose(ArtifactCompositeRequest {
+            canvas: ArtifactCanvasBounds::new(UiRect::new(0, 0, 4, 4)),
+            plans: &[plan]
+        }),
+        Err(ArtifactCompositeError::Overflow { .. })
+    ));
 }
 
 #[test]

@@ -347,13 +347,15 @@ mod tests {
             1
         ));
 
-        assert_eq!((1, 1), {
-            let frame = present_frame(&source, 0, 2, BACKGROUND);
-            (frame.width(), frame.height())
-        });
-        let same = present_frame(&source, 2, 2, BACKGROUND);
+        assert_present_frame_fallbacks(&source, &empty);
+    }
+
+    fn assert_present_frame_fallbacks(source: &Canvas, empty: &Canvas) {
+        let downscaled = present_frame(source, 0, 2, BACKGROUND);
+        assert_eq!((1, 1), (downscaled.width(), downscaled.height()));
+        let same = present_frame(source, 2, 2, BACKGROUND);
         assert_eq!(source.pixels(), same.pixels());
-        let from_empty = present_frame(&empty, 3, 2, BACKGROUND);
+        let from_empty = present_frame(empty, 3, 2, BACKGROUND);
         assert!(from_empty.pixels().iter().all(|pixel| *pixel == BACKGROUND));
     }
 }

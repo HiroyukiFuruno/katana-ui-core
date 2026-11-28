@@ -12,6 +12,7 @@ const IMAGE_PRESET_INDEX: usize = 5;
 pub(super) fn media_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .skeleton_cluster
         .focused
@@ -33,6 +34,7 @@ pub(super) fn media_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>)
 pub(super) fn line_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .skeleton_cluster
         .hovered
@@ -49,6 +51,7 @@ pub(super) fn line_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) 
 pub(super) fn secondary_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
     if scenario
         .screen_state
+        .live
         .runtime_structured
         .skeleton_cluster
         .keyboard_reduced_motion

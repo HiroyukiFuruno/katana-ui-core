@@ -11,6 +11,13 @@ use crate::visual::window_interaction::collapsible_panel_state::CollapsiblePanel
 const DISABLED_PRESET_INDEX: usize = 2;
 
 pub(super) fn apply_context_click(state: &mut StorybookWindowState, x: usize, y: usize) -> bool {
+    if apply_tab_context_click(state, x, y) {
+        return true;
+    }
+    apply_non_tab_context_click(state, x, y)
+}
+
+fn apply_tab_context_click(state: &mut StorybookWindowState, x: usize, y: usize) -> bool {
     if state.selected_page == "tabs"
         && let Some((group_id, rect)) = tabs_group_context_target(state, x, y)
     {
@@ -56,6 +63,10 @@ pub(super) fn apply_context_click(state: &mut StorybookWindowState, x: usize, y:
         );
         return true;
     }
+    false
+}
+
+fn apply_non_tab_context_click(state: &mut StorybookWindowState, x: usize, y: usize) -> bool {
     if state.selected_page == "context-menu" {
         let component = preview_detail::component_action_hit_rect("context-menu");
         if component.contains(x, y) {

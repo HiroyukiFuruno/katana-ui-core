@@ -30,36 +30,7 @@ impl UiTreeCanvasRenderer {
         let child_x = child_container_x(node, x).saturating_add(padding.left);
         let child_area = child_render_area(area, node, child_x, padding);
         *y = y.saturating_add(padding.top);
-        let requested_height = dimension_px(&node.props().common.height);
-        if requested_height > 0 {
-            let clip_height = hover_surface_child_clip_height(node, requested_height);
-            canvas.with_clip(
-                x,
-                *y,
-                remaining_width(area, x),
-                clip_height,
-                &mut |canvas| {
-                    for (index, child) in node.children().iter().enumerate() {
-                        self.draw_container_child(canvas, child, child_x, y, child_area, palette);
-                        if index + 1 < node.children().len() {
-                            *y = y.saturating_add(gap_after_child(
-                                node,
-                                child,
-                                &node.children()[index + 1],
-                            ));
-                        }
-                    }
-                },
-            );
-        } else {
-            for (index, child) in node.children().iter().enumerate() {
-                self.draw_container_child(canvas, child, child_x, y, child_area, palette);
-                if index + 1 < node.children().len() {
-                    *y =
-                        y.saturating_add(gap_after_child(node, child, &node.children()[index + 1]));
-                }
-            }
-        }
+        self.draw_container_children(canvas, node, x, y, area, palette, child_x, child_area);
         *y = y.saturating_add(padding.bottom);
         draw_hover_surface(
             canvas,
@@ -70,6 +41,41 @@ impl UiTreeCanvasRenderer {
             palette,
             hover_surface_height,
         );
+    }
+
+    fn draw_container_children(
+        &self,
+        canvas: &mut Canvas,
+        node: &UiNode,
+        x: usize,
+        y: &mut usize,
+        area: UiTreeRenderArea,
+        palette: UiTreeCanvasPalette,
+        child_x: usize,
+        child_area: UiTreeRenderArea,
+    ) {
+        let requested_height = dimension_px(&node.props().common.height);
+        let clip_y = *y;
+        let draw = &mut |canvas: &mut Canvas| {
+            for (index, child) in node.children().iter().enumerate() {
+                self.draw_container_child(canvas, child, child_x, y, child_area, palette);
+                if index + 1 < node.children().len() {
+                    *y =
+                        y.saturating_add(gap_after_child(node, child, &node.children()[index + 1]));
+                }
+            }
+        };
+        if requested_height > 0 {
+            canvas.with_clip(
+                x,
+                clip_y,
+                remaining_width(area, x),
+                hover_surface_child_clip_height(node, requested_height),
+                draw,
+            );
+        } else {
+            draw(canvas);
+        }
     }
 
     fn draw_container_child(
@@ -234,13 +240,23 @@ mod tests {
         let palette = UiTreeCanvasPalette::from_theme(&theme);
         let renderer = UiTreeCanvasRenderer::new(theme);
         let mut canvas = Canvas::new(180, 80, palette.background);
+        assert_fixed_and_labeled_container(&renderer, &mut canvas, palette);
+        assert_offscreen_child_advances_cursor(&renderer, &mut canvas, palette);
+        assert_overlay_stack_advances_cursor(&renderer, &mut canvas, palette);
+    }
+
+    fn assert_fixed_and_labeled_container(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let fixed = UiNode::new(UiNodeKind::Column, "fixed")
             .height(UiDimension::px(24))
             .child(UiNode::new(UiNodeKind::Text, "first"))
             .child(UiNode::new(UiNodeKind::Text, "second"));
         let mut y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &fixed,
             0,
             &mut y,
@@ -257,7 +273,7 @@ mod tests {
         let labeled = UiNode::new(UiNodeKind::Card, "labeled");
         let mut labeled_y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &labeled,
             0,
             &mut labeled_y,
@@ -271,12 +287,18 @@ mod tests {
             palette,
         );
         assert!(labeled_y >= TEXT_HEIGHT);
+    }
 
+    fn assert_offscreen_child_advances_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let offscreen =
             UiNode::new(UiNodeKind::Column, "").child(UiNode::new(UiNodeKind::Text, "outside"));
         let mut offscreen_y = 0;
         renderer.draw_container(
-            &mut canvas,
+            canvas,
             &offscreen,
             0,
             &mut offscreen_y,
@@ -290,13 +312,19 @@ mod tests {
             palette,
         );
         assert!(offscreen_y > 0);
+    }
 
+    fn assert_overlay_stack_advances_cursor(
+        renderer: &UiTreeCanvasRenderer,
+        canvas: &mut Canvas,
+        palette: UiTreeCanvasPalette,
+    ) {
         let overlay = UiNode::new(UiNodeKind::Stack, "")
             .height(UiDimension::px(20))
             .child(UiNode::new(UiNodeKind::Button, "absolute").position(UiPosition::Absolute));
         let mut overlay_y = 100;
         renderer.draw_overlay_stack(
-            &mut canvas,
+            canvas,
             &overlay,
             0,
             &mut overlay_y,

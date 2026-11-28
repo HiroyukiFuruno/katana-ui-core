@@ -86,7 +86,13 @@ fn collapsible_panel_light_and_dark_panel_uses_theme_surface() {
 #[test]
 fn collapsible_panel_live_operations_use_core_panel_actions() {
     let target = preview_detail::component_action_hit_rect(PAGE);
+    assert_panel_pointer_operation(target);
+    assert_panel_hover_operation(target);
+    assert_panel_keyboard_operation(target);
+    assert_panel_context_operation(target);
+}
 
+fn assert_panel_pointer_operation(target: super::layout_metrics::LayoutRect) {
     let mut pointer_state = panel_state();
     assert!(apply_click(
         &mut pointer_state,
@@ -102,7 +108,9 @@ fn collapsible_panel_live_operations_use_core_panel_actions() {
         pointer_state.screen_state.last_event
     );
     assert_eq!("width=320", pointer_state.screen_state.state_label);
+}
 
+fn assert_panel_hover_operation(target: super::layout_metrics::LayoutRect) {
     let mut hover_state = panel_state();
     let before_hover = render_state(&hover_state);
     assert!(apply_hover_at(
@@ -121,7 +129,9 @@ fn collapsible_panel_live_operations_use_core_panel_actions() {
     );
     assert_eq!("hover=expanded", hover_state.screen_state.state_label);
     assert!(component_body_pixel_diff(PAGE, &before_hover, &after_hover) > 0);
+}
 
+fn assert_panel_keyboard_operation(target: super::layout_metrics::LayoutRect) {
     let mut keyboard_state = panel_state();
     assert!(focus_clickable_at_for_audit(
         &mut keyboard_state,
@@ -139,7 +149,9 @@ fn collapsible_panel_live_operations_use_core_panel_actions() {
         "collapsible_panel_mode_changed",
         keyboard_state.screen_state.last_event
     );
+}
 
+fn assert_panel_context_operation(target: super::layout_metrics::LayoutRect) {
     let mut context_state = panel_state();
     assert!(apply_context_click(
         &mut context_state,

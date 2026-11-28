@@ -71,23 +71,7 @@ impl TabStripRetainedState {
                 (strip_bounds.height() - TAB_GAP_PX * 2.0).max(1.0),
             ),
         );
-        ui.painter().rect_filled(
-            ghost,
-            CORNER_RADIUS_PX,
-            egui::Color32::from_rgba_unmultiplied(
-                DRAG_GHOST_RGBA[0],
-                DRAG_GHOST_RGBA[1],
-                DRAG_GHOST_RGBA[2],
-                DRAG_GHOST_RGBA[RGBA_ALPHA_INDEX],
-            ),
-        );
-        operations.push(TabStripPaintOperation {
-            clip_bounds: ui_rect(strip_bounds),
-            kind: TabStripPaintOperationKind::Fill {
-                bounds: ui_rect(ghost),
-                color_rgba: DRAG_GHOST_RGBA,
-            },
-        });
+        paint_ghost_background(ui, ghost, strip_bounds, operations);
         if has_text {
             let text_bounds = egui::Rect::from_min_size(
                 egui::pos2(
@@ -98,21 +82,54 @@ impl TabStripRetainedState {
             );
             self.paint_overlay_texture(ui, operations, strip_bounds, &texture, text_bounds);
         }
-        if let Some(indicator) = feedback.indicator {
-            ui.painter().rect_filled(
-                indicator,
-                1.0,
-                egui::Color32::from_rgb(PREEDIT_RGBA[0], PREEDIT_RGBA[1], PREEDIT_RGBA[2]),
-            );
-            operations.push(TabStripPaintOperation {
-                clip_bounds: ui_rect(strip_bounds),
-                kind: TabStripPaintOperationKind::Fill {
-                    bounds: ui_rect(indicator),
-                    color_rgba: PREEDIT_RGBA,
-                },
-            });
-        }
+        paint_drop_indicator(ui, feedback.indicator, strip_bounds, operations);
         Ok(())
+    }
+}
+
+fn paint_ghost_background(
+    ui: &egui::Ui,
+    ghost: egui::Rect,
+    strip_bounds: egui::Rect,
+    operations: &mut Vec<TabStripPaintOperation>,
+) {
+    ui.painter().rect_filled(
+        ghost,
+        CORNER_RADIUS_PX,
+        egui::Color32::from_rgba_unmultiplied(
+            DRAG_GHOST_RGBA[0],
+            DRAG_GHOST_RGBA[1],
+            DRAG_GHOST_RGBA[2],
+            DRAG_GHOST_RGBA[RGBA_ALPHA_INDEX],
+        ),
+    );
+    operations.push(TabStripPaintOperation {
+        clip_bounds: ui_rect(strip_bounds),
+        kind: TabStripPaintOperationKind::Fill {
+            bounds: ui_rect(ghost),
+            color_rgba: DRAG_GHOST_RGBA,
+        },
+    });
+}
+fn paint_drop_indicator(
+    ui: &egui::Ui,
+    indicator: Option<egui::Rect>,
+    strip_bounds: egui::Rect,
+    operations: &mut Vec<TabStripPaintOperation>,
+) {
+    if let Some(indicator) = indicator {
+        ui.painter().rect_filled(
+            indicator,
+            1.0,
+            egui::Color32::from_rgb(PREEDIT_RGBA[0], PREEDIT_RGBA[1], PREEDIT_RGBA[2]),
+        );
+        operations.push(TabStripPaintOperation {
+            clip_bounds: ui_rect(strip_bounds),
+            kind: TabStripPaintOperationKind::Fill {
+                bounds: ui_rect(indicator),
+                color_rgba: PREEDIT_RGBA,
+            },
+        });
     }
 }
 

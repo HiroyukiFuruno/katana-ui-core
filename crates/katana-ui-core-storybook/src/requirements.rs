@@ -98,13 +98,57 @@ impl StoryRequirements {
     }
 
     pub(crate) fn minimum_nodes_for(page: &str) -> usize {
-        match page {
-            "text" | "icon" | "divider" | "spacer" | "key-cap" | "loading-dots" | "spinner"
-            | "progress-bar" | "color-swatch" | "toggle" | "slide-control" | "chip"
-            | "shortcut-combo" | "skeleton" | "virtualization" | "motion" => MIN_SINGLE_NODE,
-            "button" | "text-button" | "svg-button" | "icon-text-button" | "text-input"
-            | "text-area" | "checkbox" | "radio" | "badge" => MIN_SINGLE_NODE,
-            "card"
+        if single_node_page(page) {
+            return MIN_SINGLE_NODE;
+        }
+        if child_node_page(page) {
+            return MIN_CHILDREN_NODE;
+        }
+        if composite_node_page(page) {
+            return MIN_COMPOSITE_NODE;
+        }
+        if page == "command-palette" {
+            return MIN_COMMAND_PALETTE_NODE;
+        }
+        MIN_CHILDREN_NODE
+    }
+}
+
+fn single_node_page(page: &str) -> bool {
+    matches!(
+        page,
+        "text"
+            | "icon"
+            | "divider"
+            | "spacer"
+            | "key-cap"
+            | "loading-dots"
+            | "spinner"
+            | "progress-bar"
+            | "color-swatch"
+            | "toggle"
+            | "slide-control"
+            | "chip"
+            | "shortcut-combo"
+            | "skeleton"
+            | "virtualization"
+            | "motion"
+            | "button"
+            | "text-button"
+            | "svg-button"
+            | "icon-text-button"
+            | "text-input"
+            | "text-area"
+            | "checkbox"
+            | "radio"
+            | "badge",
+    )
+}
+
+fn child_node_page(page: &str) -> bool {
+    matches!(
+        page,
+        "card"
             | "tooltip"
             | "modal"
             | "popover"
@@ -121,8 +165,14 @@ impl StoryRequirements {
             | "shortcut-cheatsheet"
             | "skeleton-cluster"
             | "collapsible-panel"
-            | "startup-state-panel" => MIN_CHILDREN_NODE,
-            "list"
+            | "startup-state-panel",
+    )
+}
+
+fn composite_node_page(page: &str) -> bool {
+    matches!(
+        page,
+        "list"
             | "menu"
             | "context-menu"
             | "tabs"
@@ -154,11 +204,8 @@ impl StoryRequirements {
             | "drag-and-drop"
             | "closeable-tab-strip"
             | "panel"
-            | "theme-tokens" => MIN_COMPOSITE_NODE,
-            "command-palette" => MIN_COMMAND_PALETTE_NODE,
-            _ => MIN_CHILDREN_NODE,
-        }
-    }
+            | "theme-tokens",
+    )
 }
 
 #[cfg(test)]

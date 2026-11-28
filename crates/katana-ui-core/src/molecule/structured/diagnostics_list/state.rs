@@ -1,7 +1,8 @@
+use super::bulk::{apply_fix, bulk_apply};
 use super::{
-    BulkFixSkipReason, DiagnosticId, DiagnosticItem, DiagnosticKeyboardInput, DiagnosticScopeInput,
+    DiagnosticId, DiagnosticItem, DiagnosticKeyboardInput, DiagnosticScopeInput,
     DiagnosticScopeKey, DiagnosticsListAction, DiagnosticsListEvent, DiagnosticsListOptions,
-    DiagnosticsListPlanner, retained_selection::selected_visible_id,
+    retained_selection::selected_visible_id,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -16,6 +17,8 @@ pub struct DiagnosticsListState {
     pub expanded_ids: BTreeSet<DiagnosticId>,
     pub loading: bool,
     pub bulk_preview_open: bool,
+    #[serde(default)]
+    pub collapsed_group_keys: BTreeSet<String>,
     pub selected_scope_key: Option<DiagnosticScopeKey>,
 }
 
@@ -34,7 +37,33 @@ impl DiagnosticsListState {
             | DiagnosticsListAction::SetSeverityFilter(_) => {
                 vec![DiagnosticsListEvent::FilterChanged]
             }
-            DiagnosticsListAction::Select(id) => self.select(id),
+            DiagnosticsListAction::Select(id) => {
+                /* WHY: 選択状態は非表示項目も保持し、実操作の可視性はActivateとkeyboardで検査する。 */
+                if !items.iter().any(|item| item.id == id) {
+                    return Vec::new();
+                }
+                self.select(id)
+            }
+            DiagnosticsListAction::Activate(id) => self.activate(id, items, options),
+            DiagnosticsListAction::SupplementalAction { id, action_id } => {
+                self.supplemental_action(id, action_id, items, options)
+            }
+            DiagnosticsListAction::ToggleGroup(key) => {
+                self.set_group_expansion(items, options, Some(key), None)
+            }
+            DiagnosticsListAction::CollapseVisibleGroups => {
+                self.set_group_expansion(items, options, None, Some(false))
+            }
+            DiagnosticsListAction::ExpandVisibleGroups => {
+                self.set_group_expansion(items, options, None, Some(true))
+            }
+            DiagnosticsListAction::CancelBulkPreview => {
+                if !self.bulk_preview_open {
+                    return Vec::new();
+                }
+                self.bulk_preview_open = false;
+                vec![DiagnosticsListEvent::BulkFixPreviewCancelled]
+            }
             DiagnosticsListAction::SelectScope(key) => self.select_scope(key, scopes),
             DiagnosticsListAction::ToggleFixPreview(id) => self.toggle_fix_preview(id),
             DiagnosticsListAction::ApplyFix(id) => apply_fix(items, id),
@@ -99,7 +128,12 @@ impl DiagnosticsListState {
         options: &DiagnosticsListOptions,
     ) -> Vec<DiagnosticsListEvent> {
         self.bulk_preview_open = false;
-        bulk_apply(items, self.selected_scope_key.as_ref(), options)
+        let visible_ids = self
+            .visible_snapshot(items, options)
+            .visible_ids
+            .into_iter()
+            .collect();
+        bulk_apply(items, &visible_ids)
     }
 
     fn apply_keyboard(
@@ -152,7 +186,8 @@ impl DiagnosticsListState {
         options: &DiagnosticsListOptions,
         forward: bool,
     ) -> Vec<DiagnosticsListEvent> {
-        let ids = visible_items(items, options, self.selected_scope_key.as_ref())
+        let ids = self
+            .visible_items(items, options)
             .into_iter()
             .map(|it| it.id.clone())
             .collect::<Vec<_>>();
@@ -168,7 +203,7 @@ impl DiagnosticsListState {
         options: &DiagnosticsListOptions,
         forward: bool,
     ) -> Vec<DiagnosticsListEvent> {
-        let visible = visible_items(items, options, self.selected_scope_key.as_ref());
+        let visible = self.visible_items(items, options);
         let errors = visible
             .into_iter()
             .filter(|it| it.severity.is_error())
@@ -223,50 +258,6 @@ impl DiagnosticsListState {
             expanded: false,
         }]
     }
-}
-
-fn visible_items<'a>(
-    items: &'a [DiagnosticItem],
-    options: &DiagnosticsListOptions,
-    scope_key: Option<&DiagnosticScopeKey>,
-) -> Vec<&'a DiagnosticItem> {
-    DiagnosticsListPlanner::visible_items_for_scope(items, options, scope_key)
-}
-
-fn apply_fix(items: &[DiagnosticItem], id: DiagnosticId) -> Vec<DiagnosticsListEvent> {
-    items
-        .iter()
-        .find(|it| it.id == id && it.quickfix.is_some())
-        .map_or_else(Vec::new, |_| {
-            vec![DiagnosticsListEvent::DiagnosticFixApplied { id }]
-        })
-}
-
-fn bulk_apply(
-    items: &[DiagnosticItem],
-    selected_scope_key: Option<&DiagnosticScopeKey>,
-    options: &DiagnosticsListOptions,
-) -> Vec<DiagnosticsListEvent> {
-    let visible = visible_items(items, options, selected_scope_key);
-    let visible_ids = visible
-        .iter()
-        .map(|it| it.id.clone())
-        .collect::<BTreeSet<_>>();
-    let mut applied_ids = Vec::new();
-    let mut skipped_ids = Vec::new();
-    for item in items {
-        if !visible_ids.contains(&item.id) {
-            skipped_ids.push((item.id.clone(), BulkFixSkipReason::FilteredOut));
-        } else if item.quickfix.is_some() {
-            applied_ids.push(item.id.clone());
-        } else {
-            skipped_ids.push((item.id.clone(), BulkFixSkipReason::NoQuickfix));
-        }
-    }
-    vec![DiagnosticsListEvent::BulkFixApplied {
-        applied_ids,
-        skipped_ids,
-    }]
 }
 
 fn next_id(

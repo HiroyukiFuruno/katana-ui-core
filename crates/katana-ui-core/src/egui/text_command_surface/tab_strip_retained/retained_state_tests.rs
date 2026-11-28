@@ -1,3 +1,4 @@
+use super::super::TabStripRootItem;
 use super::*;
 use crate::egui::text_command_surface::{
     TabStripCorrelation, TabStripGroupDescriptor, TabStripGroupTarget, TabStripProjection,
@@ -11,6 +12,8 @@ mod fixtures;
 mod lease_sync;
 #[path = "retained_state_tests/navigation.rs"]
 mod navigation;
+#[path = "retained_state_tests/scroll_offset.rs"]
+mod scroll_offset;
 use fixtures::*;
 
 #[test]
@@ -172,12 +175,12 @@ fn show_projection_keeps_empty_tab_and_group_labels_interactive() {
         if clear_root_items {
             invalid_tab.root_items.clear();
         }
-        let mut tab_result = None;
-        let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
-            tab_result = Some(state.show_projection(ui, &invalid_tab, &mut false, 0.0));
-        });
-        output.textures_delta.clear();
-        assert!(tab_result.expect("empty tab frame should execute").is_ok());
+        assert_empty_projection_is_interactive(
+            &context,
+            &mut state,
+            &invalid_tab,
+            "empty tab frame should execute",
+        );
 
         let mut invalid_group =
             TabStripProjection::new(3, TabStripCorrelation::from_opaque_bytes(b"invalid-group"))
@@ -188,17 +191,27 @@ fn show_projection_keeps_empty_tab_and_group_labels_interactive() {
         if clear_root_items {
             invalid_group.root_items.clear();
         }
-        let mut group_result = None;
-        let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
-            group_result = Some(state.show_projection(ui, &invalid_group, &mut false, 0.0));
-        });
-        output.textures_delta.clear();
-        assert!(
-            group_result
-                .expect("empty group frame should execute")
-                .is_ok()
+        assert_empty_projection_is_interactive(
+            &context,
+            &mut state,
+            &invalid_group,
+            "empty group frame should execute",
         );
     }
+}
+
+fn assert_empty_projection_is_interactive(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    projection: &TabStripProjection,
+    message: &str,
+) {
+    let mut result = None;
+    let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
+        result = Some(state.show_projection(ui, projection, &mut false, 0.0));
+    });
+    output.textures_delta.clear();
+    assert!(result.expect(message).is_ok());
 }
 
 #[test]

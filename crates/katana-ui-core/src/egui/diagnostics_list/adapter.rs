@@ -10,9 +10,19 @@ use crate::text_raster::{
 
 use super::types::DiagnosticsListStyle;
 
+mod controls;
+mod frame;
+mod groups;
+mod header;
 mod input;
+mod item_controls;
+mod item_keyboard;
+mod item_render;
+mod item_row;
 mod items;
 mod render;
+mod scope_keyboard;
+mod scroll;
 
 #[cfg(test)]
 #[path = "adapter/interaction_boundary_tests.rs"]
@@ -30,6 +40,19 @@ mod texture_identity_tests;
 #[path = "adapter/hidpi_contract_tests.rs"]
 mod hidpi_contract_tests;
 
+#[cfg(test)]
+#[path = "adapter/scope_keyboard_coverage_tests.rs"]
+mod scope_keyboard_coverage_tests;
+
+#[cfg(test)]
+#[path = "adapter/ui_render_coverage_tests.rs"]
+mod ui_render_coverage_tests;
+
+#[cfg(test)]
+#[path = "adapter/defensive_render_coverage_tests.rs"]
+mod defensive_render_coverage_tests;
+
+#[derive(Clone, Copy)]
 pub(super) struct DiagnosticsRenderLayout<'a> {
     pub(super) style: &'a DiagnosticsListStyle,
     pub(super) surface: egui::Rect,
@@ -51,17 +74,19 @@ pub struct EguiDiagnosticsListAdapter {
 }
 
 impl EguiDiagnosticsListAdapter {
-    pub fn new(id_source: impl egui::AsId) -> Result<Self, EguiDiagnosticsListError> {
+    pub fn new(
+        id_source: impl std::hash::Hash + std::fmt::Debug,
+    ) -> Result<Self, EguiDiagnosticsListError> {
         let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
         Ok(Self::with_resources(id_source, &resources))
     }
 
     pub(crate) fn with_resources(
-        id_source: impl egui::AsId,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         resources: &PlatformTextRasterResources,
     ) -> Self {
         Self {
-            id: egui::Id::new(id_source),
+            id: egui::Id::unique(id_source),
             text_rasterizer: resources.rasterizer(),
             textures: RgbaTextureCache::new(DEFAULT_TEXTURE_CACHE_CAPACITY),
             last_paint_plan: None,
@@ -87,3 +112,6 @@ impl EguiDiagnosticsListAdapter {
         self.scroll_y
     }
 }
+
+#[cfg(test)]
+mod keyboard_test_support;

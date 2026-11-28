@@ -1,9 +1,14 @@
-use super::super::keyboard::input_event;
+use super::super::keyboard::{input_event, normalize_event};
 use super::super::model::EguiTextSurfaceInputPolicy;
 use crate::text_surface::{TextSurface, TextSurfaceEvent, TextSurfaceLayout};
 
 pub(crate) trait OrderedKeyboardInput {
-    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event) -> bool;
+    fn before(
+        &mut self,
+        surface: &mut TextSurface,
+        event: &egui::Event,
+        event_index: usize,
+    ) -> bool;
     fn after(&mut self, surface: &TextSurface, events: &[TextSurfaceEvent]);
 }
 
@@ -28,12 +33,13 @@ pub(super) fn apply_keyboard(
         .into_iter()
         .enumerate()
     {
+        let event = normalize_event(event);
         let before_value = ordered
             .as_ref()
             .map(|_| surface.state().text_area.value.clone());
         if ordered
             .as_deref_mut()
-            .is_some_and(|handler| handler.before(surface, &event))
+            .is_some_and(|handler| handler.before(surface, &event, index))
         {
             consumed.push(index);
         } else if !input_policy.suppresses_event(&event) {

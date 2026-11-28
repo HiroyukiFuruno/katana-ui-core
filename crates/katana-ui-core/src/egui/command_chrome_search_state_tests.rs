@@ -54,6 +54,25 @@ fn synchronization_rebuilds_surfaces_for_identity_presentation_and_size_changes(
     assert_eq!(state.replace.props().disabled_reason, None);
 }
 
+#[test]
+fn query_focus_request_is_issued_once_without_changing_the_query_or_replace_surface() {
+    let mut strip = strip("search-focus", "Search", "Replace", false);
+    assert!(strip.synchronize_query_focus_request(Some(
+        crate::text_surface::TextSurfaceFocusRequest::new(
+            crate::text_surface::TextSurfaceFocusRequestToken::new("focus-search-once"),
+            true,
+        ),
+    )));
+    let mut state = SearchSurfaceState::new(&strip, &style(160, 24));
+    let query = state.query.state().text_area.value.clone();
+    let replace = state.replace.state().text_area.value.clone();
+
+    assert!(state.query.issue_controlled_focus_request().is_some());
+    assert_eq!(None, state.query.issue_controlled_focus_request());
+    assert_eq!(state.query.state().text_area.value, query);
+    assert_eq!(state.replace.state().text_area.value, replace);
+}
+
 fn strip(
     state_id: &str,
     query_label: &str,

@@ -214,6 +214,8 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
             state_id: fixtures::search_presentation_state_id(),
             label: "検索と置換".to_string(),
             value: fixtures::search_presentation(),
+            navigation_focus_scope: Default::default(),
+            query_focus_request: None,
         }),
         context_menu: None,
     };

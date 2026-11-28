@@ -30,13 +30,25 @@ impl EguiTextCommandSurfaceHostProjectionLease {
         Self {
             token,
             router,
+            ordered_history: None,
             source_address: None,
             tab_strip: None,
             status_diagnostics: None,
             editor_viewport: None,
+            breadcrumb: None,
             context_menu_enabled_resolver: None,
             global_actions: None,
         }
+    }
+
+    /// Installs the host-owned history resolver for ordered text input in this retained root.
+    #[must_use]
+    pub fn with_ordered_history_port(
+        mut self,
+        port: Box<dyn super::super::KucOrderedHistoryPort>,
+    ) -> Self {
+        self.ordered_history = Some(port);
+        self
     }
 
     #[must_use]
@@ -57,6 +69,12 @@ impl EguiTextCommandSurfaceHostProjectionLease {
     #[must_use]
     pub fn with_editor_viewport(mut self, lease: EditorViewportProjectionLease) -> Self {
         self.editor_viewport = Some(lease);
+        self
+    }
+
+    #[must_use]
+    pub fn with_breadcrumb(mut self, lease: super::super::BreadcrumbProjectionLease) -> Self {
+        self.breadcrumb = Some(lease);
         self
     }
 
@@ -90,10 +108,12 @@ impl EguiTextCommandSurfaceHostProjectionLease {
             self.token,
             HostProjectionAttachments {
                 router: self.router,
+                ordered_history: self.ordered_history,
                 source_address: self.source_address,
                 tab_strip: self.tab_strip,
                 status_diagnostics: self.status_diagnostics,
                 editor_viewport: self.editor_viewport,
+                breadcrumb: self.breadcrumb,
                 context_menu_enabled_resolver: self.context_menu_enabled_resolver,
                 global_actions: self.global_actions,
             },

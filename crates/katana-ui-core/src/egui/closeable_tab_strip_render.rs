@@ -1,10 +1,8 @@
-use crate::molecule::structured::{
-    CloseableTab, CloseableTabClosePresentation, CloseableTabStripAction, CloseableTabStripEvent,
-    CloseableTabStripIntent,
-};
+use crate::molecule::structured::{CloseableTabStripAction, CloseableTabStripEvent};
 use egui::{Align, Button, Layout};
 
 use super::closeable_tab_strip_data::TabStripItems;
+use super::closeable_tab_strip_tab::{render_tab, render_tab_list};
 
 pub(super) struct RenderedCloseableTabStripLayout {
     pub(super) widget_rect: egui::Rect,
@@ -25,59 +23,16 @@ pub(super) fn render_tab_strip(
     let mut close_rects = Vec::new();
     let mut groups = Vec::new();
 
-    let widget_rect = ui
-        .scope(|ui| {
-            ui.horizontal_wrapped(|ui| {
-                for tab in &items.pinned_tabs {
-                    render_tab(
-                        ui,
-                        tab,
-                        strip,
-                        &mut tabs,
-                        #[cfg(test)]
-                        &mut close_rects,
-                        events,
-                    );
-                }
-                for group in &items.root_groups {
-                    render_group(
-                        ui,
-                        group,
-                        items,
-                        strip,
-                        &mut tabs,
-                        #[cfg(test)]
-                        &mut close_rects,
-                        &mut groups,
-                        events,
-                    );
-                }
-                for tab in &items.unknown_group_tabs {
-                    render_tab(
-                        ui,
-                        tab,
-                        strip,
-                        &mut tabs,
-                        #[cfg(test)]
-                        &mut close_rects,
-                        events,
-                    );
-                }
-                for tab in &items.ungrouped_tabs {
-                    render_tab(
-                        ui,
-                        tab,
-                        strip,
-                        &mut tabs,
-                        #[cfg(test)]
-                        &mut close_rects,
-                        events,
-                    );
-                }
-            });
-        })
-        .response
-        .rect;
+    let widget_rect = render_root_contents(
+        ui,
+        items,
+        strip,
+        &mut tabs,
+        #[cfg(test)]
+        &mut close_rects,
+        &mut groups,
+        events,
+    );
 
     RenderedCloseableTabStripLayout {
         widget_rect,
@@ -86,6 +41,63 @@ pub(super) fn render_tab_strip(
         close_rects,
         group_rects: groups,
     }
+}
+
+fn render_root_contents(
+    ui: &mut egui::Ui,
+    items: &TabStripItems,
+    strip: &mut crate::molecule::structured::CloseableTabStrip,
+    tabs: &mut Vec<(String, egui::Rect)>,
+    #[cfg(test)] close_rects: &mut Vec<(String, egui::Rect)>,
+    groups: &mut Vec<(String, egui::Rect)>,
+    events: &mut Vec<CloseableTabStripEvent>,
+) -> egui::Rect {
+    ui.scope(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            render_tab_list(
+                ui,
+                &items.pinned_tabs,
+                strip,
+                tabs,
+                #[cfg(test)]
+                close_rects,
+                events,
+            );
+            for group in &items.root_groups {
+                render_group(
+                    ui,
+                    group,
+                    items,
+                    strip,
+                    tabs,
+                    #[cfg(test)]
+                    close_rects,
+                    groups,
+                    events,
+                );
+            }
+            render_tab_list(
+                ui,
+                &items.unknown_group_tabs,
+                strip,
+                tabs,
+                #[cfg(test)]
+                close_rects,
+                events,
+            );
+            render_tab_list(
+                ui,
+                &items.ungrouped_tabs,
+                strip,
+                tabs,
+                #[cfg(test)]
+                close_rects,
+                events,
+            );
+        });
+    })
+    .response
+    .rect
 }
 
 fn render_group(
@@ -143,88 +155,4 @@ fn render_group(
         }
     });
     group_rects.push((group.id.as_str().to_owned(), rendered.response.rect));
-}
-
-fn render_tab(
-    ui: &mut egui::Ui,
-    tab: &CloseableTab,
-    strip: &mut crate::molecule::structured::CloseableTabStrip,
-    rects: &mut Vec<(String, egui::Rect)>,
-    #[cfg(test)] close_rects: &mut Vec<(String, egui::Rect)>,
-    events: &mut Vec<CloseableTabStripEvent>,
-) {
-    let mut label = egui::RichText::new(&tab.title);
-    if tab.dirty {
-        label = label.italics();
-    }
-    if tab.pinned {
-        label = label.strong();
-    }
-    let close_presentation = tab.close_presentation.as_ref().filter(|presentation| {
-        tab.closeable && !tab.pinned && !presentation.visible_label.is_empty()
-    });
-    let (response, close_response) = ui
-        .with_layout(Layout::left_to_right(Align::Center), |ui| {
-            let response = ui
-                .add(
-                    Button::selectable(
-                        strip.state().active_tab_id.as_ref() == Some(&tab.id),
-                        label,
-                    )
-                    .frame_when_inactive(true),
-                )
-                .on_hover_text(tab.tooltip.as_deref().unwrap_or(&tab.title));
-            if response.clicked()
-                || response.has_focus()
-                    && ui.input(|input| {
-                        input.key_pressed(egui::Key::Enter) || input.key_pressed(egui::Key::Space)
-                    })
-            {
-                events.extend(strip.apply_action(CloseableTabStripAction::SelectTab {
-                    tab_id: tab.id.clone(),
-                }));
-            }
-            let close_response = close_presentation.map(|presentation| {
-                let response = ui
-                    .button(presentation.visible_label.as_str())
-                    .on_hover_text(presentation.tooltip.as_str());
-                publish_close_accessibility(ui, &response, presentation);
-                response
-            });
-            (response, close_response)
-        })
-        .inner;
-    rects.push((tab.id.as_str().to_owned(), response.rect));
-    if let Some(close_response) = close_response {
-        #[cfg(test)]
-        close_rects.push((tab.id.as_str().to_owned(), close_response.rect));
-        if close_response.clicked()
-            || ui.input(|input| {
-                input
-                    .has_accesskit_action_request(close_response.id, egui::accesskit::Action::Click)
-            })
-            || close_response.has_focus()
-                && ui.input(|input| {
-                    input.key_pressed(egui::Key::Enter) || input.key_pressed(egui::Key::Space)
-                })
-        {
-            events.extend(
-                strip.apply_intent(CloseableTabStripIntent::RequestTabClose {
-                    tab_id: tab.id.clone(),
-                }),
-            );
-        }
-    }
-}
-
-fn publish_close_accessibility(
-    ui: &egui::Ui,
-    response: &egui::Response,
-    presentation: &CloseableTabClosePresentation,
-) {
-    ui.ctx().accesskit_node_builder(response.id, |node| {
-        node.set_role(egui::accesskit::Role::Button);
-        node.set_label(presentation.accessibility_label.as_str());
-        node.add_action(egui::accesskit::Action::Click);
-    });
 }

@@ -1,6 +1,6 @@
 use super::{
-    valid_selection, FullTextCommandSurfaceScenarioError, FullTextCommandSurfaceScenarioSession,
-    ScenarioSessionState, ScenarioSessionUpdate,
+    FullTextCommandSurfaceScenarioError, FullTextCommandSurfaceScenarioSession,
+    ScenarioSessionState, ScenarioSessionUpdate, valid_selection,
 };
 use crate::egui::text_command_surface::{
     EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceRootEventTransport,
@@ -88,7 +88,7 @@ fn render_current_and_forward(
     input: egui::RawInput,
 ) -> crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput {
     let mut output = None;
-    let mut platform_output = context.run_ui(input, |ui| {
+    let mut platform_output = context.run_ui(session_test_input(context, input), |ui| {
         output = Some(root.show_output_for_test(ui));
     });
     platform_output.textures_delta.clear();
@@ -108,10 +108,101 @@ fn render_current(
     input: egui::RawInput,
 ) -> crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput {
     let mut output = None;
-    crate::egui::run_ui_discard(context, input, |ui| {
+    crate::egui::run_ui_discard(context, session_test_input(context, input), |ui| {
         output = Some(root.show_output_for_test(ui));
     });
     output
         .expect("root renders")
         .expect("root output is available")
+}
+const SESSION_FOCUS_STAGE_COUNT: usize = 2;
+fn focus_session(
+    context: &egui::Context,
+    root: &mut crate::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+    session: &FullTextCommandSurfaceScenarioSession,
+    stages: &[crate::egui::text_command_surface::FullTextCommandSurfaceRawInputStage],
+    lease_message: &str,
+) {
+    for stage in stages.iter().take(SESSION_FOCUS_STAGE_COUNT) {
+        let mut input = egui::RawInput::default();
+        stage.apply_to(&mut input);
+        let _ = render_and_forward(
+            context,
+            root,
+            session.synchronize_lease().expect(lease_message),
+            input,
+        );
+    }
+}
+
+const SESSION_TEST_VIEWPORT_SIZE: egui::Vec2 = egui::vec2(1280.0, 720.0);
+
+fn session_test_input(context: &egui::Context, mut input: egui::RawInput) -> egui::RawInput {
+    /* WHY: 初回の未指定画面だけを実寸fixtureにし、明示寸法と後続frameの保持は変えない。 */
+    if context.cumulative_frame_nr() == 0 && input.screen_rect.is_none() {
+        input.screen_rect = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            SESSION_TEST_VIEWPORT_SIZE,
+        ));
+    }
+    input
+}
+
+fn selection_motion_input() -> egui::RawInput {
+    let mut input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            SESSION_TEST_VIEWPORT_SIZE,
+        )),
+        ..egui::RawInput::default()
+    };
+    input.viewports.insert(
+        egui::ViewportId::ROOT,
+        egui::ViewportInfo {
+            native_pixels_per_point: Some(1.0),
+            ..egui::ViewportInfo::default()
+        },
+    );
+    input
+}
+
+fn render_scenario_stage(
+    context: &egui::Context,
+    root: &mut crate::egui::text_command_surface::EguiTextCommandSurfaceHostRoot,
+    stage: &crate::egui::text_command_surface::FullTextCommandSurfaceRawInputStage,
+) -> crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput {
+    let mut input = egui::RawInput::default();
+    stage.apply_to(&mut input);
+    render_current_and_forward(context, root, input)
+}
+
+fn assert_text_and_ime_stage(
+    opening: &crate::egui::text_command_surface::EguiTextCommandSurfaceRootOutput,
+) {
+    assert!(opening.evidence_text.events.iter().any(|event| {
+        matches!(
+            event,
+            crate::text_surface::TextSurfaceEvent::TextArea(
+                crate::atom::TextAreaEvent::Change(value)
+            ) if value.contains("consumer artifact input")
+        )
+    }));
+
+    let ime = opening;
+    assert!(ime.evidence_text.events.iter().any(|event| {
+        matches!(
+            event,
+            crate::text_surface::TextSurfaceEvent::TextArea(
+                crate::atom::TextAreaEvent::ImeCommit(value)
+            ) if value == "入力"
+        )
+    }));
+    assert!(
+        ime.evidence_text
+            .record
+            .frame
+            .layout_identity
+            .contains("入力"),
+        "the focused TextAreaState retains the IME commit"
+    );
 }

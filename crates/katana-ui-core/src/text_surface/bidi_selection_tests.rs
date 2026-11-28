@@ -5,6 +5,9 @@ use super::{
 use crate::atom::TextArea;
 use crate::render_model::{UiRect, UiTextSpan};
 
+const BIDI_VIEWPORT_WIDTH: u32 = 40;
+const BIDI_VIEWPORT_HEIGHT: u32 = 10;
+
 #[test]
 fn pointer_selection_preserves_the_chosen_bidi_caret_affinity_in_the_frame() {
     let text = "a\u{05d0}\u{05d1}b";
@@ -13,37 +16,7 @@ fn pointer_selection_preserves_the_chosen_bidi_caret_affinity_in_the_frame() {
         vec![UiTextSpan::plain(text)],
         TextSurfaceViewport::new(0, 0, 40, 10),
     ));
-    let layout = TextSurfaceLayout::from_grapheme_boxes(
-        "raster:bidi:1",
-        UiRect::new(0, 0, 40, 10),
-        text,
-        vec![
-            TextSurfaceGraphemeBox {
-                grapheme_index: 0,
-                byte_start: 0,
-                byte_end: 1,
-                bounds: UiRect::new(0, 0, 10, 10),
-            },
-            TextSurfaceGraphemeBox {
-                grapheme_index: 1,
-                byte_start: 1,
-                byte_end: 3,
-                bounds: UiRect::new(20, 0, 10, 10),
-            },
-            TextSurfaceGraphemeBox {
-                grapheme_index: 2,
-                byte_start: 3,
-                byte_end: 5,
-                bounds: UiRect::new(10, 0, 10, 10),
-            },
-            TextSurfaceGraphemeBox {
-                grapheme_index: 3,
-                byte_start: 5,
-                byte_end: 6,
-                bounds: UiRect::new(30, 0, 10, 10),
-            },
-        ],
-    );
+    let layout = bidi_layout("raster:bidi:1", text);
 
     let outcome = surface.apply_layout_action(
         &layout,
@@ -66,7 +39,7 @@ fn public_hit_test_with_affinity_preserves_the_clicked_bidi_caret_side() {
     let text = "a\u{05d0}\u{05d1}b";
     let layout = TextSurfaceLayout::from_grapheme_boxes(
         "raster:bidi:public-affinity",
-        UiRect::new(0, 0, 40, 10),
+        UiRect::new(0, 0, BIDI_VIEWPORT_WIDTH, BIDI_VIEWPORT_HEIGHT),
         text,
         vec![
             TextSurfaceGraphemeBox {
@@ -206,9 +179,37 @@ fn pointer_drag_keeps_its_final_bidi_caret_affinity_after_release() {
         vec![UiTextSpan::plain(text)],
         TextSurfaceViewport::new(0, 0, 40, 10),
     ));
-    let layout = TextSurfaceLayout::from_grapheme_boxes(
-        "raster:bidi:drag",
-        UiRect::new(0, 0, 40, 10),
+    let layout = bidi_layout("raster:bidi:drag", text);
+
+    let press = surface.apply_layout_action(
+        &layout,
+        TextSurfaceLayoutAction::PointerPress {
+            point: TextSurfacePoint::new(1, 5),
+            extend_selection: false,
+        },
+    );
+    let drag = surface.apply_layout_action(
+        &layout,
+        TextSurfaceLayoutAction::PointerDrag {
+            point: TextSurfacePoint::new(11, 5),
+        },
+    );
+    let release = surface.apply_layout_action(&layout, TextSurfaceLayoutAction::PointerRelease);
+
+    assert!(press.handled);
+    assert!(drag.handled);
+    assert!(release.handled);
+    assert_eq!(5, drag.state.text_area.caret);
+    assert_eq!(
+        UiRect::new(10, 0, 1, 10),
+        surface.frame(&layout).selection.caret
+    );
+}
+
+fn bidi_layout(identity: &str, text: &str) -> TextSurfaceLayout {
+    TextSurfaceLayout::from_grapheme_boxes(
+        identity,
+        UiRect::new(0, 0, BIDI_VIEWPORT_WIDTH, BIDI_VIEWPORT_HEIGHT),
         text,
         vec![
             TextSurfaceGraphemeBox {
@@ -236,29 +237,5 @@ fn pointer_drag_keeps_its_final_bidi_caret_affinity_after_release() {
                 bounds: UiRect::new(30, 0, 10, 10),
             },
         ],
-    );
-
-    let press = surface.apply_layout_action(
-        &layout,
-        TextSurfaceLayoutAction::PointerPress {
-            point: TextSurfacePoint::new(1, 5),
-            extend_selection: false,
-        },
-    );
-    let drag = surface.apply_layout_action(
-        &layout,
-        TextSurfaceLayoutAction::PointerDrag {
-            point: TextSurfacePoint::new(11, 5),
-        },
-    );
-    let release = surface.apply_layout_action(&layout, TextSurfaceLayoutAction::PointerRelease);
-
-    assert!(press.handled);
-    assert!(drag.handled);
-    assert!(release.handled);
-    assert_eq!(5, drag.state.text_area.caret);
-    assert_eq!(
-        UiRect::new(10, 0, 1, 10),
-        surface.frame(&layout).selection.caret
-    );
+    )
 }

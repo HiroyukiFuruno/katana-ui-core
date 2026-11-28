@@ -303,6 +303,16 @@ mod tests {
 
     #[test]
     fn button_option_value_cycles_cover_every_enum_variant() {
+        assert_width_modes();
+        assert_height_modes();
+        assert_tab_indices();
+        assert_z_indices();
+        assert_command_modes();
+        assert_icon_positions();
+        assert_layout_presets();
+    }
+
+    fn assert_width_modes() {
         for width in [
             StorybookButtonWidthMode::Auto,
             StorybookButtonWidthMode::Px,
@@ -321,6 +331,9 @@ mod tests {
             assert!(!width.label().is_empty());
             let _ = width.next();
         }
+    }
+
+    fn assert_height_modes() {
         for height in [
             StorybookButtonHeightMode::Auto,
             StorybookButtonHeightMode::Compact,
@@ -338,6 +351,9 @@ mod tests {
             assert!(!height.label().is_empty());
             let _ = height.next();
         }
+    }
+
+    fn assert_tab_indices() {
         for tab_index in [
             StorybookButtonTabIndex::Zero,
             StorybookButtonTabIndex::One,
@@ -355,6 +371,9 @@ mod tests {
             assert!(!tab_index.label().is_empty());
             let _ = tab_index.next();
         }
+    }
+
+    fn assert_z_indices() {
         for z_index in [
             StorybookButtonZIndex::Auto,
             StorybookButtonZIndex::Raised,
@@ -372,6 +391,9 @@ mod tests {
             assert!(!z_index.label().is_empty());
             let _ = z_index.next();
         }
+    }
+
+    fn assert_command_modes() {
         for command in [
             StorybookButtonCommandMode::Save,
             StorybookButtonCommandMode::Open,
@@ -388,6 +410,9 @@ mod tests {
             assert!(!command.label().is_empty());
             let _ = command.next();
         }
+    }
+
+    fn assert_icon_positions() {
         for position in [
             StorybookButtonIconPosition::Leading,
             StorybookButtonIconPosition::Trailing,
@@ -404,6 +429,9 @@ mod tests {
             assert!(!position.label().is_empty());
             let _ = position.next();
         }
+    }
+
+    fn assert_layout_presets() {
         for layout in [
             StorybookButtonLayoutPreset::Page,
             StorybookButtonLayoutPreset::Dense,
