@@ -115,6 +115,7 @@ impl<'a> CompositionFrame<'a> {
         style: &TextCommandSurfaceStyle,
         ordered: Option<&mut dyn OrderedKeyboardInput>,
     ) -> Result<EguiTextSurfaceOutput, EguiTextCommandSurfaceError> {
+        self.consume_preview_scroll(ui);
         let (search, suppress_enter) = adapter.show_search_before_document(
             ui,
             surface,
@@ -149,21 +150,38 @@ impl<'a> CompositionFrame<'a> {
         Ok(text)
     }
 
+    fn consume_preview_scroll(&self, ui: &egui::Ui) {
+        let pointer_over_preview = self
+            .preview_rect
+            .as_ref()
+            .is_some_and(|(rect, _)| ui.is_enabled() && ui.rect_contains_pointer(*rect));
+        if pointer_over_preview {
+            ui.input_mut(|input| input.smooth_scroll_delta = egui::Vec2::ZERO);
+        }
+    }
+
     pub fn footer(
         &mut self,
         adapter: &mut EguiTextCommandSurfaceAdapter,
         ui: &mut egui::Ui,
         style: &TextCommandSurfaceStyle,
     ) -> Result<(), EguiTextCommandSurfaceError> {
-        self.children.preview = self.preview_rect.take().map(|(rect, viewport)| {
-            super::super::editor_viewport_render::render_preview(
-                ui,
-                rect,
-                viewport,
-                &mut adapter.preview_texture,
-                style.text_paint.background_rgba,
-            )
-        });
+        self.children.preview = self
+            .preview_rect
+            .take()
+            .map(|(rect, viewport)| {
+                super::super::editor_viewport_render::render_preview(
+                    ui,
+                    rect,
+                    viewport,
+                    &mut adapter.preview_texture,
+                    &mut adapter.preview_painter,
+                    style,
+                    style.text_paint.background_rgba,
+                )
+                .map_err(EguiTextCommandSurfaceError::Preview)
+            })
+            .transpose()?;
         self.children.diagnostics_list = self
             .mounts
             .diagnostics_list

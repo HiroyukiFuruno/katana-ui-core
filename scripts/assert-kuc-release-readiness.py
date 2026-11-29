@@ -558,9 +558,10 @@ def consumer_app_failures(root: Path = ROOT) -> list[str]:
         "e2e-test:",
         "bash scripts/storybook-requirement-gate.sh",
         "smoke-test: storybook-smoke storybook-interaction-smoke",
-        "kuc-guardrails: consumer-app-contract",
         "release-readiness-check: integration-test e2e-test smoke-test",
     )
+    if not ("kuc-guardrails: consumer-app-contract" in justfile_source or ("full) just kuc-guardrails-full" in justfile_source and "kuc-guardrails-full: consumer-app-contract" in justfile_source)):
+        failures.append("Justfile: consumer app contract must be included in full guardrails")
     required_cargo_tokens = ("katana-ui-core.workspace = true",)
     required_source_tokens = (
         "ComponentTree::new",
@@ -1089,7 +1090,7 @@ def coverage_workflow_routing_failures(root: Path = ROOT) -> list[str]:
             "      - name: Run coverage\n"
             "        # WHY: release PR は release-preflight の release-check が同じ strict coverage を実行する。\n"
             "        if: >-\n"
-            "          matrix.os == 'ubuntu-24.04' &&\n"
+            "          steps.reuse.outputs.reuse != 'true' && matrix.os == 'ubuntu-24.04' &&\n"
             "          !startsWith(github.head_ref, 'release/v')\n"
             "        env:\n"
             '          KUC_COVERAGE_EPHEMERAL_CLEANUP: "1"\n'
@@ -2261,7 +2262,7 @@ def write_coverage_workflow_routing_self_test_files(
     coverage_condition = (
         "        # WHY: release PR は release-preflight の release-check が同じ strict coverage を実行する。\n"
         "        if: >-\n"
-        "          matrix.os == 'ubuntu-24.04' &&\n"
+        "          steps.reuse.outputs.reuse != 'true' && matrix.os == 'ubuntu-24.04' &&\n"
         "          !startsWith(github.head_ref, 'release/v')\n"
         if skip_release_duplicate
         else "        if: matrix.os == 'ubuntu-24.04'\n"

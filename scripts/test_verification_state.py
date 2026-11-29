@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -81,6 +82,8 @@ class VerificationStateTests(unittest.TestCase):
     def test_verify_accepts_post_test_receipt_commit_when_digest_matches_current_tree(self) -> None:
         with temp_git_repository() as repo:
             digest = state.input_digest(repo)
+            manifest = state.tracked_input_manifest(repo)
+            context = state.local_context(repo)
             receipt = repo / "ci/local-verification.json"
             receipt.parent.mkdir()
             receipt.write_text(
@@ -90,6 +93,9 @@ class VerificationStateTests(unittest.TestCase):
                         "input_digest": digest,
                         "input_digest_before": digest,
                         "input_digest_after": digest,
+                        "tracked_input_manifest": manifest,
+                        "product_digest": state.product_digest_from_manifest(manifest),
+                        "environment_digest": state.context_digest(context),
                         "worktree_clean": True,
                         "pipeline": [{
                             "name": state.APPROVED_PIPELINE[0],
@@ -145,6 +151,7 @@ class VerificationStateTests(unittest.TestCase):
             "worktree_clean": True,
             "input_digest_matches": True,
             "pipeline_passed": True,
+            "documentation_passed": True,
             "local_context_matches": True,
             "review_complete": True,
             "actual_head_sha": "a" * 40,
@@ -157,6 +164,7 @@ class VerificationStateTests(unittest.TestCase):
             "worktree_clean": True,
             "input_digest_matches": True,
             "pipeline_passed": True,
+            "documentation_passed": True,
             "local_context_matches": False,
         }
         self.assertFalse(state.local_accepted(flags))
@@ -214,7 +222,25 @@ def temp_git_repository():
         (repo / "crates/core.rs").write_text("pub fn stable() {}\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")
-        yield repo
+        with test_tool_identities():
+            yield repo
+
+
+@contextmanager
+def test_tool_identities():
+    """local_context の fail-closed な実ツール検出をテスト環境でも満たす。"""
+    with tempfile.TemporaryDirectory() as directory:
+        tool_dir = Path(directory)
+        for name in ("rtk", "just"):
+            executable = tool_dir / (name + (".cmd" if os.name == "nt" else ""))
+            executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            executable.chmod(0o755)
+        original_path = os.environ["PATH"]
+        os.environ["PATH"] = f"{tool_dir}{os.pathsep}{original_path}"
+        try:
+            yield
+        finally:
+            os.environ["PATH"] = original_path
 
 
 def git(repo: Path, *arguments: str) -> None:

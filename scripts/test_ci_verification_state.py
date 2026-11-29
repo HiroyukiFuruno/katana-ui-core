@@ -27,6 +27,18 @@ def fixture() -> tuple[dict[str, object], dict[str, dict[str, object]]]:
 
 
 class CiVerificationStateTests(unittest.TestCase):
+    def test_skipped_duplicate_does_not_hide_active_preflight(self) -> None:
+        pull_request, metadata = fixture()
+        active = pull_request["statusCheckRollup"][-1]
+        active["detailsUrl"] = f"https://github.com/{REPOSITORY}/actions/runs/7/job/100"
+        skipped = copy.deepcopy(active)
+        skipped["detailsUrl"] = f"https://github.com/{REPOSITORY}/actions/runs/7/job/200"
+        skipped["conclusion"] = "SKIPPED"
+        pull_request["statusCheckRollup"].append(skipped)
+        self.assertTrue(state.parse_ci_state(REPOSITORY, HEAD, pull_request, metadata)["full_ci_passed"])
+        active["conclusion"] = "FAILURE"
+        self.assertFalse(state.parse_ci_state(REPOSITORY, HEAD, pull_request, metadata)["full_ci_passed"])
+
     def test_all_seven_checks_are_sha_bound_and_pass(self) -> None:
         pull_request, metadata = fixture()
         result = state.parse_ci_state(REPOSITORY, HEAD, pull_request, metadata)

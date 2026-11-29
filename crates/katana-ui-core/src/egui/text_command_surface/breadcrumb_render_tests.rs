@@ -31,14 +31,24 @@ fn frame(
     style: &TextCommandSurfaceStyle,
     events: Vec<egui::Event>,
 ) -> (egui::FullOutput, BreadcrumbOutput) {
+    frame_in(context, lease, style, breadcrumb_bounds(), events)
+}
+
+fn frame_in(
+    context: &egui::Context,
+    lease: &mut BreadcrumbProjectionLease,
+    style: &TextCommandSurfaceStyle,
+    bounds: egui::Rect,
+    events: Vec<egui::Event>,
+) -> (egui::FullOutput, BreadcrumbOutput) {
     let mut result = None;
     let mut output = context.run_ui(
         egui::RawInput {
-            screen_rect: Some(breadcrumb_bounds()),
+            screen_rect: Some(bounds),
             events,
             ..Default::default()
         },
-        |ui| result = Some(show(ui, breadcrumb_bounds(), lease, style)),
+        |ui| result = Some(show(ui, bounds, lease, style)),
     );
     output.textures_delta.clear();
     (
@@ -203,3 +213,6 @@ fn erroring_breadcrumb_result(
     });
     result.expect("render result")
 }
+
+#[path = "breadcrumb_render_tests/navigation.rs"]
+mod navigation;

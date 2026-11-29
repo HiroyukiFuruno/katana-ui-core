@@ -47,7 +47,7 @@ class NativeToolPackageTest(unittest.TestCase):
         script = Path(__file__).parent / "release/package-native-ime-tools.py"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.4.1"\n')
+            (root / "Cargo.toml").write_text('# 日本語の配布メタデータ\n[workspace.package]\nversion = "0.4.1"\n', encoding="utf-8")
             (root / "docs").mkdir()
             (root / "docs/native-ime-evidence.md").write_text("Unmeasured native implementation")
             (root / "target/release").mkdir(parents=True)

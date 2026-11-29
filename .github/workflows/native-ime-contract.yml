@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 
@@ -19,8 +20,37 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  validation-scope:
+    name: Validation scope
+    runs-on: ubuntu-24.04
+    outputs:
+      scope: ${{ steps.classify.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: classify
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          scope=full
+          if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
+            candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
+            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; }; then scope="$candidate"; fi
+          fi
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = full
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
   compile-contract:
     name: Compile contract (${{ matrix.os }})
+    needs: validation-scope
+    if: needs.validation-scope.outputs.scope == 'full'
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           ref: ${{ github.sha }}
 
       - name: Verify release candidate admission
@@ -47,32 +78,48 @@ jobs:
           toolchain: stable
           components: clippy
 
+      - name: Decide whether this runner can reuse prior CI evidence
+        id: reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/ci_head_reuse.py --repository "${{ github.repository }}" --head-sha "${{ github.event.pull_request.head.sha }}" --tested-sha "${{ github.sha }}" --pr-number "${{ github.event.pull_request.number }}" --workflow .github/workflows/native-ime-contract.yml --runner "${{ matrix.os }}" --github-output "$GITHUB_OUTPUT"; then
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Cache Rust build outputs
+        if: steps.reuse.outputs.reuse != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: native-ime-contract-${{ matrix.os }}
 
       - name: Run core registry verifier contract
+        if: steps.reuse.outputs.reuse != 'true'
         id: verifier
         run: cargo test -p katana-ui-core --no-default-features --features native-ime-evidence --test native_ime_evidence_contract --test native_ime_verify_cli_contract --locked
 
       - name: Run native Unicode session contract
+        if: steps.reuse.outputs.reuse != 'true'
         id: session
         run: cargo test -p katana-ui-core --features egui,native-ime-evidence --test native_unicode_session_contract --locked
 
       - name: Verify bounded lookup and reject invalid native runs
+        if: steps.reuse.outputs.reuse != 'true'
         run: cargo test -p katana-ui-core-native-ime-evidence --locked
 
       - name: Compile native producer
+        if: steps.reuse.outputs.reuse != 'true'
         id: producer
         run: cargo check -p katana-ui-core-native-ime-evidence --locked
 
       - name: Lint native producer
+        if: steps.reuse.outputs.reuse != 'true'
         id: lint
         run: cargo clippy -p katana-ui-core -p katana-ui-core-native-ime-evidence --all-targets --all-features --locked -- -D warnings
 
       - name: Write compile report
-        if: always()
+        if: always() && steps.reuse.outputs.reuse != 'true'
         shell: bash
         run: |
           mkdir -p artifacts
@@ -92,10 +139,47 @@ jobs:
           } > artifacts/native-ime-compile-report.txt
 
       - name: Upload compile report
-        if: always()
+        if: always() && steps.reuse.outputs.reuse != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-ime-compile-report-${{ matrix.os }}
           path: artifacts/native-ime-compile-report.txt
           if-no-files-found: error
           archive: true
+
+  scoped-compile-contract:
+    name: Compile contract (${{ matrix.os }})
+    needs: validation-scope
+    if: needs.validation-scope.outputs.scope != 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install just for scoped contracts
+        if: needs.validation-scope.outputs.scope == 'automation'
+        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+      - name: Recheck scoped source and validation contract
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          scope="$("$PYTHON" scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
+          test "$scope" = automation || test "$scope" = documentation
+          git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
+          if [ "$scope" = documentation ]; then "$PYTHON" scripts/release/check-scoped-validation.py --documentation; else "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"; fi
+      - name: Preserve release full-gate admission
+        if: startsWith(github.head_ref, 'release/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py

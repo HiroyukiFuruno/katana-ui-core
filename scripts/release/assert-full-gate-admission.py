@@ -29,6 +29,7 @@ def main() -> int:
         "verify", "--full-gate", "--repository", event["repository"]["full_name"],
         "--pr-number", str(pull_request["number"]),
         "--expected-pr-head", pull_request["head"]["sha"],
+        "--wait-for-review",
     ]
     return subprocess.run(command, check=False).returncode
 

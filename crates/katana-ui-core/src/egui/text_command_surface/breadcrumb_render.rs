@@ -9,6 +9,12 @@ pub(super) const BREADCRUMB_HEIGHT: f32 = 30.0;
 const MENU_WIDTH: f32 = 220.0;
 const CRUMB_WIDTH: f32 = 140.0;
 
+#[derive(Clone, Copy)]
+enum MenuPlacement {
+    Below,
+    Submenu,
+}
+
 pub(super) struct BreadcrumbOutput {
     pub(super) plan: TextSurfacePaintPlan,
     pub(super) submissions: Vec<NavigationSubmission>,
@@ -52,19 +58,17 @@ fn show_menu(
     active_bounds: &mut Vec<egui::Rect>,
     parent: &NavigationEntry,
     path: Vec<String>,
-    origin: egui::Pos2,
+    anchor: egui::Rect,
+    placement: MenuPlacement,
     style: &TextCommandSurfaceStyle,
 ) -> Result<(), String> {
-    let menu = egui::Rect::from_min_size(
-        origin,
-        egui::vec2(MENU_WIDTH, BREADCRUMB_HEIGHT * parent.children.len() as f32),
-    );
+    let menu = menu_bounds(ui.max_rect(), parent.children.len(), anchor, placement);
     active_bounds.push(menu);
     NavigationPainter::background(ui, &mut output.plan, menu, style.text_paint.background_rgba);
     for (index, entry) in parent.children.iter().enumerate() {
         let bounds = egui::Rect::from_min_size(
-            origin + egui::vec2(0.0, index as f32 * BREADCRUMB_HEIGHT),
-            egui::vec2(MENU_WIDTH, BREADCRUMB_HEIGHT),
+            menu.min + egui::vec2(0.0, index as f32 * BREADCRUMB_HEIGHT),
+            egui::vec2(menu.width(), BREADCRUMB_HEIGHT),
         );
         let mut child_path = path.clone();
         child_path.push(entry.key.clone());
@@ -95,12 +99,46 @@ fn show_menu(
                 active_bounds,
                 entry,
                 child_path,
-                egui::pos2(bounds.right(), bounds.top()),
+                bounds,
+                MenuPlacement::Submenu,
                 style,
             )?;
         }
     }
     Ok(())
+}
+
+fn menu_bounds(
+    viewport: egui::Rect,
+    item_count: usize,
+    anchor: egui::Rect,
+    placement: MenuPlacement,
+) -> egui::Rect {
+    let size = egui::vec2(
+        MENU_WIDTH.min(viewport.width().max(0.0)),
+        (BREADCRUMB_HEIGHT * item_count as f32).min(viewport.height().max(0.0)),
+    );
+    let desired = match placement {
+        MenuPlacement::Below => egui::pos2(anchor.left(), anchor.bottom()),
+        MenuPlacement::Submenu => {
+            let right = anchor.right();
+            let left = anchor.left() - size.x;
+            if right + size.x <= viewport.right() || left < viewport.left() {
+                egui::pos2(right, anchor.top())
+            } else {
+                egui::pos2(left, anchor.top())
+            }
+        }
+    };
+    let max_x = (viewport.right() - size.x).max(viewport.left());
+    let max_y = (viewport.bottom() - size.y).max(viewport.top());
+    egui::Rect::from_min_size(
+        egui::pos2(
+            desired.x.clamp(viewport.left(), max_x),
+            desired.y.clamp(viewport.top(), max_y),
+        ),
+        size,
+    )
 }
 
 fn entry_control(
@@ -191,7 +229,8 @@ fn render_crumbs(
                 active_bounds,
                 &entry.clone(),
                 path,
-                egui::pos2(bounds.left(), bounds.bottom()),
+                bounds,
+                MenuPlacement::Below,
                 style,
             )?;
         }

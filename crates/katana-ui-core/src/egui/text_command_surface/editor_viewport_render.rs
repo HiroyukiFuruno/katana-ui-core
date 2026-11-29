@@ -1,6 +1,8 @@
 use super::editor_viewport_projection_lease::{
     EditorViewportProjectionLease, clamp_split_ratio_percent,
 };
+use super::navigation_paint::NavigationPainter;
+use super::types::TextCommandSurfaceStyle;
 use crate::egui::text_surface::{
     EguiTextSurfaceDrawLayer, TextSurfacePaintOperation, TextSurfacePaintOperationKind,
     TextSurfacePaintPlan, TextSurfacePaintTexture,
@@ -82,8 +84,10 @@ pub(super) fn render_preview(
     rect: egui::Rect,
     lease: &EditorViewportProjectionLease,
     texture_slot: &mut Option<(String, egui::TextureId)>,
+    painter: &mut NavigationPainter,
+    style: &TextCommandSurfaceStyle,
     background_rgba: [u8; RGBA_CHANNEL_COUNT],
-) -> EditorPreviewRootOutput {
+) -> Result<EditorPreviewRootOutput, String> {
     let preview = &lease.preview;
     let identity = preview_identity(preview.width, preview.height, &preview.rgba);
     retain_preview_texture(ui, preview, &identity, texture_slot);
@@ -92,6 +96,45 @@ pub(super) fn render_preview(
         || fitted_rect(rect, preview.width, preview.height, preview.fit),
         |scroll| scroll.destination,
     );
+    paint_preview_contents(
+        ui,
+        rect,
+        texture_slot.as_ref(),
+        destination,
+        background_rgba,
+    );
+    let response = ui.interact(
+        rect,
+        ui.make_persistent_id("kuc.generic-editor-preview"),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Image, true, &preview.accessibility_label)
+    });
+    let paint_plan = record_back_to_top_paint_operations(
+        ui,
+        rect,
+        scroll.as_ref(),
+        painter,
+        preview_paint_plan(rect, destination, preview, identity, background_rgba),
+        style,
+    )?;
+    Ok(EditorPreviewRootOutput {
+        scroll_offset: scroll.as_ref().map_or(0.0, |scroll| scroll.offset),
+        back_to_top_visible: scroll
+            .as_ref()
+            .is_some_and(|scroll| scroll.back_to_top_visible),
+        paint_plan,
+    })
+}
+
+fn paint_preview_contents(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    texture: Option<&(String, egui::TextureId)>,
+    destination: egui::Rect,
+    background_rgba: [u8; RGBA_CHANNEL_COUNT],
+) {
     ui.painter().rect_filled(
         rect,
         0.0,
@@ -102,7 +145,7 @@ pub(super) fn render_preview(
             background_rgba[ALPHA_CHANNEL_INDEX],
         ),
     );
-    if let Some((_, texture)) = texture_slot.as_ref() {
+    if let Some((_, texture)) = texture {
         ui.painter().with_clip_rect(rect).image(
             *texture,
             destination,
@@ -110,24 +153,22 @@ pub(super) fn render_preview(
             egui::Color32::WHITE,
         );
     }
-    let response = ui.interact(
-        rect,
-        ui.make_persistent_id("kuc.generic-editor-preview"),
-        egui::Sense::hover(),
-    );
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Image, true, &preview.accessibility_label)
-    });
-    if let Some(scroll) = &scroll {
-        super::editor_preview_scroll::paint_back_to_top(ui, rect, scroll);
+}
+
+fn record_back_to_top_paint_operations(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    scroll: Option<&super::editor_preview_scroll::PreviewScrollLayout>,
+    painter: &mut NavigationPainter,
+    mut plan: TextSurfacePaintPlan,
+    style: &TextCommandSurfaceStyle,
+) -> Result<TextSurfacePaintPlan, String> {
+    if let Some(scroll) = scroll {
+        super::editor_preview_scroll::paint_back_to_top(
+            ui, rect, scroll, painter, &mut plan, style,
+        )?;
     }
-    EditorPreviewRootOutput {
-        scroll_offset: scroll.as_ref().map_or(0.0, |scroll| scroll.offset),
-        back_to_top_visible: scroll
-            .as_ref()
-            .is_some_and(|scroll| scroll.back_to_top_visible),
-        paint_plan: preview_paint_plan(rect, destination, preview, identity, background_rgba),
-    }
+    Ok(plan)
 }
 
 fn retain_preview_texture(
@@ -229,3 +270,7 @@ fn ui_rect(bounds: egui::Rect) -> UiRect {
 #[cfg(test)]
 #[path = "editor_viewport_render_inline_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "editor_viewport_render_scroll_tests.rs"]
+mod scroll_tests;
