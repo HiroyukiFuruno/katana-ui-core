@@ -95,6 +95,8 @@ kuc-guardrails: consumer-app-contract
     python3 scripts/test_coverage_xvfb.py
     python3 scripts/test_core_public_api_neutral.py
     python3 scripts/test_kuc_guardrails.py
+    python3 scripts/test_native_ime_contract_ci.py
+    python3 scripts/test_assert_v070_recovery.py
     python3 scripts/test_next_storybook_page_change.py
     python3 scripts/coverage/run-test-binaries.py --self-test
     python3 scripts/test_coverage_ci_storage.py

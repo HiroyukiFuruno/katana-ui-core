@@ -14,7 +14,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sha", required=True)
     args = parser.parse_args()
-    version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+    version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
     native_platform = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}[platform.system()]
     target = native_platform + "-" + platform.machine().lower()
     suffix = ".exe" if platform.system() == "Windows" else ""
@@ -31,7 +31,7 @@ def main():
         output.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
         output.write("docs/native-ime-evidence.md", "README.md")
     if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as output:
             output.write(f"tag=v{version}\narchive={archive}\n")
     print(archive)
 

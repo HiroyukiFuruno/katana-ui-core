@@ -71,6 +71,40 @@ class NativeToolPackageTest(unittest.TestCase):
                     self.assertEqual(manifest["binary_sha256"][key], hashlib.sha256(archive.read(key)).hexdigest())
             self.assertIn("tag=v0.4.1", output.read_text())
 
+    def test_utf8_manifest_and_github_output_survive_an_ascii_default_locale(self):
+        script = Path(__file__).parent / "release/package-native-ime-tools.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Cargo.toml").write_bytes(
+                b'[workspace.package]\nversion = "0.4.1"\n# '
+                + "日本語のリリース情報".encode("utf-8")
+                + b"\n"
+            )
+            (root / "docs").mkdir()
+            (root / "docs/native-ime-evidence.md").write_text("native tools", encoding="utf-8")
+            (root / "target/release").mkdir(parents=True)
+            suffix = ".exe" if platform.system() == "Windows" else ""
+            for name in ("katana-ui-core-native-ime-evidence", "kuc-native-ime-verify"):
+                (root / "target/release" / (name + suffix)).write_bytes(name.encode("utf-8"))
+            output = root / "github-output"
+            output.write_text("既存=値\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(script.resolve()), "--output", "artifacts", "--sha", "a" * 40],
+                cwd=root,
+                env={
+                    **os.environ,
+                    "GITHUB_OUTPUT": str(output),
+                    "LC_ALL": "C",
+                    "LANG": "C",
+                    "PYTHONCOERCECLOCALE": "0",
+                    "PYTHONUTF8": "0",
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(output.read_text(encoding="utf-8"), "既存=値\ntag=v0.4.1\narchive=artifacts/" + result.stdout.strip().split("/")[-1] + "\n")
+
     def test_archive_verifier_rejects_tampered_binary(self):
         verifier_script = Path(__file__).parent / "release/verify-native-ime-archives.py"
         with tempfile.TemporaryDirectory() as temporary:

@@ -4,13 +4,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/native-ime-contract.yml'
-      - 'docs/native-ime-evidence.md'
 
 concurrency:
   group: native-ime-contract-${{ github.workflow }}-${{ github.ref }}
