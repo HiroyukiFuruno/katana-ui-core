@@ -2,8 +2,9 @@ use super::{checked_u32, valid_hash};
 
 use crate::egui::text_command_surface::{
     EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceHostRoot,
-    EguiTextCommandSurfaceRootEventTransport, EguiTextCommandSurfaceRootFactory,
-    KucRootEventBatchDispatcher, KucRootEventBatchForwarder,
+    EguiTextCommandSurfaceRootEventForwardingReceipt, EguiTextCommandSurfaceRootEventTransport,
+    EguiTextCommandSurfaceRootFactory, KucLiveUnicodeObservation, KucRootEventBatchDispatcher,
+    KucRootEventBatchForwarder,
 };
 use crate::egui::text_command_surface::{
     EguiTextCommandSurfacePresentation, TextCommandSurfaceStyle,
@@ -137,8 +138,11 @@ fn native_hash_and_range_helpers_enforce_the_wire_boundaries() {
     assert_eq!(checked_u32(usize::MAX).is_err(), usize::BITS > 32);
 }
 
-#[test]
-fn native_observations_reject_corrupted_private_metadata() {
+fn valid_native_observations() -> (
+    KucLiveUnicodeObservation,
+    KucLiveUnicodeObservation,
+    EguiTextCommandSurfaceRootEventForwardingReceipt,
+) {
     let context = egui::Context::default();
     context.enable_accesskit();
     let mut root = root();
@@ -159,6 +163,14 @@ fn native_observations_reject_corrupted_private_metadata() {
         .native_observations(&control, &receipt, (0, "日本語".len()))
         .expect("valid native observations");
 
+    (primary, control, receipt)
+}
+
+fn assert_corrupted_private_metadata_is_rejected(
+    primary: KucLiveUnicodeObservation,
+    control: &KucLiveUnicodeObservation,
+    receipt: &EguiTextCommandSurfaceRootEventForwardingReceipt,
+) {
     let mut missing_font = primary.clone();
     missing_font.font_identity.0 = None;
 
@@ -170,6 +182,9 @@ fn native_observations_reject_corrupted_private_metadata() {
 
     let mut missing_node = primary.clone();
     missing_node.accesskit_node_id = None;
+
+    let mut oversized_hit_range = primary.clone();
+    oversized_hit_range.hit_test.byte_start = usize::MAX;
     for (name, corrupted) in [
         ("missing font", missing_font),
         ("invalid font", invalid_font),
@@ -178,9 +193,20 @@ fn native_observations_reject_corrupted_private_metadata() {
     ] {
         assert!(
             corrupted
-                .native_observations(&control, &receipt, (0, "日本語".len()))
+                .native_observations(control, receipt, (0, "日本語".len()))
                 .is_err(),
             "must reject {name}"
         );
     }
+    assert!(matches!(
+        oversized_hit_range.native_observations(control, receipt, (0, "日本語".len())),
+        Err(crate::egui::text_command_surface::KucUnicodeColorGlyphEvidenceError::RootTrace(message))
+            if message == "UTF-8 observation range exceeds the native format"
+    ));
+}
+
+#[test]
+fn native_observations_reject_corrupted_private_metadata() {
+    let (primary, control, receipt) = valid_native_observations();
+    assert_corrupted_private_metadata_is_rejected(primary, &control, &receipt);
 }

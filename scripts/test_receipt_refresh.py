@@ -180,6 +180,45 @@ class RefreshTests(unittest.TestCase):
         unknown = {**old, "verification_mode": "future-unknown"}
         self.assertFalse(state.refreshed_receipt_matches_full_gate(unknown, before))
 
+    def test_scoped_refresh_accepts_mapped_new_tool_but_not_deletion(self):
+        added = {**self.before, "scripts/coverage/measure-strict-coverage.py": d("c")}
+        self.assertEqual(state.scoped_targets(self.before, added)[1], ("scripts/test_strict_coverage_measure.py",))
+        self.assertEqual("scoped-non-product", state.manifest_reuse_mode(self.before, added))
+        self.assertIsNone(state.scoped_targets(added, self.before))
+
+    def test_precommit_proof_reuse_requires_exact_tree_parent_and_environment(self):
+        import json
+        parent, tree = "a" * 40, "b" * 40
+        changed = ["scripts/release/verification_state.py"]
+        targets = ("scripts/test_verification_state.py",)
+        proof = {"schema_version": 1, "head": parent, "staged_tree": tree, "changed_paths": changed,
+                 "targets": list(targets), "results": [{"command": ["python3", targets[0]], "exit_code": 0}],
+                 "local_context": LOCAL_CONTEXT, "environment_digest": LOCAL_ENVIRONMENT}
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            destination = repo / ".git/kuc-scoped-validation/staged-proof-v1.json"
+            destination.parent.mkdir(parents=True)
+            def git_output(_repo, *args):
+                if "--git-common-dir" in args: return ".git"
+                if "--name-only" in args: return changed[0] + "\n"
+                if "show" in args: return json.dumps({"actual_head_sha": parent, "local_context": LOCAL_CONTEXT})
+                if "HEAD^" in args: return parent + "\n"
+                if "HEAD^{tree}" in args: return tree + "\n"
+                raise AssertionError(args)
+            with patch.object(state, "command_output", side_effect=git_output):
+                destination.write_text(json.dumps(proof), encoding="utf-8")
+                result = state.reuse_staged_scoped_results(repo, {"actual_head_sha": parent, "local_context": LOCAL_CONTEXT}, changed, targets, LOCAL_ENVIRONMENT)
+                self.assertEqual(scoped_results(targets), result)
+                self.assertFalse(destination.exists())
+                for tampered in (
+                    {**proof, "staged_tree": "c" * 40}, {**proof, "head": "c" * 40},
+                    {**proof, "changed_paths": []}, {**proof, "targets": []},
+                    {**proof, "environment_digest": "wrong"},
+                    {**proof, "results": [{"command": ["python3", targets[0]], "exit_code": 1}]},
+                ):
+                    destination.write_text(json.dumps(tampered), encoding="utf-8")
+                    self.assertIsNone(state.reuse_staged_scoped_results(repo, {"actual_head_sha": parent, "local_context": LOCAL_CONTEXT}, changed, targets, LOCAL_ENVIRONMENT))
+
     def test_local_context_binds_wrapper_and_external_cargo_configuration(self):
         with tool_identities() as tools:
             with patch.dict(os.environ, {"RUSTC_WRAPPER": sys.executable}, clear=False):

@@ -24,6 +24,8 @@ REPOSITORY = "owner/repository"
 PR_NUMBER = 17
 CONFIGURATION_TESTS = (
     ("test_ci_head_reuse.py", ()),
+    ("test_metadata_attestation.py", ()),
+    ("test_strict_coverage_measure.py", ()),
     ("test_publication_admission.py", ()),
     ("test_pr_ci_full_gate.py", ()),
     ("test_coverage_ci_storage.py", ()),
@@ -111,17 +113,24 @@ class IsolatedProtocolRepository:
         for name in (
             "verification_state.py",
             "assert-publication-admission.py",
+            "metadata_pipeline.py",
+            "trusted_metadata_admission.py",
+            "native_candidate_artifacts.py",
             "validation_scope.py",
         ):
             shutil.copy2(ROOT / "scripts/release" / name, destination / name)
         for name in ("ci_verification_state.py", "verify-reusable-release-evidence.py"):
             shutil.copy2(ROOT / "scripts/release" / name, destination / name)
         shutil.copy2(ROOT / "scripts/release/ci_head_reuse.py", destination / "ci_head_reuse.py")
+        shutil.copy2(ROOT / "scripts/release/metadata_attestation.py", destination / "metadata_attestation.py")
         for name in (
             "test_assert_v070_recovery.py",
             "test_native_ime_contract_ci.py",
+            "test_native_candidate_artifacts.py",
             "test_release_validation_scope.py",
             "test_scoped_ci_contract.py",
+            "test_trusted_metadata_admission.py",
+            "test_trusted_metadata_verification.py",
         ):
             shutil.copy2(ROOT / "scripts" / name, self.repo / "scripts" / name)
 
@@ -193,6 +202,12 @@ else:
                 'WORKFLOW_PATH = ".github/workflows"\n',
                 encoding="utf-8",
             )
+        # This arbitrary helper is deliberately not an audited workflow reader
+        # or a scoped tool. A change must therefore require a full proof.
+        (self.repo / "scripts/kuc_guardrails.py").write_text(
+            "def validate() -> None:\n    pass\n",
+            encoding="utf-8",
+        )
 
     def _set_fixture_audit_fingerprint(self) -> None:
         state = self.repo / "scripts/release/verification_state.py"
@@ -436,9 +451,9 @@ class ReceiptRefreshSubprocessTests(unittest.TestCase):
             run([str(fixture.darwin_python), str(state), "--repo", str(fixture.repo), "produce"], fixture.repo, fixture.environment)
             git(fixture.repo, "add", "ci/local-verification.json")
             git(fixture.repo, "commit", "-m", "record product receipt")
-            reader = fixture.repo / "scripts/test_pr_ci_full_gate.py"
+            reader = fixture.repo / "scripts/kuc_guardrails.py"
             reader.write_text(reader.read_text(encoding="utf-8") + "# refreshes this reader\n", encoding="utf-8")
-            git(fixture.repo, "add", "scripts/test_pr_ci_full_gate.py")
+            git(fixture.repo, "add", "scripts/kuc_guardrails.py")
             git(fixture.repo, "commit", "-m", "update workflow inspection")
             result = run([str(fixture.linux_python), str(state), "--repo", str(fixture.repo), "refresh"], fixture.repo, fixture.environment, expected=1)
             self.assertTrue(

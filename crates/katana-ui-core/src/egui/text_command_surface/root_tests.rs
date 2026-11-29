@@ -8,7 +8,8 @@ mod tests {
     use crate::egui::context_menu::{ContextMenuPresentation, ContextMenuPresentationItem};
     use crate::egui::text_command_surface::EguiTextCommandSurfaceArtifactError;
     use crate::egui::text_command_surface::{
-        EditorViewportProjectionLease, EguiTextCommandSurfaceChild,
+        EditorViewportProjectionLease, EguiTextCommandSurfaceChild, KucGlobalAction,
+        KucGlobalActionTarget, KucGlobalActionsProjection, KucGlobalShortcut,
     };
     use crate::molecule::command_chrome::{
         CommandChromeAction, CommandChromeFamilyId, CommandChromeToolbar,
@@ -118,6 +119,46 @@ mod tests {
             .expect("preview artifact");
         assert!(text < preview);
         assert_ne!(initial.rgba_pixels(), scrolled.rgba_pixels());
+    }
+
+    #[test]
+    fn global_menu_and_preview_render_together_across_real_root_frames() {
+        let context = egui::Context::default();
+        let mut root = base_root();
+        root.attach_editor_viewport(preview_lease());
+        root.global_actions = Some(KucGlobalActionsProjection::new("Actions").action(
+            KucGlobalAction::new(
+                KucGlobalActionTarget::from_opaque_bytes(b"preview-global-action"),
+                "Preview action",
+                KucGlobalShortcut::new(egui::Key::F, egui::Modifiers::COMMAND),
+            ),
+        ));
+
+        let (_, initial) = root_frame(&context, &mut root, Vec::new());
+        let (_, activated) = root_frame(
+            &context,
+            &mut root,
+            vec![egui::Event::Key {
+                key: egui::Key::F,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+        );
+
+        assert!(root.global_renderer.is_some());
+        assert!(
+            initial
+                .artifact_order()
+                .contains(&EguiTextCommandSurfaceChild::Preview)
+        );
+        assert!(
+            activated
+                .artifact_order()
+                .contains(&EguiTextCommandSurfaceChild::Preview)
+        );
+        assert!(activated.events().has_global_events());
     }
 
     #[test]

@@ -6,6 +6,7 @@ on:
     branches: [master]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 
@@ -39,13 +40,20 @@ jobs:
           scope=full
           if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
             candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
-            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; }; then scope="$candidate"; fi
+            if [[ "$candidate" == release-metadata ]]; then
+              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
+              trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
+              [[ "$trusted" == release-metadata ]] || candidate=full
+              # base管理の独立admissionが導入されるまでは全量検査を維持する。
+              candidate=full
+            fi
+            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; } || { [[ "$candidate" == release-metadata ]] && [[ "$PR_HEAD_REF" == release/v* ]]; }; then scope="$candidate"; fi
           fi
-          test "$scope" = automation || test "$scope" = documentation || test "$scope" = full
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata || test "$scope" = full
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
-  preflight:
-    name: preflight
+  full-preflight:
+    name: Full release preflight
     needs: validation-scope
     if: needs.validation-scope.outputs.scope == 'full'
     runs-on: ubuntu-24.04
@@ -74,6 +82,11 @@ jobs:
 
       - name: Check release evidence fixtures before the full gate
         run: python3 scripts/test_receipt_refresh_subprocess.py
+
+      - name: Check release readiness before expensive setup
+        run: |
+          python3 scripts/assert-kuc-release-readiness.py --self-test
+          python3 scripts/assert-kuc-release-readiness.py
 
       - name: Install ast-lint
         run: just ast-lint-install
@@ -187,8 +200,65 @@ jobs:
           if-no-files-found: error
           archive: true
 
+  native-tools-candidate:
+    name: Native tools candidate (${{ matrix.os }})
+    needs: validation-scope
+    if: startsWith(github.head_ref, 'release/v')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    steps:
+      - name: Check out tested merge candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - name: Admit final candidate to full verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py
+      - name: Install Linux GUI headers
+        if: matrix.os == 'ubuntu-24.04'
+        run: bash scripts/ci/install-headless-display.sh
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+      - name: Build release native producer and verifier
+        run: cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
+      - name: Create source-bound native candidate artifact
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        run: |
+          "$PYTHON" scripts/release/native_candidate_artifacts.py create \
+            --repo . \
+            --binary-dir target/release \
+            --output "${RUNNER_TEMP}/native-ime-candidate" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --pr-number "${{ github.event.pull_request.number }}" \
+            --pr-head-sha "${PR_HEAD_SHA}" \
+            --tested-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --runner "${{ matrix.os }}" \
+            --image-os "${ImageOS}" \
+            --image-version "${ImageVersion}" \
+            --target-triple "$(rustc -vV | sed -n 's/^host: //p')" \
+            --rustc-version "$(rustc -vV)" \
+            --cargo-version "$(cargo --version)"
+      - name: Upload source-bound native candidate artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-ime-candidate-${{ matrix.os }}
+          path: ${{ runner.temp }}/native-ime-candidate
+          if-no-files-found: error
+          archive: true
+
   scoped-preflight:
-    name: preflight
+    name: Scoped preflight
     needs: validation-scope
     if: needs.validation-scope.outputs.scope != 'full'
     runs-on: ubuntu-24.04
@@ -210,10 +280,93 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
           scope="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
-          test "$scope" = automation || test "$scope" = documentation
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata
           git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
-          if [ "$scope" = documentation ]; then python3 scripts/release/check-scoped-validation.py --documentation; else python3 scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"; fi
+          case "$scope" in
+            documentation) python3 scripts/release/check-scoped-validation.py --documentation ;;
+            automation) python3 scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
+            release-metadata)
+              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py"
+              test "$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" = release-metadata
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Install Rust for release metadata attestation
+        if: needs.validation-scope.outputs.scope == 'release-metadata'
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+      - name: Verify metadata release candidate and write attestation
+        if: needs.validation-scope.outputs.scope == 'release-metadata'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          REPOSITORY: ${{ github.repository }}
+          ATTESTATION: ${{ runner.temp }}/kuc-release-metadata-attestation/metadata-attestation.json
+        run: |
+          mkdir -p "$RUNNER_TEMP/kuc-trusted-base"
+          git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$RUNNER_TEMP/kuc-trusted-base"
+          python3 "$RUNNER_TEMP/kuc-trusted-base/scripts/release/metadata_pipeline.py" attest \
+            --repo . \
+            --base-sha "$PR_BASE_SHA" \
+            --head-sha "$PR_HEAD_SHA" \
+            --head-ref "$PR_HEAD_REF" \
+            --repository "$REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --output "$ATTESTATION"
+      - name: Upload release metadata attestation
+        if: needs.validation-scope.outputs.scope == 'release-metadata'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-metadata-attestation
+          path: ${{ runner.temp }}/kuc-release-metadata-attestation/metadata-attestation.json
+          if-no-files-found: error
+          archive: true
       - name: Preserve release full-gate admission
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release/assert-full-gate-admission.py
+
+  preflight:
+    # Keep the required check name stable while making every route explicit.
+    name: preflight
+    needs: [validation-scope, full-preflight, scoped-preflight, native-tools-candidate]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Aggregate validation and native candidate results
+        shell: bash
+        env:
+          SCOPE: ${{ needs.validation-scope.outputs.scope }}
+          FULL_RESULT: ${{ needs.full-preflight.result }}
+          SCOPED_RESULT: ${{ needs.scoped-preflight.result }}
+          NATIVE_RESULT: ${{ needs.native-tools-candidate.result }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          case "${SCOPE}" in
+            full)
+              test "${FULL_RESULT}" = success
+              test "${SCOPED_RESULT}" = skipped
+              if [[ "${HEAD_REF}" == release/v* ]]; then
+                test "${NATIVE_RESULT}" = success
+              else
+                test "${NATIVE_RESULT}" = skipped
+              fi
+              ;;
+            automation|documentation|release-metadata)
+              test "${FULL_RESULT}" = skipped
+              test "${SCOPED_RESULT}" = success
+              if [[ "${HEAD_REF}" == release/v* ]]; then
+                test "${NATIVE_RESULT}" = success
+              else
+                test "${NATIVE_RESULT}" = skipped
+              fi
+              ;;
+            *)
+              echo "unsupported validation scope: ${SCOPE}" >&2
+              exit 1
+              ;;
+          esac

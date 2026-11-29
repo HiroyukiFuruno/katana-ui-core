@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-11-29
+
+- 公開候補の検証と配布物作成を並行し、マージ後の重複作業を削減。
+- CI のレビュー待機、Windows の検査とカバレッジ集計の判定を修正。
+
 ## [0.7.1] - 2026-11-29
 
 - レビューと CI の開始競合、および版更新時のフック誤判定を修正。

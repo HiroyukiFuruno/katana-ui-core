@@ -62,7 +62,8 @@ class RecoveryCandidateTests(unittest.TestCase):
             workflow.index("  candidate-admission:") : workflow.index("  recover-v070-candidate-admission:")
         ]
         self.assertNotIn("workflow_dispatch", normal_jobs)
-        self.assertEqual(normal_jobs.count("github.event.pull_request.merged == true"), 3)
+        self.assertEqual(normal_jobs.count("github.event.pull_request.merged == true"), 2)
+        self.assertIn("needs: candidate-admission", normal_jobs)
         self.assertIn("ref: 55b299399d1dee2b605db8d8b6f59ffdbd16cf0b", workflow)
         self.assertIn("path: recovery-tools", workflow)
         self.assertIn("path: release-source", workflow)

@@ -71,6 +71,9 @@ fn unauthorized_real_global_batch_is_retained_and_selection_restore_invalidates_
     assert!(forwarder.0.is_none());
 }
 
+#[path = "show_error_tests/global_transport.rs"]
+mod global_transport;
+
 #[test]
 fn shortcut_only_global_actions_dispatch_without_rendering_a_menu_or_accesskit_entry() {
     use super::super::{KucGlobalAction, KucGlobalActionTarget, KucGlobalShortcut};

@@ -145,6 +145,15 @@ fn emoji_title_propagates_the_raster_error_from_header_rendering() {
 }
 
 #[test]
+fn emoji_scope_label_propagates_the_raster_error_from_header_rendering() {
+    let context = egui::Context::default();
+    let mut adapter = adapter_without_color_emoji("emoji-scope");
+    let mut diagnostics = DiagnosticsList::new("Diagnostics").scope("emoji", "⭐️", "Emoji");
+
+    assert_color_emoji_unavailable(render_frame(&context, &mut adapter, &mut diagnostics));
+}
+
+#[test]
 fn emoji_source_group_label_propagates_the_raster_error() {
     let context = egui::Context::default();
     let mut adapter = adapter_without_color_emoji("emoji-source-group");

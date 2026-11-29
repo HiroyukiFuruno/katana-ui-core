@@ -1,13 +1,21 @@
+#[path = "coverage_tests/action_regions.rs"]
+mod action_regions;
+#[path = "coverage_tests/closure_regressions.rs"]
+mod closure_regressions;
 #[path = "coverage_tests/core.rs"]
 mod core;
 #[path = "coverage_tests/edges.rs"]
 mod edges;
 #[path = "coverage_tests/errors.rs"]
 mod errors;
+#[path = "coverage_tests/final_profile_regions.rs"]
+mod final_profile_regions;
 #[path = "coverage_tests/invalid_filter_decoration.rs"]
 mod invalid_filter_decoration;
 #[path = "coverage_tests/search_heading_errors.rs"]
 mod search_heading_errors;
+#[path = "coverage_tests/selection_actions.rs"]
+mod selection_actions;
 
 use super::super::super::types::TextCommandSurfaceStyle;
 use super::super::model::{

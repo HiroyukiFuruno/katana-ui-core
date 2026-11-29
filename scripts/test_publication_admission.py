@@ -44,6 +44,10 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertNotIn("run: just VERSION=", source)
         self.assertNotIn("docker build", source)
         self.assertIn("refusing post-merge test rerun", source)
+        self.assertIn("--name kuc-release-metadata-attestation", source)
+        self.assertIn("scripts/release/metadata_pipeline.py verify-publication", source)
+        self.assertIn('--merge-sha "${GITHUB_SHA}"', source)
+        self.assertIn('--head-sha "${PR_HEAD_SHA}"', source)
         self.assertIn("needs: candidate-admission", source)
         self.assertLess(
             source.index("run: python3 scripts/release/assert-publication-admission.py"),

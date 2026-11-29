@@ -42,9 +42,16 @@ jobs:
           scope=full
           if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
             candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
-            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; }; then scope="$candidate"; fi
+            if [[ "$candidate" == release-metadata ]]; then
+              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
+              trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
+              [[ "$trusted" == release-metadata ]] || candidate=full
+              # base管理の独立admissionが導入されるまでは全量検査を維持する。
+              candidate=full
+            fi
+            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; } || { [[ "$candidate" == release-metadata ]] && [[ "$PR_HEAD_REF" == release/v* ]]; }; then scope="$candidate"; fi
           fi
-          test "$scope" = automation || test "$scope" = documentation || test "$scope" = full
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata || test "$scope" = full
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
   compile-contract:
@@ -175,9 +182,14 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
           scope="$("$PYTHON" scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
-          test "$scope" = automation || test "$scope" = documentation
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata
           git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
-          if [ "$scope" = documentation ]; then "$PYTHON" scripts/release/check-scoped-validation.py --documentation; else "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"; fi
+          case "$scope" in
+            documentation) "$PYTHON" scripts/release/check-scoped-validation.py --documentation ;;
+            automation) "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
+            release-metadata) : ;;
+            *) exit 1 ;;
+          esac
       - name: Preserve release full-gate admission
         if: startsWith(github.head_ref, 'release/v')
         env:

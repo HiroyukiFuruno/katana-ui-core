@@ -17,6 +17,8 @@ const ICON_TEST_BOUNDS_WIDTH_PX: f32 = 180.0;
 
 #[path = "paint_tests/drag.rs"]
 mod drag;
+#[path = "paint_tests/group_interaction.rs"]
+mod group_interaction;
 #[path = "paint_tests/raster_failures.rs"]
 mod raster_failures;
 #[path = "paint_tests/rename.rs"]

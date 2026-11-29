@@ -39,6 +39,39 @@ def pull_request_block(workflow: str) -> str:
 
 
 class FullPrCiGateTest(unittest.TestCase):
+    def test_metadata_scope_requires_trusted_base_classifier(self) -> None:
+        for path in REQUIRED_WORKFLOWS:
+            with self.subTest(path=path):
+                workflow = tracked(path)
+                self.assertIn('git show "$PR_BASE_SHA:scripts/release/validation_scope.py"', workflow)
+                self.assertIn('[[ "$trusted" == release-metadata ]] || candidate=full', workflow)
+                self.assertIn("base管理の独立admissionが導入されるまでは全量検査を維持する。", workflow)
+        preflight = tracked(REQUIRED_WORKFLOWS[2])
+        self.assertIn('git archive "$PR_BASE_SHA" scripts/release', preflight)
+        self.assertIn('"$RUNNER_TEMP/kuc-trusted-base/scripts/release/metadata_pipeline.py" attest', preflight)
+        self.assertLess(preflight.index("name: Check release readiness before expensive setup"), preflight.index("name: Release check"))
+
+    def test_release_linux_deduplicates_only_checks_in_required_preflight(self) -> None:
+        ci = tracked(REQUIRED_WORKFLOWS[0])
+        preflight = tracked(REQUIRED_WORKFLOWS[2])
+        justfile = tracked("Justfile")
+        self.assertIn("release-verify: check coverage", justfile)
+        self.assertIn("check: fmt-check ast-lint check-types lint unit-test", justfile)
+        self.assertIn("run: just VERSION=", preflight)
+        for name in ("Check types", "Check formatting", "Run linter", "Run AST linter", "Run tests"):
+            step = ci.split(f"      - name: {name}\n", 1)[1].split("      - name:", 1)[0]
+            self.assertIn("matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v')", step)
+        for key in ("CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG"):
+            self.assertEqual(
+                next(line.strip() for line in ci.splitlines() if line.strip().startswith(key + ":")),
+                next(line.strip() for line in preflight.splitlines() if line.strip().startswith(key + ":")),
+            )
+        packaging = ci.split("      - name: Verify native tool packaging on Windows\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("matrix.os == 'windows-latest'", packaging)
+        self.assertIn("scripts/release/package-native-ime-tools.py", packaging)
+        self.assertIn("target/debug/katana-ui-core-native-ime-evidence.exe", packaging)
+        self.assertIn("target/debug/kuc-native-ime-verify.exe", packaging)
+
     def test_all_required_workflows_start_for_every_pr_path(self) -> None:
         for path in REQUIRED_WORKFLOWS:
             with self.subTest(path=path):

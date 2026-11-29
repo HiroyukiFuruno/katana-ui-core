@@ -512,7 +512,8 @@ else
   # 失敗したCIでも不足行を特定できるよう、同じprofile・scopeの診断をログへ残す。
   run_cargo_raw llvm-cov report --show-missing-lines --quiet \
     "${coverage_packages[@]}" \
-    --ignore-filename-regex '(^|/)(tests/|[^/]+_tests/|tests\.rs$|[^/]+_tests\.rs$)'
+    --ignore-filename-regex '(^|/)(tests/|[^/]+_tests/|tests\.rs$|[^/]+_tests\.rs$)' \
+    | tee "${coverage_diagnostics_dir}/kuc-workspace-coverage-missing-lines.txt"
   echo "coverage test and report elapsed seconds: $((SECONDS - coverage_test_started_at))"
   echo "strict coverage elapsed seconds: $((SECONDS - coverage_started_at))"
   exit 1

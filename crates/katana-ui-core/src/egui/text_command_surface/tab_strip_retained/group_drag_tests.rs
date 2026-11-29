@@ -239,6 +239,9 @@ fn middle_of_non_source_group_candidate_has_no_drop_destination() {
     );
 }
 
+#[path = "group_drag_tests/end_of_strip.rs"]
+mod end_of_strip;
+
 #[test]
 fn released_group_drag_propagates_missing_port_without_a_stale_drag() {
     let source = TabStripGroupTarget::from_opaque_bytes(b"source");

@@ -1,5 +1,8 @@
 use super::super::{TabStripIcon, TabStripLabelInteraction};
 use super::*;
+use crate::egui::text_command_surface::tab_strip_proposal_port::{
+    TabStripProposal, TabStripProposalPort, TabStripProposalPortError,
+};
 use crate::egui::text_command_surface::{
     TabStripControlPresentation, TabStripCorrelation, TabStripProjection, TabStripProjectionLease,
     TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget, TabStripText,
@@ -55,6 +58,9 @@ fn render_label_uses_active_background_when_tab_is_active() {
         TabStripPaintOperationKind::Fill { .. }
     ));
 }
+
+#[path = "label_paint_tests/rejected_proposals.rs"]
+mod rejected_proposals;
 
 #[test]
 fn render_label_replaces_retained_texture_when_same_path_is_renamed() {

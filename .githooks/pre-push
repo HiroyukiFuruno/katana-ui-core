@@ -15,6 +15,10 @@ single_head_update_matches_branch() {
   [[ "$local_sha" == "$(git rev-parse HEAD)" ]]
 }
 
+push_local_sha() {
+  printf '%s\n' "$push_updates" | awk 'NF { print $2; exit }'
+}
+
 origin_master_is_current() {
   local local_base remote_base
   local_base="$(git rev-parse --verify refs/remotes/origin/master^{commit} 2>/dev/null)" || return 1
@@ -37,6 +41,13 @@ spec.loader.exec_module(state)
 flags = state.verify_local_receipt(repo, repo / state.RECEIPT_RELATIVE, require_context=True)
 raise SystemExit(0 if state.local_accepted(flags, require_context=True) else 1)
 PY
+}
+
+full_guard_receipt_is_accepted() {
+  local local_sha
+  local_sha="$(push_local_sha)"
+  [[ "$local_sha" =~ ^[0-9a-f]{40,64}$ ]] || return 1
+  python3 scripts/hooks/full_guard_receipt.py --repo "$repo_root" verify --commit "$local_sha"
 }
 
 if [[ "${KUC_PUSH_CONFIRMED:-}" != "1" ]]; then
@@ -68,6 +79,10 @@ if [[ "$validation_scope" == "full" ]] && [[ "${1:-}" == "origin" ]] && [[ "$bra
   validation_scope="receipt"
 fi
 
+if [[ "$validation_scope" == "full" ]] && [[ "${1:-}" == "origin" ]] && [[ "$branch" == release/v?* ]] && [[ "$origin_url" =~ ^(https://github\.com/HiroyukiFuruno/katana-ui-core(\.git)?|git@github\.com:HiroyukiFuruno/katana-ui-core\.git|ssh://git@github\.com/HiroyukiFuruno/katana-ui-core\.git)$ ]] && [[ -z "$(git status --porcelain)" ]] && single_head_update_matches_branch && origin_master_is_current && full_guard_receipt_is_accepted; then
+  validation_scope="full-receipt"
+fi
+
 case "$validation_scope" in
   automation)
   echo "KUC pre-push guard: scoped automation validation."
@@ -75,6 +90,9 @@ case "$validation_scope" in
   ;;
   receipt)
   echo "KUC pre-push guard: reusing accepted local verification receipt."
+  ;;
+  full-receipt)
+  echo "KUC pre-push guard: reusing accepted full guard receipt."
   ;;
   full)
   just kuc-guardrails

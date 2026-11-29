@@ -101,6 +101,7 @@ class CiHeadReuseTests(unittest.TestCase):
 
     def test_allowlist_is_explicit_and_does_not_admit_product_sources(self) -> None:
         self.assertIn("scripts/test_receipt_refresh_subprocess.py", MODULE.ALLOWLIST)
+        self.assertIn("scripts/test_release_validation_scope.py", MODULE.ALLOWLIST)
         self.assertNotIn("Cargo.lock", MODULE.ALLOWLIST)
         self.assertNotIn("crates/katana-ui-core/src/lib.rs", MODULE.ALLOWLIST)
 

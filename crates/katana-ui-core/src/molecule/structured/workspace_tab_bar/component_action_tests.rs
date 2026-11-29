@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "component_action_coverage_tests.rs"]
+mod coverage_tests;
+
 #[test]
 fn action_family_dispatchers_ignore_an_unrelated_tab_selection_without_mutation() {
     let mut bar = WorkspaceTabBar::new("workspace");

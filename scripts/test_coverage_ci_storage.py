@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import shlex
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -14,9 +16,53 @@ SCRIPT = REPO / "scripts/coverage/prepare-ci-storage.sh"
 CONTAINER_ENTRYPOINT = REPO / "scripts/coverage/run-in-container.sh"
 RELEASE_PREFLIGHT = REPO / ".github/workflows/release-preflight.yml"
 STRICT_COVERAGE = REPO / "scripts/run-strict-coverage.sh"
+ADMISSION_PATH = REPO / "scripts/release/assert-full-gate-admission.py"
+ADMISSION_SPEC = importlib.util.spec_from_file_location("assert_full_gate_admission", ADMISSION_PATH)
+assert ADMISSION_SPEC and ADMISSION_SPEC.loader
+ADMISSION = importlib.util.module_from_spec(ADMISSION_SPEC)
+ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class CoverageCiStorageTests(unittest.TestCase):
+    def test_full_gate_admission_binds_scoped_checkout_to_pr_head(self) -> None:
+        source_sha = "a" * 40
+        synthetic_merge_sha = "b" * 40
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            event.write_text(json.dumps({"repository": {"full_name": "owner/repository"}, "pull_request": {
+                "number": 182, "draft": False, "head": {"ref": "release/v0.7.2", "sha": source_sha},
+            }}), encoding="utf-8")
+            environment = {
+                "GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_EVENT_PATH": str(event), "GITHUB_SHA": synthetic_merge_sha,
+            }
+            with patch.dict(ADMISSION.os.environ, environment, clear=True), patch.object(
+                ADMISSION.subprocess, "check_output", return_value=f"{source_sha}\n"
+            ), patch.object(
+                ADMISSION.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+            ) as run:
+                self.assertEqual(ADMISSION.main(), 0)
+        command = run.call_args.args[0]
+        child_environment = run.call_args.kwargs["env"]
+        self.assertEqual(command[command.index("--repository") + 1], "owner/repository")
+        self.assertEqual(command[command.index("--pr-number") + 1], "182")
+        self.assertEqual(command[command.index("--expected-pr-head") + 1], source_sha)
+        self.assertEqual(child_environment["GITHUB_SHA"], source_sha)
+
+    def test_full_gate_admission_preserves_synthetic_merge_checkout_sha(self) -> None:
+        source_sha = "a" * 40
+        synthetic_merge_sha = "b" * 40
+        environment = {"GITHUB_ACTIONS": "true", "GITHUB_SHA": synthetic_merge_sha}
+
+        self.assertEqual(
+            ADMISSION.verification_environment(source_sha, synthetic_merge_sha, environment),
+            environment,
+        )
+
+    def test_full_gate_admission_rejects_checkout_unrelated_to_pr_identity(self) -> None:
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            ADMISSION.verification_environment("a" * 40, "c" * 40, {"GITHUB_SHA": "b" * 40})
+
     def test_host_debug_storage_budget_does_not_change_container_coverage_profile(self) -> None:
         for workflow in (RELEASE_PREFLIGHT, REPO / ".github/workflows/release.yml"):
             source = workflow.read_text()
