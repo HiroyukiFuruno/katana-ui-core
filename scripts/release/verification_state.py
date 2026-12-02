@@ -18,8 +18,8 @@ from typing import Any, Iterable
 
 SCHEMA_VERSION = 4
 REVIEWED_JUSTFILE_PAIR = (
-    "7355db4e3fa00deb33d0f02392a305d45fac4c5f0c0bb7669ffe89ea15824ce6",
     "37d6a9e81826a7578a14f424a9a2b110827661113081f8f557cec5a07bb975e4",
+    "d67fd67676c9e843d8cedaacd5d22e19879650b13426d61660585028b0b50129",
 )
 RECEIPT_RELATIVE = Path("ci/local-verification.json")
 TRUSTED_BOT = "chatgpt-codex-connector[bot]"
@@ -36,11 +36,20 @@ REUSABLE_WORKFLOW_PATHS = frozenset({
     ".github/workflows/test-and-build.yml",
 })
 SCOPED_NON_PRODUCT_TESTS = {
-    "Justfile": ("scripts/test_hook_policy.py", "scripts/test_release_validation_scope.py"),
+    "Justfile": ("scripts/test_hook_policy.py", "scripts/test_kuc_guardrails.py", "scripts/test_release_validation_scope.py"),
+    "scripts/assert-strict-coverage-lcov.py": ("scripts/test_assert_strict_coverage_lcov.py",),
+    "scripts/test_assert_strict_coverage_lcov.py": ("scripts/test_assert_strict_coverage_lcov.py",),
+    "scripts/run-strict-coverage.sh": ("scripts/test_strict_coverage_measure.py", "scripts/test_coverage_xvfb.py"),
+    "scripts/release/metadata_pipeline.py": ("scripts/test_metadata_pipeline.py",),
+    "scripts/test_metadata_pipeline.py": ("scripts/test_metadata_pipeline.py",),
+    "scripts/test_trusted_metadata_admission.py": ("scripts/test_trusted_metadata_admission.py",),
+    "scripts/test_trusted_metadata_verification.py": ("scripts/test_trusted_metadata_verification.py",),
     ".githooks/pre-commit": ("scripts/test_hook_policy.py",),
     ".githooks/pre-push": ("scripts/test_hook_policy.py",),
     "scripts/hooks/pre_commit_scope.py": ("scripts/test_hook_policy.py",),
     ".github/workflows/native-ime-contract.yml": ("scripts/test_native_ime_contract_ci.py",),
+    ".github/workflows/coverage-performance-probe.yml": ("scripts/test_strict_coverage_measure.py",),
+    ".github/workflows/metadata-attestation-admission.yml": ("scripts/test_trusted_metadata_admission.py", "scripts/test_trusted_metadata_verification.py"),
     ".github/workflows/release-preflight.yml": ("scripts/test_coverage_ci_storage.py",),
     ".github/workflows/test-and-build.yml": ("scripts/test_pr_ci_full_gate.py",),
     "scripts/release/check-scoped-validation.py": ("scripts/test_scoped_ci_contract.py",),
@@ -48,7 +57,16 @@ SCOPED_NON_PRODUCT_TESTS = {
     "scripts/test_ci_head_reuse.py": ("scripts/test_ci_head_reuse.py",),
     "scripts/release/ci_verification_state.py": ("scripts/test_ci_verification_state.py",),
     "scripts/test_ci_verification_state.py": ("scripts/test_ci_verification_state.py",),
+    "scripts/release/assert-full-gate-admission.py": ("scripts/test_coverage_ci_storage.py",),
     "scripts/release/validation_scope.py": ("scripts/test_release_validation_scope.py",),
+    "scripts/coverage/measure-strict-coverage.py": ("scripts/test_strict_coverage_measure.py",),
+    "scripts/release/metadata_evidence.py": ("scripts/test_metadata_evidence.py",),
+    "scripts/test_metadata_evidence.py": ("scripts/test_metadata_evidence.py",),
+    "scripts/release/metadata_attestation.py": ("scripts/test_metadata_attestation.py",),
+    "scripts/test_metadata_attestation.py": ("scripts/test_metadata_attestation.py",),
+    "scripts/test_strict_coverage_measure.py": ("scripts/test_strict_coverage_measure.py",),
+    "scripts/test_coverage_ci_storage.py": ("scripts/test_coverage_ci_storage.py",),
+    "scripts/test_pr_ci_full_gate.py": ("scripts/test_pr_ci_full_gate.py",),
     "scripts/release/verification_state.py": (
         "scripts/test_verification_state.py", "scripts/test_receipt_refresh.py",
         "scripts/test_receipt_refresh_subprocess.py", "scripts/test_review_admission_wait.py",
@@ -63,12 +81,17 @@ SCOPED_NON_PRODUCT_TESTS = {
     "scripts/test_kuc_guardrails.py": ("scripts/test_kuc_guardrails.py",),
     "scripts/assert-kuc-release-readiness.py": ("scripts/test_release_readiness_routing.py",),
     "scripts/test_release_readiness_routing.py": ("scripts/test_release_readiness_routing.py",),
-    "scripts/kuc_guardrails.py": ("scripts/test_kuc_guardrails.py",),
 }
 AUDITED_WORKFLOW_READER_SOURCES = frozenset({
     "scripts/assert-kuc-release-readiness.py",
     "scripts/release/ci_verification_state.py",
     "scripts/release/ci_head_reuse.py",
+    "scripts/release/metadata_attestation.py",
+    "scripts/release/metadata_pipeline.py",
+    "scripts/release/native_candidate_artifacts.py",
+    "scripts/release/trusted_metadata_admission.py",
+    "scripts/test_trusted_metadata_admission.py",
+    "scripts/test_trusted_metadata_verification.py",
     "scripts/release/validation_scope.py",
     "scripts/release/verification_state.py",
     "scripts/release/verify-reusable-release-evidence.py",
@@ -78,19 +101,24 @@ AUDITED_WORKFLOW_READER_SOURCES = frozenset({
     "scripts/test_coverage_ci_storage.py",
     "scripts/test_kuc_guardrails.py",
     "scripts/test_native_ime_contract_ci.py",
+    "scripts/test_native_candidate_artifacts.py",
+    "scripts/test_metadata_attestation.py",
     "scripts/test_pr_ci_full_gate.py",
     "scripts/test_publication_admission.py",
     "scripts/test_receipt_refresh.py",
     "scripts/test_receipt_refresh_subprocess.py",
     "scripts/test_release_validation_scope.py",
     "scripts/test_scoped_ci_contract.py",
+    "scripts/test_strict_coverage_measure.py",
     "scripts/test_verify_reusable_release_evidence.py",
 })
 # This is the reviewed, non-refreshable source inventory for release/v0.7.1.
 # It intentionally omits the verifier to avoid a self-referential digest.
-AUDITED_NON_CONFIGURATION_SOURCE_FINGERPRINT = "26a17cacdca2de937e924d2eff3bed53315f16c709e6e9e3a69f81a922fdf20a"
+AUDITED_NON_CONFIGURATION_SOURCE_FINGERPRINT = "5b6ad797cc38745652767c89b9eac4db1cd04033f56c429ee45c3c01fd8b57d6"
 CONFIGURATION_PIPELINE = (
     ("ci-head-reuse", ("scripts/test_ci_head_reuse.py",)),
+    ("metadata-attestation", ("scripts/test_metadata_attestation.py",)),
+    ("strict-coverage-measure", ("scripts/test_strict_coverage_measure.py",)),
     ("publication-admission", ("scripts/test_publication_admission.py",)),
     ("pr-ci-full-gate", ("scripts/test_pr_ci_full_gate.py",)),
     ("coverage-ci-storage", ("scripts/test_coverage_ci_storage.py",)),
@@ -268,6 +296,41 @@ def run_scoped_pipeline(repo: Path, targets: tuple[str, ...]) -> list[dict[str, 
         result["command"] = ["python3", target]
         results.append(result)
     return results
+
+
+def reuse_staged_scoped_results(
+    repo: Path, payload: dict[str, object], changed: list[str], targets: tuple[str, ...],
+    environment: str,
+) -> list[dict[str, object]] | None:
+    """Reuse only a successful pre-commit run for the exact committed tree."""
+    try:
+        common = Path(command_output(repo, "git", "rev-parse", "--git-common-dir").strip())
+        proof_path = (common if common.is_absolute() else repo / common) / "kuc-scoped-validation/staged-proof-v1.json"
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
+        proof_path.unlink()
+        paths = sorted(command_output(repo, "git", "diff", "--name-only", "--no-renames", "HEAD^", "HEAD").splitlines())
+        parent = command_output(repo, "git", "rev-parse", "HEAD^").strip()
+        tree = command_output(repo, "git", "rev-parse", "HEAD^{tree}").strip()
+        parent_receipt = json.loads(command_output(repo, "git", "show", f"HEAD^:{RECEIPT_RELATIVE}"))
+        selected = proof.get("targets")
+        results = proof.get("results")
+        if (
+            proof.get("schema_version") != 1 or proof.get("head") != parent
+            or parent_receipt != payload or proof.get("staged_tree") != tree
+            or proof.get("changed_paths") != paths or paths != changed
+            or proof.get("environment_digest") != environment
+            or proof.get("local_context") != payload.get("local_context")
+            or context_digest(proof.get("local_context")) != environment
+            or not isinstance(selected, list) or not isinstance(results, list)
+            or len(selected) != len(results) or len(set(selected)) != len(selected)
+            or any(not isinstance(name, str) for name in selected)
+            or any(result != {"command": ["python3", name], "exit_code": 0} for name, result in zip(selected, results, strict=True))
+            or not set(targets).issubset(selected)
+        ):
+            return None
+        return [{"name": f"scoped:{target}", "command": ["python3", target], "exit_code": 0} for target in targets]
+    except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError, json.JSONDecodeError):
+        return None
 
 
 def validate_refresh_inputs(
@@ -929,7 +992,9 @@ def main() -> int:
                 target = scoped_targets(payload.get("tracked_input_manifest"), current)
                 if target is None:
                     raise ValueError("scoped receipt refresh requires mapped tooling changes")
-                results = run_scoped_pipeline(repo, target[1])
+                results = reuse_staged_scoped_results(repo, payload, target[0], target[1], environment_digest(repo))
+                if results is None:
+                    results = run_scoped_pipeline(repo, target[1])
                 refreshed = refresh_scoped_receipt(
                     payload, current, environment_digest(repo), git_head(repo), workflow_source_audit_fingerprint(repo), results,
                 )

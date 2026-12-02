@@ -38,6 +38,7 @@ ALLOWLIST = frozenset(
         "scripts/test_ci_verification_state.py",
         "scripts/test_receipt_refresh_subprocess.py",
         "scripts/test_receipt_refresh.py",
+        "scripts/test_release_validation_scope.py",
         "scripts/test_review_admission_wait.py",
         READINESS_SCRIPT,
         "scripts/release/verification_state.py",

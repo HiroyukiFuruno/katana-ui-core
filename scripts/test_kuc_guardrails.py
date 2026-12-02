@@ -10,6 +10,12 @@ from kuc_workspace_tab_guardrails import WorkspaceTabGuardrails
 from storybook_ui_harness_interaction_assertions import StorybookUiInteractionHarness
 
 
+POSIX_APT_FIXTURE = unittest.skipUnless(
+    os.name == "posix",
+    "apt installer fixture requires a POSIX shell and executable permissions",
+)
+
+
 def write_text(path: Path, source: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
@@ -4082,12 +4088,18 @@ class KucGuardrailsTest(unittest.TestCase):
                 source = (root / ".github/workflows" / workflow_name).read_text(
                     encoding="utf-8"
                 )
-                self.assertIn("bash scripts/ci/install-headless-display.sh", source)
+                installer = (
+                    "bash recovery-tools/scripts/ci/install-headless-display.sh"
+                    if workflow_name == "release.yml"
+                    else "bash scripts/ci/install-headless-display.sh"
+                )
+                self.assertIn(installer, source)
                 self.assertNotIn("sudo apt-get update", source)
                 self.assertNotIn("ubuntu-latest", source)
                 for selector in runner_selectors:
                     self.assertIn(selector, source)
 
+    @POSIX_APT_FIXTURE
     def test_apt_installer_passes_bounded_acquire_options(self) -> None:
         root = Path(__file__).resolve().parents[1]
         installer = root / "scripts/ci/install-apt-packages.sh"
@@ -4143,6 +4155,7 @@ class KucGuardrailsTest(unittest.TestCase):
                     self.assertIn("-o Acquire::https::Timeout=30", invocation)
                     self.assertIn("-o Acquire::Retries=2", invocation)
 
+    @POSIX_APT_FIXTURE
     def test_apt_installer_falls_back_from_azure_without_changing_other_sources(self) -> None:
         root = Path(__file__).resolve().parents[1]
         installer = root / "scripts/ci/install-apt-packages.sh"
@@ -4235,6 +4248,7 @@ class KucGuardrailsTest(unittest.TestCase):
                 "deb https://archive.ubuntu.com/ubuntu/ noble main\n",
             )
 
+    @POSIX_APT_FIXTURE
     def test_apt_installer_keeps_mirrorlist_usable_without_an_existing_https_entry(self) -> None:
         root = Path(__file__).resolve().parents[1]
         installer = root / "scripts/ci/install-apt-packages.sh"
@@ -4287,6 +4301,7 @@ class KucGuardrailsTest(unittest.TestCase):
                 "https://archive.ubuntu.com/ubuntu/\tpriority:1\n",
             )
 
+    @POSIX_APT_FIXTURE
     def test_apt_installer_ignores_absent_azure_and_rejects_unsafe_config_root(self) -> None:
         root = Path(__file__).resolve().parents[1]
         installer = root / "scripts/ci/install-apt-packages.sh"
@@ -4444,6 +4459,12 @@ class KucGuardrailsTest(unittest.TestCase):
 
         self.assertIn(expected, source)
         self.assertIn('p["publish"] != []', source)
+
+    def test_full_guard_runs_the_full_guard_receipt_regression(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        justfile = (root / "Justfile").read_text(encoding="utf-8")
+        full_guard = justfile.split("kuc-guardrails-full: consumer-app-contract", 1)[1].split("\n\n# Backward-compatible", 1)[0]
+        self.assertIn("python3 scripts/hooks/test_full_guard_receipt.py", full_guard)
 
 
 if __name__ == "__main__":

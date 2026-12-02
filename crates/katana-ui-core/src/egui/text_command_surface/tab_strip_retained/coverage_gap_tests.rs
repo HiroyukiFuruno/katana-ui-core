@@ -1,7 +1,9 @@
 use super::tab_strip_projection_lease::{
     TabStripCorrelation, TabStripGroupCapabilities, TabStripGroupPopupPresentation,
 };
-use super::tab_strip_proposal_port::{TabStripInlineRenameStarted, TabStripProposalPort};
+use super::tab_strip_proposal_port::{
+    TabStripInlineRenameStarted, TabStripProposalPort, TabStripProposalPortError,
+};
 use super::*;
 use std::num::NonZeroUsize;
 
@@ -27,6 +29,25 @@ impl TabStripProposalPort for Port {
         Ok(())
     }
 }
+
+struct RejectingRenamePort;
+
+impl TabStripProposalPort for RejectingRenamePort {
+    fn inline_rename_started(
+        &mut self,
+        _receipt: TabStripInlineRenameStarted,
+    ) -> Result<(), TabStripProposalPortError> {
+        Err(TabStripProposalPortError::Rejected)
+    }
+
+    fn forward_proposal(
+        &mut self,
+        _proposal: TabStripProposal,
+    ) -> Result<(), TabStripProposalPortError> {
+        Err(TabStripProposalPortError::Rejected)
+    }
+}
+
 fn group(target: &TabStripGroupTarget, rename: bool) -> TabStripGroupDescriptor {
     let group = TabStripGroupDescriptor::new(target.clone(), TabStripText::new("Group"))
         .capabilities(TabStripGroupCapabilities::new().renamable(rename));
@@ -210,40 +231,41 @@ fn requested_rename_without_port_keeps_existing_consumed_receipts_without_a_pend
 }
 
 #[test]
-fn nearest_drop_filters_group_candidates_and_preserves_visible_partial_boundary() {
-    let first = TabStripTabTarget::from_opaque_bytes(b"first");
-    let hidden = TabStripTabTarget::from_opaque_bytes(b"hidden");
-    let mut state = state(TabStripProjection::new(
-        1,
-        TabStripCorrelation::from_opaque_bytes(b"corr"),
+fn group_popup_preserves_the_pre_render_overlay_for_pending_rename_changes() {
+    let target = TabStripGroupTarget::from_opaque_bytes(b"target");
+    let correlation = TabStripCorrelation::from_opaque_bytes(b"correlation");
+    let mut state =
+        state(TabStripProjection::new(1, correlation.clone()).group(group(&target, true)));
+    let projection = TabStripProjection::new(1, correlation.clone()).group(group(&target, true));
+    let port = TabStripProposalPortHandle::new(RejectingRenamePort);
+    state.overlay = popup();
+    state.pending_rename_changes = Some(TabStripPendingRenameChanges {
+        target,
+        correlation,
+        port,
+        commit: pass_commit::TabStripPassCommit::committed(),
+        names: vec![TabStripText::new("renamed")],
+        before: None,
+    });
+    let context = egui::Context::default();
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        state
+            .render_overlay(ui, &projection)
+            .expect("group popup should render");
+    });
+    output.textures_delta.clear();
+
+    assert!(matches!(
+        state
+            .pending_rename_changes
+            .as_ref()
+            .and_then(|pending| pending.before.as_ref()),
+        Some(TabStripOverlayState::GroupPopup { path, .. }) if path == "root-group-0"
     ));
-    state.drag_candidates = vec![
-        TabStripDropCandidate {
-            kind: TabStripDropCandidateKind::Group(TabStripGroupTarget::from_opaque_bytes(
-                b"group",
-            )),
-            bounds: egui::Rect::from_min_max(egui::pos2(-20.0, 0.0), egui::pos2(0.0, 20.0)),
-        },
-        TabStripDropCandidate {
-            kind: TabStripDropCandidateKind::Tab(first.clone()),
-            bounds: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(40.0, 20.0)),
-        },
-        TabStripDropCandidate {
-            kind: TabStripDropCandidateKind::Tab(hidden),
-            bounds: egui::Rect::from_min_max(egui::pos2(80.0, 0.0), egui::pos2(120.0, 20.0)),
-        },
-    ];
-    let viewport = egui::Rect::from_min_max(egui::pos2(10.0, 0.0), egui::pos2(35.0, 20.0));
-    let before = state
-        .resolve_nearest_tab_drop(10.0, true, viewport)
-        .expect("visible left edge");
-    assert!(matches!(before.destination, TabStripTabPlacement::Before(value) if value == first));
-    let after = state
-        .resolve_nearest_tab_drop(50.0, true, viewport)
-        .expect("visible right edge");
-    assert!(matches!(after.destination, TabStripTabPlacement::After(value) if value == first));
-    assert_eq!(after.indicator.center().x, viewport.max.x);
 }
+
+#[path = "coverage_gap_tests/rename_delivery.rs"]
+mod rename_delivery;
 
 #[cfg(test)]
 #[path = "proposal_batch_tests.rs"]

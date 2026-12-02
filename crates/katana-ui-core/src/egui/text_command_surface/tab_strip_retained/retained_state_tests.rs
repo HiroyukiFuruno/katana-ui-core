@@ -150,6 +150,30 @@ fn show_preserves_retained_projection_and_scroll_when_real_tab_raster_fails() {
 }
 
 #[test]
+fn show_propagates_root_group_raster_failure() {
+    let projection = TabStripProjection::new(
+        1,
+        TabStripCorrelation::from_opaque_bytes(b"invalid-group-correlation"),
+    )
+    .group(TabStripGroupDescriptor::new(
+        TabStripGroupTarget::from_opaque_bytes(b"invalid-group"),
+        TabStripText::new("W".repeat(2048)),
+    ));
+    let mut state = build_state_with_projection(projection);
+    let context = egui::Context::default();
+    let mut observed = None;
+    let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
+        observed = Some(state.show(ui));
+    });
+    output.textures_delta.clear();
+
+    assert!(matches!(
+        observed.expect("invalid group frame should execute"),
+        Err(TabStripRetainedError::Raster(_))
+    ));
+}
+
+#[test]
 fn show_projection_keeps_empty_tab_and_group_labels_interactive() {
     let mut state = build_state_with_projection(TabStripProjection::new(
         1,
@@ -243,39 +267,5 @@ fn show_projection_propagates_fallback_tab_and_group_raster_errors() {
     }
 }
 
-#[test]
-fn show_projection_propagates_real_drag_release_without_a_port() {
-    let projection =
-        TabStripProjection::new(1, TabStripCorrelation::from_opaque_bytes(b"drag-corr"));
-    let mut state = build_state_with_projection(TabStripProjection::new(
-        1,
-        TabStripCorrelation::from_opaque_bytes(b"drag-corr"),
-    ));
-    let context = egui::Context::default();
-    let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
-        state
-            .show_projection(ui, &projection, &mut false, 0.0)
-            .expect("idle drag frame should render");
-    });
-    output.textures_delta.clear();
-
-    state.drag = Some(super::super::TabStripDragState {
-        center_offset_x: 0.0,
-        ghost_width: 0.0,
-        source: TabStripTabTarget::from_opaque_bytes(b"drag-source"),
-        origin: None,
-        label: TabStripText::new("drag"),
-        pointer: egui::pos2(20.0, 10.0),
-    });
-    state.drag_release_pending = true;
-    let mut observed = None;
-    let mut output = context.run_ui(retained_input(Vec::new()), |ui| {
-        observed = Some(state.show_projection(ui, &projection, &mut false, 0.0));
-    });
-    output.textures_delta.clear();
-
-    assert!(matches!(
-        observed.expect("drag release frame should execute"),
-        Err(TabStripRetainedError::MissingPort)
-    ));
-}
+#[path = "retained_state_tests/drag_release.rs"]
+mod drag_release;

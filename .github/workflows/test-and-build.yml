@@ -17,6 +17,8 @@ permissions:
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   validation-scope:
@@ -41,9 +43,16 @@ jobs:
           scope=full
           if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
             candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
-            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; }; then scope="$candidate"; fi
+            if [[ "$candidate" == release-metadata ]]; then
+              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
+              trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
+              [[ "$trusted" == release-metadata ]] || candidate=full
+              # base管理の独立admissionが導入されるまでは全量検査を維持する。
+              candidate=full
+            fi
+            if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; } || { [[ "$candidate" == release-metadata ]] && [[ "$PR_HEAD_REF" == release/v* ]]; }; then scope="$candidate"; fi
           fi
-          test "$scope" = automation || test "$scope" = documentation || test "$scope" = full
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata || test "$scope" = full
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
   test:
@@ -116,7 +125,7 @@ jobs:
         run: just ast-lint-install
 
       - name: Check types
-        if: steps.reuse.outputs.reuse != 'true'
+        if: steps.reuse.outputs.reuse != 'true' && (matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v'))
         run: just check-types
 
       - name: Verify registry-safe raster host
@@ -124,7 +133,7 @@ jobs:
         run: just raster-host-contract
 
       - name: Check formatting
-        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
+        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest' && (matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v'))
         run: just fmt-check
 
       - name: Run Windows format check
@@ -132,16 +141,29 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run linter
-        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
+        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest' && (matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v'))
         run: just lint
 
       - name: Run AST linter
-        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
+        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest' && (matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v'))
         run: just ast-lint
 
       - name: Run tests
-        if: steps.reuse.outputs.reuse != 'true'
+        if: steps.reuse.outputs.reuse != 'true' && (matrix.os != 'ubuntu-24.04' || !startsWith(github.head_ref, 'release/v'))
         run: just unit-test
+
+      - name: Verify native tool packaging on Windows
+        if: matrix.os == 'windows-latest' && startsWith(github.head_ref, 'release/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force target/release | Out-Null
+          Copy-Item target/debug/katana-ui-core-native-ime-evidence.exe target/release/
+          Copy-Item target/debug/kuc-native-ime-verify.exe target/release/
+          python scripts/release/package-native-ime-tools.py --output "$env:RUNNER_TEMP/native-ime-package" --sha "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check storybook
         if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
@@ -184,9 +206,14 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
           scope="$("$PYTHON" scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
-          test "$scope" = automation || test "$scope" = documentation
+          test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata
           git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
-          if [ "$scope" = documentation ]; then "$PYTHON" scripts/release/check-scoped-validation.py --documentation; else "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"; fi
+          case "$scope" in
+            documentation) "$PYTHON" scripts/release/check-scoped-validation.py --documentation ;;
+            automation) "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
+            release-metadata) : ;;
+            *) exit 1 ;;
+          esac
       - name: Preserve release full-gate admission
         if: startsWith(github.head_ref, 'release/v')
         env:

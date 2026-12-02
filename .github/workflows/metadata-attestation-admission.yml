@@ -1,0 +1,57 @@
+name: Metadata attestation admission
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    branches: [master]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  admission:
+    name: Metadata attestation admission
+    if: contains(github.event.pull_request.labels.*.name, 'metadata-admission-probe')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout immutable pull request base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - name: Admit an exact metadata-only release candidate
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          ATTESTATION: ${{ runner.temp }}/kuc-trusted-metadata-attestation/metadata-attestation.json
+        run: |
+          if [[ "${PR_HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]] || [[ "${PR_HEAD_REF}" != release/v* ]]; then
+            echo "metadata attestation not applicable"
+            exit 0
+          fi
+          python3 scripts/release/trusted_metadata_admission.py attest \
+            --repo . \
+            --repository "${GITHUB_REPOSITORY}" \
+            --pr-number "${PR_NUMBER}" \
+            --base-sha "${PR_BASE_SHA}" \
+            --head-sha "${PR_HEAD_SHA}" \
+            --head-ref "${PR_HEAD_REF}" \
+            --workflow-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --output "${ATTESTATION}" \
+            --github-output "${GITHUB_OUTPUT}"
+      - name: Upload trusted metadata attestation
+        if: success() && steps.admission.outputs.metadata_applicable == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-trusted-metadata-attestation
+          path: ${{ runner.temp }}/kuc-trusted-metadata-attestation/metadata-attestation.json
+          if-no-files-found: error
+          archive: true

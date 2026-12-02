@@ -163,6 +163,45 @@ fn arrow_up_from_no_selection_selects_last_selectable_file() {
     assert_eq!(state.lease.projection, before);
 }
 
+#[test]
+fn ime_composition_defers_search_result_navigation() {
+    let result = KucDialogTarget::from_opaque_bytes(b"result");
+    let lease = search_lease(
+        controls(),
+        mode_with_row(SearchResultRow {
+            target: result,
+            label: "result".into(),
+            auxiliary_label: None,
+            snippet: None,
+            highlights: Vec::new(),
+            disabled: false,
+        }),
+    );
+    let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
+    let mut state = SelectionDialogRetainedState::new(lease, &resources);
+    let style = TextCommandSurfaceStyle::standard().expect("standard style");
+    let mut input = egui::RawInput::default();
+    input.events.extend([
+        egui::Event::Ime(egui::ImeEvent::Preedit {
+            text: "入力".into(),
+            active_range_chars: None,
+        }),
+        egui::Event::Key {
+            key: egui::Key::ArrowDown,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]);
+
+    let (mut output, dialog) = context_with_input(input, &mut state, &style);
+    output.textures_delta.clear();
+
+    assert!(dialog.events.is_empty());
+    assert!(state.selected.is_none());
+}
+
 fn context_with_input(
     input: egui::RawInput,
     state: &mut SelectionDialogRetainedState,

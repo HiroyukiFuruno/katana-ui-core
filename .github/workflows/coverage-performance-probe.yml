@@ -1,0 +1,66 @@
+# The workflow's checkout supplies tooling; the measurement script archives only
+# inputs.source_sha and executes that immutable source's strict Docker pipeline.
+name: v0.7.2 strict coverage performance measurement
+
+on:
+  pull_request:
+    branches: [release/v0.7.1]
+    types: [opened, synchronize]
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Immutable v0.7.2 candidate commit SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v0.7.2' && contains(github.event.pull_request.labels.*.name, 'coverage-benchmark'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out measurement tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Measure fixed source with clean strict coverage at global budgets 2 and 4
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha || github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          source_sha="${SOURCE_SHA}"
+          if [[ ! "${source_sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "source_sha must be a lowercase 40-character commit SHA" >&2
+            exit 2
+          fi
+          git fetch --no-tags origin "${source_sha}"
+          test "$(git rev-parse FETCH_HEAD)" = "${source_sha}"
+          python3 scripts/coverage/measure-strict-coverage.py \
+            --source-repo "${GITHUB_WORKSPACE}" \
+            --source-sha "${source_sha}" \
+            --work-root "${RUNNER_TEMP}/kuc-v072-strict-coverage" \
+            --build-jobs 2 \
+            --settings 2,4 \
+            --replicates 1
+
+      - name: Upload strict coverage comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-v072-strict-coverage-${{ inputs.source_sha || github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/kuc-v072-strict-coverage/comparison.json
+            ${{ runner.temp }}/kuc-v072-strict-coverage/run-*/stdout.log
+            ${{ runner.temp }}/kuc-v072-strict-coverage/run-*/stderr.log
+            ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage-summary.json
+            ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage.lcov
+            ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage-profile-v3.sha256.strict-state
+            ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/llvm-cov-target/kuc-coverage-diagnostics/
+          if-no-files-found: error
+          retention-days: 14

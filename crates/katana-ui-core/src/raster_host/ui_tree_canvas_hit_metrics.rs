@@ -316,6 +316,20 @@ mod tests {
     }
 
     #[test]
+    fn metrics_use_progress_slot_and_empty_container_fallbacks() {
+        let progress = UiNode::new(UiNodeKind::ProgressBar, "progress");
+        assert_eq!(
+            crate::raster_host::ui_tree_canvas_progress::progress_dimensions(&progress).0,
+            slot_width(&progress)
+        );
+
+        let empty_row = UiNode::new(UiNodeKind::Row, "");
+        let empty_column = UiNode::new(UiNodeKind::Column, "");
+        assert_eq!(73, control_row_width(&empty_row, 73));
+        assert_eq!(29, control_row_height(&empty_column, 29));
+    }
+
+    #[test]
     fn metrics_cover_absolute_row_column_image_and_scroll_boundaries() {
         assert_absolute_metrics();
         assert_row_and_column_metrics();

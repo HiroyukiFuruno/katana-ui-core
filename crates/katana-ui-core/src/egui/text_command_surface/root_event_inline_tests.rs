@@ -62,6 +62,11 @@ mod action_activation {
     include!("root_event_inline_tests/action_activation.rs");
 }
 
+mod dispatch_validation {
+    use super::*;
+    include!("root_event_inline_tests/dispatch_validation.rs");
+}
+
 #[path = "root_event_inline_tests/retained_lifecycle_fixture.rs"]
 mod retained_lifecycle_fixture;
 #[path = "root_event_inline_tests/retained_lifecycle_presentation.rs"]

@@ -296,3 +296,11 @@ mod tests;
 #[cfg(test)]
 #[path = "tab_strip_retained/coverage_gap_tests.rs"]
 mod coverage_gap_tests;
+
+#[cfg(test)]
+#[path = "tab_strip_retained/issue186_lease_rebind_tests.rs"]
+mod issue186_lease_rebind_tests;
+
+#[cfg(test)]
+#[path = "tab_strip_retained/issue186_rename_delivery_tests.rs"]
+mod issue186_rename_delivery_tests;

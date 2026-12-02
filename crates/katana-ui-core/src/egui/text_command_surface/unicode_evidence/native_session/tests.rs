@@ -62,6 +62,22 @@ fn run_frame_rejects_serial_overflow_before_rendering() {
 }
 
 #[test]
+fn run_frame_propagates_a_zero_sized_input_as_a_root_error() {
+    let mut session =
+        KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())
+            .expect("platform emoji font must be installed for the root contract");
+
+    assert!(matches!(
+        session.run_frame(egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::ZERO)),
+            ..Default::default()
+        }),
+        Err(KucUnicodeColorGlyphEvidenceError::RootTrace(message))
+            if message.contains("artifact canvas must have non-zero dimensions")
+    ));
+}
+
+#[test]
 fn observation_rejects_a_tree_without_an_accesskit_text_input_node() {
     let mut session =
         KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())

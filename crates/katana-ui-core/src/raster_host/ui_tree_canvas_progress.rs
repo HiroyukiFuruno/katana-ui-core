@@ -239,3 +239,7 @@ mod tests {
         assert_eq!(palette.code_background, canvas.pixels()[31]);
     }
 }
+
+#[cfg(test)]
+#[path = "ui_tree_canvas_progress_coverage_tests.rs"]
+mod coverage_tests;
