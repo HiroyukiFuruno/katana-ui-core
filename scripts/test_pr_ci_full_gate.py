@@ -120,6 +120,22 @@ class FullPrCiGateTest(unittest.TestCase):
         self.assertIn('release-merge pr metadata_scope="false"', justfile)
         self.assertIn("metadata_args+=(--metadata-scope)", justfile)
 
+    def test_scoped_os_jobs_use_metadata_wrapper_only_for_metadata_scope(self) -> None:
+        for path in REQUIRED_WORKFLOWS[:2]:
+            workflow = working_tree(path)
+            metadata = workflow.split("      - name: Preserve release metadata full-gate admission\n", 1)[1].split(
+                "      - name: Preserve release full-gate admission\n", 1
+            )[0]
+            full = workflow.split("      - name: Preserve release full-gate admission\n", 1)[1].split(
+                "      - name:", 1
+            )[0]
+            with self.subTest(path=path):
+                self.assertIn("needs.validation-scope.outputs.scope == 'release-metadata'", metadata)
+                self.assertIn("assert-full-gate-admission.py --metadata-scope", metadata)
+                self.assertIn("runner.os == 'Windows' && 'python' || 'python3'", metadata)
+                self.assertIn("needs.validation-scope.outputs.scope != 'release-metadata'", full)
+                self.assertNotIn("--metadata-scope", full)
+
 
 if __name__ == "__main__":
     unittest.main()
