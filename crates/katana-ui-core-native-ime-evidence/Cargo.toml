@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 egui = { workspace = true }
-egui-winit = { version = "0.37.0", features = ["accesskit"] }
+egui-winit = { version = "0.38.0", features = ["accesskit"] }
 katana-ui-core = { workspace = true, features = ["egui", "native-ime-evidence"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -19,4 +19,4 @@ winit = "0.30.13"
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse"] }

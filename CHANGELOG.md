@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-03
+
+- 公開証跡の安全な再利用と重複ガードを改善。
+- カバレッジ性能計測のネットワーク条件を固定。
+- egui / eframe を 0.38、windows-sys を 0.101 に更新。egui 専用接続口は egui 0.38 の型を使用。
+
 ## [0.7.2] - 2026-11-29
 
 - 公開候補の検証と配布物作成を並行し、マージ後の重複作業を削減。

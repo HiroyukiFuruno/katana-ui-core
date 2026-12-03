@@ -13,7 +13,11 @@ permissions:
 jobs:
   admission:
     name: Metadata attestation admission
-    if: contains(github.event.pull_request.labels.*.name, 'metadata-admission-probe')
+    # base管理workflowだけを実行し、候補の分類はbase側のimmutable verifierへ委ねる。
+    # forkとrelease以外は対象外として早期終了し、ラベル操作を公開条件にしない。
+    if: >
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release/v')
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout immutable pull request base

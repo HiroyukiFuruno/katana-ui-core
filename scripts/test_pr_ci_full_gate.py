@@ -39,16 +39,22 @@ def pull_request_block(workflow: str) -> str:
 
 
 class FullPrCiGateTest(unittest.TestCase):
-    def test_metadata_scope_requires_trusted_base_classifier(self) -> None:
+    def test_metadata_scope_requires_matching_head_and_base_classifiers(self) -> None:
         for path in REQUIRED_WORKFLOWS:
             with self.subTest(path=path):
                 workflow = tracked(path)
+                self.assertIn('candidate="$(python3 scripts/release/validation_scope.py', workflow)
                 self.assertIn('git show "$PR_BASE_SHA:scripts/release/validation_scope.py"', workflow)
                 self.assertIn('[[ "$trusted" == release-metadata ]] || candidate=full', workflow)
-                self.assertIn("base管理の独立admissionが導入されるまでは全量検査を維持する。", workflow)
+                self.assertNotIn("base管理の独立admissionが導入されるまでは全量検査を維持する。", workflow)
+                self.assertNotIn("              candidate=full\n", workflow)
         preflight = tracked(REQUIRED_WORKFLOWS[2])
         self.assertIn('git archive "$PR_BASE_SHA" scripts/release', preflight)
         self.assertIn('"$RUNNER_TEMP/kuc-trusted-base/scripts/release/metadata_pipeline.py" attest', preflight)
+        self.assertIn("needs: [validation-scope, scoped-preflight]", preflight)
+        self.assertIn("needs.scoped-preflight.result != 'success'", preflight)
+        self.assertIn('"${SCOPE}" == release-metadata', preflight)
+        self.assertIn('"${SCOPED_RESULT}" != success', preflight)
         self.assertLess(preflight.index("name: Check release readiness before expensive setup"), preflight.index("name: Release check"))
 
     def test_release_linux_deduplicates_only_checks_in_required_preflight(self) -> None:

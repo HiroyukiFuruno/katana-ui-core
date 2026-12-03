@@ -27,6 +27,7 @@ CONFIGURATION_TESTS = (
     ("test_metadata_attestation.py", ()),
     ("test_strict_coverage_measure.py", ()),
     ("test_publication_admission.py", ()),
+    ("test_scope_receipt.py", ()),
     ("test_pr_ci_full_gate.py", ()),
     ("test_coverage_ci_storage.py", ()),
     ("test_verify_reusable_release_evidence.py", ()),
@@ -188,8 +189,9 @@ else:
         (self.repo / "src/product.rs").write_text("pub fn stable() {}\n", encoding="utf-8")
         (self.repo / "Justfile").write_text('local-verification-pipeline:\n    @printf "pipeline\\n" >> "$PROTOCOL_LOG"\n', encoding="utf-8")
         for name, _ in CONFIGURATION_TESTS:
+            workflow_reader = '' if name == 'test_scope_receipt.py' else 'WORKFLOW_PATH = ".github/workflows"\n'
             (self.repo / "scripts" / name).write_text(
-                f'from pathlib import Path\nimport os\nimport sys\nWORKFLOW_PATH = ".github/workflows"\nPath(os.environ["PROTOCOL_LOG"]).open("a", encoding="utf-8").write(f"{name}:{{\" \".join(sys.argv[1:])}}:{{sys.executable}}\\n")\n',
+                f'from pathlib import Path\nimport os\nimport sys\n{workflow_reader}Path(os.environ["PROTOCOL_LOG"]).open("a", encoding="utf-8").write(f"{name}:{{\" \".join(sys.argv[1:])}}:{{sys.executable}}\\n")\n',
                 encoding="utf-8",
             )
         for name, _ in DOCUMENTATION_TESTS:

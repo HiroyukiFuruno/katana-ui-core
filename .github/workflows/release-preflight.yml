@@ -31,6 +31,7 @@ jobs:
       - id: classify
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
@@ -44,8 +45,31 @@ jobs:
               git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
               trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
               [[ "$trusted" == release-metadata ]] || candidate=full
-              # base管理の独立admissionが導入されるまでは全量検査を維持する。
-              candidate=full
+              # 独立base admissionの成功をbounded waitで確認してからscopedを選ぶ。
+              # 未完了・不一致・期限切れはfullへ戻し、scopedを先に走らせない。
+              admission=full
+              mkdir -p "$RUNNER_TEMP/kuc-trusted-admission-base"
+              if git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$RUNNER_TEMP/kuc-trusted-admission-base"; then
+                for attempt in 1 2 3 4 5 6; do
+                  while read -r run_id; do
+                    candidate_dir="$RUNNER_TEMP/kuc-trusted-admission-${run_id}"
+                    mkdir -p "$candidate_dir"
+                    gh run download "$run_id" --repo "$REPOSITORY" --name kuc-trusted-metadata-attestation --dir "$candidate_dir" >/dev/null 2>&1 || continue
+                    attestation="$(find "$candidate_dir" -name metadata-attestation.json -type f -print -quit)"
+                    [[ -n "$attestation" ]] || continue
+                    if python3 "$RUNNER_TEMP/kuc-trusted-admission-base/scripts/release/trusted_metadata_admission.py" verify-admission \
+                      --repo . --repository "$REPOSITORY" --pr-number "${{ github.event.pull_request.number }}" \
+                      --base-sha "$PR_BASE_SHA" --head-sha "$PR_HEAD_SHA" --head-ref "$PR_HEAD_REF" \
+                      --run-id "$run_id" --attestation "$attestation"; then
+                      admission=release-metadata
+                      break 2
+                    fi
+                  done < <(gh api --paginate "repos/${REPOSITORY}/actions/workflows/metadata-attestation-admission.yml/runs?event=pull_request_target&status=success&head_sha=${PR_HEAD_SHA}&per_page=100" --jq '.workflow_runs[].id' 2>/dev/null || true)
+                  [[ "$admission" == release-metadata ]] && break
+                  sleep 10
+                done
+              fi
+              [[ "$admission" == release-metadata ]] || candidate=full
             fi
             if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; } || { [[ "$candidate" == release-metadata ]] && [[ "$PR_HEAD_REF" == release/v* ]]; }; then scope="$candidate"; fi
           fi
@@ -54,8 +78,14 @@ jobs:
 
   full-preflight:
     name: Full release preflight
-    needs: validation-scope
-    if: needs.validation-scope.outputs.scope == 'full'
+    # metadata の scoped admission が失敗・欠落した場合だけ、完了後に full へ戻す。
+    # scoped と full を同時に走らせず、検査を一度だけ実施する。
+    needs: [validation-scope, scoped-preflight]
+    if: >
+      always() &&
+      (needs.validation-scope.outputs.scope == 'full' ||
+      (needs.validation-scope.outputs.scope == 'release-metadata' &&
+      (needs.scoped-preflight.result != 'success' || needs.scoped-preflight.outputs.scoped_failed != 'false')))
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -104,7 +134,10 @@ jobs:
         id: version
         if: startsWith(github.head_ref, 'release/v')
         shell: bash
-        run: bash scripts/release/resolve-release-version.sh "${{ github.event_name }}" "" "${{ github.head_ref }}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: bash scripts/release/resolve-release-version.sh "$EVENT_NAME" "" "$HEAD_REF"
 
       - name: Lightweight release preflight
         if: startsWith(github.head_ref, 'release/v')
@@ -261,6 +294,9 @@ jobs:
     name: Scoped preflight
     needs: validation-scope
     if: needs.validation-scope.outputs.scope != 'full'
+    continue-on-error: ${{ needs.validation-scope.outputs.scope == 'release-metadata' }}
+    outputs:
+      scoped_failed: ${{ steps.scoped_result.outputs.failed }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,6 +364,74 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release/assert-full-gate-admission.py
+      - name: Record scoped result for full fallback
+        id: scoped_result
+        if: always()
+        run: echo "failed=${{ job.status == 'failure' }}" >> "$GITHUB_OUTPUT"
+
+  metadata-scope-accepted:
+    name: Metadata scope accepted
+    needs: [validation-scope, scoped-preflight]
+    if: >
+      always() && needs.validation-scope.outputs.scope == 'release-metadata' &&
+      needs.scoped-preflight.result == 'success' && needs.scoped-preflight.outputs.scoped_failed == 'false'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Write metadata scope marker
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_UPDATED_AT: ${{ github.event.pull_request.updated_at }}
+        run: |
+          python3 scripts/release/scope_receipt.py \
+            --output "$RUNNER_TEMP/kuc-release-scope-marker/scope.json" \
+            --repository "$GITHUB_REPOSITORY" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --event-action "$EVENT_ACTION" --event-updated-at "$EVENT_UPDATED_AT" --scope release-metadata \
+            --full-result skipped --scoped-result success --preflight-result pending
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-scope-marker
+          path: ${{ runner.temp }}/kuc-release-scope-marker/scope.json
+          if-no-files-found: error
+          archive: true
+
+  metadata-full-fallback:
+    name: Metadata full fallback marker
+    needs: [validation-scope, scoped-preflight]
+    if: >
+      always() && needs.validation-scope.outputs.scope == 'release-metadata' &&
+      (needs.scoped-preflight.result != 'success' || needs.scoped-preflight.outputs.scoped_failed != 'false')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Write full fallback marker
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_UPDATED_AT: ${{ github.event.pull_request.updated_at }}
+        run: |
+          python3 scripts/release/scope_receipt.py \
+            --output "$RUNNER_TEMP/kuc-release-scope-marker/scope.json" \
+            --repository "$GITHUB_REPOSITORY" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --event-action "$EVENT_ACTION" --event-updated-at "$EVENT_UPDATED_AT" --scope full \
+            --full-result pending --scoped-result skipped --preflight-result pending
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-scope-marker
+          path: ${{ runner.temp }}/kuc-release-scope-marker/scope.json
+          if-no-files-found: error
+          archive: true
 
   preflight:
     # Keep the required check name stable while making every route explicit.
@@ -342,6 +446,7 @@ jobs:
           SCOPE: ${{ needs.validation-scope.outputs.scope }}
           FULL_RESULT: ${{ needs.full-preflight.result }}
           SCOPED_RESULT: ${{ needs.scoped-preflight.result }}
+          SCOPED_FAILED: ${{ needs.scoped-preflight.outputs.scoped_failed }}
           NATIVE_RESULT: ${{ needs.native-tools-candidate.result }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
@@ -357,8 +462,12 @@ jobs:
               fi
               ;;
             automation|documentation|release-metadata)
-              test "${FULL_RESULT}" = skipped
-              test "${SCOPED_RESULT}" = success
+              if [[ "${SCOPE}" == release-metadata && ( "${SCOPED_RESULT}" != success || "${SCOPED_FAILED}" != false ) ]]; then
+                test "${FULL_RESULT}" = success
+              else
+                test "${FULL_RESULT}" = skipped
+                test "${SCOPED_RESULT}" = success
+              fi
               if [[ "${HEAD_REF}" == release/v* ]]; then
                 test "${NATIVE_RESULT}" = success
               else

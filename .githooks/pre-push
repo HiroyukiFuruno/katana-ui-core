@@ -11,7 +11,9 @@ single_head_update_matches_branch() {
   [[ "$update_count" == "1" ]] || return 1
   read -r local_ref local_sha remote_ref remote_sha extra <<< "$push_updates"
   [[ -z "$extra" ]] || return 1
-  [[ "$local_ref" == "refs/heads/$branch" && "$remote_ref" == "refs/heads/$branch" ]] || return 1
+  [[ -n "$branch" ]] || return 1
+  [[ "$local_ref" == "HEAD" || "$local_ref" == "refs/heads/$branch" ]] || return 1
+  [[ "$remote_ref" == "refs/heads/$branch" ]] || return 1
   [[ "$local_sha" == "$(git rev-parse HEAD)" ]]
 }
 

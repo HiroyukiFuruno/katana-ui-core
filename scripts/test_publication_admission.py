@@ -44,10 +44,21 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertNotIn("run: just VERSION=", source)
         self.assertNotIn("docker build", source)
         self.assertIn("refusing post-merge test rerun", source)
-        self.assertIn("--name kuc-release-metadata-attestation", source)
-        self.assertIn("scripts/release/metadata_pipeline.py verify-publication", source)
-        self.assertIn('--merge-sha "${GITHUB_SHA}"', source)
-        self.assertIn('--head-sha "${PR_HEAD_SHA}"', source)
+        self.assertIn("--name kuc-trusted-metadata-attestation", source)
+        self.assertIn("metadata-attestation-admission.yml/runs?event=pull_request_target", source)
+        self.assertIn("scripts/release/trusted_metadata_admission.py verify-publication", source)
+        self.assertIn('--pr-number "${PR_NUMBER}"', source)
+        trusted_runs = source.split("metadata-attestation-admission.yml/runs?", 1)[1].split(" --jq", 1)[0]
+        self.assertIn("event=pull_request_target&status=success&head_sha=${PR_HEAD_SHA}&per_page=100", trusted_runs)
+        self.assertNotIn("--name kuc-release-metadata-attestation", source)
+        self.assertNotIn("scripts/release/metadata_pipeline.py verify-publication", source)
+        self.assertIn("release evidence reuse unavailable; refusing post-merge test rerun.", source)
+        self.assertIn("verify-admission", (REPO / "scripts/release/trusted_metadata_admission.py").read_text(encoding="utf-8"))
+        self.assertIn('--attestation "${candidate_dir}/metadata-attestation.json"', source)
+        self.assertLess(
+            source.index("verify-reusable-release-evidence.py"),
+            source.index("scripts/release/trusted_metadata_admission.py verify-publication"),
+        )
         self.assertIn("needs: candidate-admission", source)
         self.assertLess(
             source.index("run: python3 scripts/release/assert-publication-admission.py"),

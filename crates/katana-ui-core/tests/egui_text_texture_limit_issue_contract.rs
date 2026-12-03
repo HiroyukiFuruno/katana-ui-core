@@ -78,7 +78,7 @@ fn render(
         .textures_delta
         .set
         .values()
-        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size()))
+        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution()))
         .collect();
     let has_visible_pixel = full_output
         .textures_delta
@@ -86,7 +86,7 @@ fn render(
         .values()
         .flatten()
         .any(|delta| match &delta.image {
-            egui::ImageData::Color(image) => image.pixels.iter().any(|pixel| pixel.a() > 0),
+            egui::ImageData::Color(image) => image.pixels().iter().any(|pixel| pixel.a() > 0),
         });
     let mut full_output = full_output;
     full_output.textures_delta.clear();

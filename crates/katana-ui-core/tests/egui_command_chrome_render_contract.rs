@@ -66,7 +66,7 @@ fn long_command_label_uploads_only_backend_sized_tiles() {
         .textures_delta
         .set
         .values()
-        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size()))
+        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution()))
         .collect::<Vec<_>>();
     full_output.textures_delta.clear();
     assert!(toolbar_result.is_ok());

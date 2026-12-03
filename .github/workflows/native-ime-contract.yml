@@ -33,8 +33,12 @@ jobs:
       - id: classify
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_EVENT_ACTION: ${{ github.event.action }}
+          PR_EVENT_UPDATED_AT: ${{ github.event.pull_request.updated_at }}
           PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           REPOSITORY: ${{ github.repository }}
           PR_HEAD_REF: ${{ github.head_ref }}
@@ -46,8 +50,47 @@ jobs:
               git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
               trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
               [[ "$trusted" == release-metadata ]] || candidate=full
-              # base管理の独立admissionが導入されるまでは全量検査を維持する。
-              candidate=full
+              admission=full
+              mkdir -p "$RUNNER_TEMP/kuc-trusted-admission-base"
+              if git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$RUNNER_TEMP/kuc-trusted-admission-base"; then
+                for attempt in 1 2 3 4 5 6; do
+                  while read -r run_id; do
+                    candidate_dir="$RUNNER_TEMP/kuc-trusted-admission-${run_id}"
+                    mkdir -p "$candidate_dir"
+                    gh run download "$run_id" --repo "$REPOSITORY" --name kuc-trusted-metadata-attestation --dir "$candidate_dir" >/dev/null 2>&1 || continue
+                    attestation="$(find "$candidate_dir" -name metadata-attestation.json -type f -print -quit)"
+                    [[ -n "$attestation" ]] || continue
+                    if python3 "$RUNNER_TEMP/kuc-trusted-admission-base/scripts/release/trusted_metadata_admission.py" verify-admission --repo . --repository "$REPOSITORY" --pr-number "$PR_NUMBER" --base-sha "$PR_BASE_SHA" --head-sha "$PR_HEAD_SHA" --head-ref "$PR_HEAD_REF" --run-id "$run_id" --attestation "$attestation"; then
+                      admission=release-metadata
+                      break 2
+                    fi
+                  done < <(gh api --paginate "repos/${REPOSITORY}/actions/workflows/metadata-attestation-admission.yml/runs?event=pull_request_target&status=success&head_sha=${PR_HEAD_SHA}&per_page=100" --jq '.workflow_runs[].id' 2>/dev/null || true)
+                  [[ "$admission" == release-metadata ]] && break
+                  sleep 10
+                done
+              fi
+              [[ "$admission" == release-metadata ]] || candidate=full
+              if [[ "$candidate" == release-metadata ]]; then
+                marker_scope=full
+                for attempt in 1 2 3 4 5 6; do
+                  run_id="$(gh api "repos/${REPOSITORY}/actions/workflows/release-preflight.yml/runs?event=pull_request&head_sha=${PR_HEAD_SHA}&per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null || true)"
+                  if [[ -n "$run_id" ]]; then
+                    run_attempt="$(gh api "repos/${REPOSITORY}/actions/runs/${run_id}" --jq '.run_attempt' 2>/dev/null || true)"
+                    marker_dir="$RUNNER_TEMP/kuc-release-scope-marker-${run_id}-${run_attempt}"
+                    mkdir -p "$marker_dir"
+                    marker_job="$(gh api "repos/${REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" --jq '[.jobs[] | select((.name == "Metadata scope accepted" or .name == "Metadata full fallback marker") and .conclusion == "success")][0].name // empty' 2>/dev/null || true)"
+                    [[ -n "$marker_job" && -n "$run_attempt" ]] && gh run download "$run_id" --repo "$REPOSITORY" --name kuc-release-scope-marker --dir "$marker_dir" >/dev/null 2>&1 || true
+                    marker="$(find "$marker_dir" -name scope.json -type f -print -quit)"
+                    if [[ -n "$marker" ]]; then
+                      verified_scope="$(python3 "$RUNNER_TEMP/kuc-trusted-admission-base/scripts/release/scope_receipt.py" --verify "$marker" --repository "$REPOSITORY" --base-sha "$PR_BASE_SHA" --head-sha "$PR_HEAD_SHA" --run-id "$run_id" --run-attempt "$run_attempt" --event-action "$PR_EVENT_ACTION" --event-updated-at "$PR_EVENT_UPDATED_AT" 2>/dev/null || true)"
+                      if [[ "$marker_job" == "Metadata scope accepted" && "$verified_scope" == release-metadata ]] || [[ "$marker_job" == "Metadata full fallback marker" && "$verified_scope" == full ]]; then marker_scope="$verified_scope"; break; fi
+                    fi
+                  fi
+                  [[ "$marker_scope" != full ]] && break
+                  sleep 10
+                done
+                [[ "$marker_scope" == release-metadata ]] || candidate=full
+              fi
             fi
             if [[ "$candidate" == documentation ]] || { [[ "$candidate" == automation ]] && [[ "$PR_HEAD_REF" == release/recovery-* || "$PR_HEAD_REF" == release/ci-* ]]; } || { [[ "$candidate" == release-metadata ]] && [[ "$PR_HEAD_REF" == release/v* ]]; }; then scope="$candidate"; fi
           fi

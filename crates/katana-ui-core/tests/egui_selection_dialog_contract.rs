@@ -1135,7 +1135,7 @@ fn search_dialog_wrapped_labels_and_snippets_respect_texture_limit() {
                 .textures_delta
                 .set
                 .values()
-                .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size())),
+                .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution())),
         );
         output.textures_delta.clear();
     }
