@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -169,6 +170,79 @@ class VerificationStateTests(unittest.TestCase):
         }
         self.assertFalse(state.local_accepted(flags))
         self.assertTrue(state.local_accepted(flags, require_context=False))
+        flags["input_digest_matches"] = False
+        self.assertFalse(state.local_accepted(flags, require_context=False))
+        self.assertTrue(state.local_accepted(flags, require_context=False, metadata_admitted=True))
+        self.assertFalse(flags["input_digest_matches"])
+
+    def test_metadata_admission_does_not_bypass_review_or_ci_at_merge(self) -> None:
+        local = {
+            "receipt_valid": True,
+            "worktree_clean": True,
+            "input_digest_matches": False,
+            "pipeline_passed": True,
+            "documentation_passed": True,
+            "local_context_matches": True,
+            "review_complete": False,
+            "actual_head_sha": "a" * 40,
+        }
+        self.assertFalse(state.merge_accepted(local, "a" * 40, {"full_ci_passed": True}, metadata_admitted=True))
+
+    def test_metadata_admission_requires_artifact_verifier_and_rejects_missing_or_invalid_artifact(self) -> None:
+        with temp_git_repository() as repo:
+            (repo / "Cargo.toml").write_text("base\n", encoding="utf-8")
+            git(repo, "add", "Cargo.toml")
+            git(repo, "commit", "-m", "base manifest")
+            (repo / "Cargo.toml").write_text("metadata\n", encoding="utf-8")
+            (repo / "Cargo.lock").write_text("metadata lock\n", encoding="utf-8")
+            git(repo, "add", "Cargo.toml", "Cargo.lock")
+            git(repo, "commit", "-m", "metadata change")
+            base = subprocess.check_output(("git", "-C", str(repo), "rev-parse", "HEAD^"), text=True).strip()
+            head = subprocess.check_output(("git", "-C", str(repo), "rev-parse", "HEAD"), text=True).strip()
+            pull_request = {"base": {"sha": base}, "head": {"sha": head, "ref": "release/v0.7.6"}}
+            run = {
+                "id": 123,
+                "head_sha": head,
+                "event": "pull_request_target",
+                "path": ".github/workflows/metadata-attestation-admission.yml",
+                "status": "completed",
+                "conclusion": "success",
+                "repository": {"full_name": "owner/repository"},
+            }
+            real_run = subprocess.run
+
+            def download(command, *args, **kwargs):
+                values = list(command)
+                if values[:3] == ["gh", "run", "download"]:
+                    output_dir = Path(values[-1])
+                    (output_dir / "metadata-attestation.json").write_text("{}\n", encoding="utf-8")
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                return real_run(command, *args, **kwargs)
+
+            with (
+                patch.object(state, "gh_json", side_effect=(pull_request, {"workflow_runs": [run]})),
+                patch.object(state.subprocess, "run", side_effect=download),
+                patch.object(state, "verify_metadata_attestation", return_value=True) as verify,
+            ):
+                self.assertTrue(state.metadata_only_trusted_admission(repo, "owner/repository", 195, head))
+                verify.assert_called_once()
+
+            with (
+                patch.object(state, "gh_json", side_effect=(pull_request, {"workflow_runs": [run]})),
+                patch.object(state.subprocess, "run", side_effect=download),
+                patch.object(state, "verify_metadata_attestation", return_value=False),
+            ):
+                self.assertFalse(state.metadata_only_trusted_admission(repo, "owner/repository", 195, head))
+
+            with (
+                patch.object(state, "gh_json", side_effect=(pull_request, {"workflow_runs": [run]})),
+                patch.object(state.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")),
+            ):
+                self.assertFalse(state.metadata_only_trusted_admission(repo, "owner/repository", 195, head))
+
+            mismatched = {"base": {"sha": "f" * 40}, "head": {"sha": head, "ref": "release/v0.7.6"}}
+            with patch.object(state, "gh_json", return_value=mismatched):
+                self.assertFalse(state.metadata_only_trusted_admission(repo, "owner/repository", 195, head))
 
     def test_inspect_arguments_do_not_require_verify_mode_flags(self) -> None:
         args = state.parse_args(["inspect", "--repository", "owner/repository", "--pr-number", "163"])
@@ -206,7 +280,6 @@ class VerificationStateTests(unittest.TestCase):
             failed = state.run_pipeline(repo, ("failure", (sys.executable, "-c", "raise SystemExit(23)")))
             self.assertEqual(successful["exit_code"], 0)
             self.assertEqual(failed["exit_code"], 23)
-
 
 @contextmanager
 def temp_git_repository():

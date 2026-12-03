@@ -289,19 +289,23 @@ release-state pr:
     {{PROXY}}python3 scripts/release/verification_state.py inspect --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}}
 
 # 未コミット・未検証・未レビューの候補をReadyにしない。
-release-ready pr:
+release-ready pr metadata_scope="false":
     #!/usr/bin/env bash
     set -euo pipefail
     expected_head="$({{PROXY}}git rev-parse HEAD)"
-    {{PROXY}}python3 scripts/release/verification_state.py verify --ready --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}"
+    metadata_args=()
+    if [[ "{{metadata_scope}}" == true || "{{metadata_scope}}" == metadata_scope=true ]]; then metadata_args+=(--metadata-scope); fi
+    {{PROXY}}python3 scripts/release/verification_state.py verify --ready --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}" "${metadata_args[@]}"
     {{PROXY}}gh pr ready {{quote(pr)}} --repo {{quote(RELEASE_REPO)}}
 
 # 確認したheadだけを、通常のGitHubチェックを通してマージする。
-release-merge pr:
+release-merge pr metadata_scope="false":
     #!/usr/bin/env bash
     set -euo pipefail
     expected_head="$({{PROXY}}git rev-parse HEAD)"
-    {{PROXY}}python3 scripts/release/verification_state.py verify --merge --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}"
+    metadata_args=()
+    if [[ "{{metadata_scope}}" == true || "{{metadata_scope}}" == metadata_scope=true ]]; then metadata_args+=(--metadata-scope); fi
+    {{PROXY}}python3 scripts/release/verification_state.py verify --merge --repository {{quote(RELEASE_REPO)}} --pr-number {{quote(pr)}} --expected-pr-head "${expected_head}" "${metadata_args[@]}"
     {{PROXY}}gh pr merge {{quote(pr)}} --repo {{quote(RELEASE_REPO)}} --merge --match-head-commit "${expected_head}"
 
 # Run the local quality gate
