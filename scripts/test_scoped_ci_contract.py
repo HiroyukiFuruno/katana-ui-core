@@ -277,6 +277,19 @@ class ScopedCiContractTests(unittest.TestCase):
         self.assertIn('if [[ "${HEAD_REF}" == release/v* ]]; then', aggregate)
         self.assertIn('test "${NATIVE_RESULT}" = skipped', aggregate)
 
+    def test_metadata_admission_waits_for_current_run_before_falling_back(self) -> None:
+        for relative in (".github/workflows/release-preflight.yml", ".github/workflows/test-and-build.yml", ".github/workflows/native-ime-contract.yml"):
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn("for attempt in $(seq 1 36)", source)
+            self.assertIn("event=pull_request_target&head_sha=${PR_HEAD_SHA}&per_page=1", source)
+            self.assertIn(".status", source)
+            self.assertIn("queued || \"$run_status\" == in_progress", source)
+            self.assertIn('"$run_status" == completed', source)
+            if relative != ".github/workflows/release-preflight.yml":
+                self.assertIn('"$run_conclusion" != success', source)
+                self.assertIn('"$run_status" == completed', source)
+            self.assertNotIn('"$run_created" < "$PR_EVENT_UPDATED_AT"', source)
+            self.assertIn('"$run_repository" != "$REPOSITORY"', source)
     def test_release_preflight_aggregate_executes_all_scope_and_candidate_outcomes(self) -> None:
         source = (ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")
         aggregate = job_block(source, "preflight")

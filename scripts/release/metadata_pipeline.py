@@ -31,6 +31,7 @@ LOCK_PACKAGES = (
     "katana-ui-core-native-ime-evidence",
     "katana-ui-core-storybook",
 )
+METADATA_ONLY_PATHS = frozenset(("Cargo.toml", "Cargo.lock"))
 
 
 def load_module(filename: str, name: str) -> Any:
@@ -94,9 +95,9 @@ def api_run(repository: str, run_id: str) -> dict[str, object]:
     return payload
 
 
-def parent_run_ids(repository: str) -> tuple[str, ...]:
-    """List successful preflight run locators without trusting their metadata."""
-    result: list[str] = []
+def parent_run_ids(repository: str) -> tuple[tuple[str, str], ...]:
+    """List successful preflight run and source locators without trusting metadata."""
+    result: list[tuple[str, str]] = []
     for page in range(1, 101):
         payload = gh_json(
             f"repos/{repository}/actions/workflows/release-preflight.yml/runs?event=pull_request&status=success&per_page=100&page={page}"
@@ -105,9 +106,15 @@ def parent_run_ids(repository: str) -> tuple[str, ...]:
         if not isinstance(runs, list):
             raise ValueError("GitHub API parent workflow listing is malformed")
         for run in runs:
-            if not isinstance(run, dict) or not isinstance(run.get("id"), int) or run["id"] <= 0:
-                raise ValueError("GitHub API parent workflow listing has an invalid run id")
-            result.append(str(run["id"]))
+            if (
+                not isinstance(run, dict)
+                or not isinstance(run.get("id"), int)
+                or run["id"] <= 0
+                or not isinstance(run.get("head_sha"), str)
+                or SHA.fullmatch(run["head_sha"]) is None
+            ):
+                raise ValueError("GitHub API parent workflow listing has an invalid run locator")
+            result.append((str(run["id"]), run["head_sha"]))
         if len(runs) < 100:
             return tuple(result)
     raise ValueError("GitHub API parent workflow listing exceeded the safe page limit")
@@ -194,12 +201,48 @@ def normalized_blob(path: str, data: bytes) -> bytes:
     return data
 
 
+def batch_blob_contents(repo: Path, object_ids: list[str]) -> dict[str, bytes]:
+    """Read immutable blobs in one Git process while preserving exact bytes."""
+    if not object_ids:
+        return {}
+    result = subprocess.run(
+        ("git", "--no-replace-objects", "-C", str(repo), "cat-file", "--batch"),
+        input=("\n".join(object_ids) + "\n").encode("ascii"),
+        capture_output=True,
+        check=True,
+    )
+    output = result.stdout
+    offset = 0
+    blobs: dict[str, bytes] = {}
+    for object_id in object_ids:
+        header_end = output.find(b"\n", offset)
+        if header_end < 0:
+            raise ValueError("Git batch blob response is truncated")
+        header = output[offset:header_end].split()
+        offset = header_end + 1
+        if len(header) != 3 or header[0].decode("ascii") != object_id or header[1] != b"blob":
+            raise ValueError("Git batch blob response is not the requested blob")
+        try:
+            size = int(header[2])
+        except ValueError as error:
+            raise ValueError("Git batch blob response has an invalid size") from error
+        end = offset + size
+        if end >= len(output) or output[end:end + 1] != b"\n":
+            raise ValueError("Git batch blob response is truncated")
+        blobs[object_id] = output[offset:end]
+        offset = end + 1
+    if offset != len(output):
+        raise ValueError("Git batch blob response has trailing data")
+    return blobs
+
+
 def semantic_digest(repo: Path, revision: str) -> str:
     evidence = load_module("metadata_evidence.py", "kuc_metadata_evidence")
+    tree = evidence.tree_blobs(repo, revision)
+    contents = batch_blob_contents(repo, [object_id for _, object_id in tree.values()])
     digest = hashlib.sha256()
-    for path, (mode, object_id) in sorted(evidence.tree_blobs(repo, revision).items()):
-        raw = git(repo, "cat-file", "blob", object_id)
-        assert isinstance(raw, bytes)
+    for path, (mode, object_id) in sorted(tree.items()):
+        raw = contents[object_id]
         digest.update(path.encode("utf-8", "surrogateescape"))
         digest.update(b"\0")
         digest.update(mode.encode("ascii"))
@@ -238,11 +281,16 @@ def select_unique_parent_proof(
 
 def parent_evidence(repo: Path, repository: str, base_sha: str, run_id: str | None = None) -> tuple[dict[str, object], dict[str, object]]:
     verifier = load_module("verify-reusable-release-evidence.py", "kuc_reusable_evidence")
-    candidate_ids = (run_id,) if run_id is not None else parent_run_ids(repository)
+    candidate_ids = ((run_id, None),) if run_id is not None else parent_run_ids(repository)
     proofs: list[tuple[dict[str, object], dict[str, object]]] = []
-    for candidate_id in candidate_ids:
-        run = api_run(repository, candidate_id)
-        source_sha = run.get("head_sha") if isinstance(run, dict) else None
+    evidence = load_module("metadata_evidence.py", "kuc_metadata_evidence_parent_scope")
+    base_blobs = evidence.tree_blobs(repo, base_sha) if run_id is None else None
+    for candidate_id, listed_source_sha in candidate_ids:
+        run: dict[str, object] | None = None
+        source_sha = listed_source_sha
+        if run_id is not None:
+            run = api_run(repository, candidate_id)
+            source_sha = run.get("head_sha")
         if not isinstance(source_sha, str) or SHA.fullmatch(source_sha) is None:
             if run_id is not None:
                 raise ValueError("parent preflight has an invalid source SHA")
@@ -251,6 +299,23 @@ def parent_evidence(repo: Path, repository: str, base_sha: str, run_id: str | No
             if run_id is not None:
                 raise ValueError("selected parent preflight source commit is unavailable")
             continue
+        if run_id is None:
+            try:
+                source_blobs = evidence.tree_blobs(repo, source_sha)
+                assert base_blobs is not None
+                changed = {
+                    path for path in set(base_blobs) | set(source_blobs)
+                    if base_blobs.get(path) != source_blobs.get(path)
+                }
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                continue
+            if changed - METADATA_ONLY_PATHS:
+                continue
+            run = api_run(repository, candidate_id)
+            if run.get("head_sha") != source_sha:
+                continue
+        if run is None:
+            raise ValueError("parent preflight run is missing")
         try:
             source_sha = commit(repo, source_sha, "parent preflight source SHA")
             trusted_run(run, repository, source_sha, f"release/v{checkout_version(repo, source_sha)}", successful=True)
@@ -258,7 +323,13 @@ def parent_evidence(repo: Path, repository: str, base_sha: str, run_id: str | No
             if run_id is not None:
                 raise
             continue
-        if not parent_source_matches_base(repo, source_sha, base_sha):
+        try:
+            source_matches = parent_source_matches_base(repo, source_sha, base_sha)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            if run_id is not None:
+                raise
+            continue
+        if not source_matches:
             if run_id is not None:
                 raise ValueError("selected parent preflight source tree does not match --base-sha")
             continue

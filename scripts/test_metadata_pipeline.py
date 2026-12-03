@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import subprocess
 import sys
@@ -60,6 +61,22 @@ class MetadataPipelineTests(unittest.TestCase):
         self.write_tree("0.7.2")
         head = self.commit("metadata patch")
         self.assertEqual(before, MODULE.semantic_digest(self.repo, head))
+
+    def test_semantic_digest_batch_read_matches_legacy_blob_reads(self) -> None:
+        evidence_spec = importlib.util.spec_from_file_location("metadata-evidence-reference", MODULE_PATH.parent / "metadata_evidence.py")
+        assert evidence_spec is not None and evidence_spec.loader is not None
+        evidence = importlib.util.module_from_spec(evidence_spec)
+        evidence_spec.loader.exec_module(evidence)
+        digest = hashlib.sha256()
+        for path, (mode, object_id) in sorted(evidence.tree_blobs(self.repo, self.base).items()):
+            raw = subprocess.check_output(("git", "-C", str(self.repo), "cat-file", "blob", object_id))
+            digest.update(path.encode("utf-8", "surrogateescape"))
+            digest.update(b"\0")
+            digest.update(mode.encode("ascii"))
+            digest.update(b"\0")
+            digest.update(MODULE.normalized_blob(path, raw))
+            digest.update(b"\0")
+        self.assertEqual(digest.hexdigest(), MODULE.semantic_digest(self.repo, self.base))
 
     def test_semantic_digest_rejects_product_and_mode_mutations(self) -> None:
         before = MODULE.semantic_digest(self.repo, self.base)
@@ -123,6 +140,10 @@ class MetadataPipelineTests(unittest.TestCase):
 
         class ReusableEvidence:
             @staticmethod
+            def tree_blobs(_repo: Path, _revision: str) -> dict[str, tuple[str, str]]:
+                return {"Cargo.toml": ("100644", "manifest"), "Cargo.lock": ("100644", "lock")}
+
+            @staticmethod
             def content_digest_at_revision(_repo: Path, _sha: str) -> str:
                 return "digest"
 
@@ -131,7 +152,7 @@ class MetadataPipelineTests(unittest.TestCase):
                 return []
 
         with (
-            patch.object(MODULE, "parent_run_ids", return_value=("11", "12")),
+            patch.object(MODULE, "parent_run_ids", return_value=(("11", self.base), ("12", self.base))),
             patch.object(MODULE, "api_run", return_value=run),
             patch.object(MODULE, "checkout_version", return_value="0.7.1"),
             patch.object(MODULE, "parent_source_matches_base", return_value=True),
@@ -155,6 +176,10 @@ class MetadataPipelineTests(unittest.TestCase):
 
         class ReusableEvidence:
             @staticmethod
+            def tree_blobs(_repo: Path, _revision: str) -> dict[str, tuple[str, str]]:
+                return {"Cargo.toml": ("100644", "manifest"), "Cargo.lock": ("100644", "lock")}
+
+            @staticmethod
             def content_digest_at_revision(_repo: Path, _sha: str) -> str:
                 return "digest"
 
@@ -164,8 +189,8 @@ class MetadataPipelineTests(unittest.TestCase):
 
         old_run = {**related, "head_sha": old}
         with (
-            patch.object(MODULE, "parent_run_ids", return_value=("11", "12")),
-            patch.object(MODULE, "api_run", side_effect=(old_run, related)),
+            patch.object(MODULE, "parent_run_ids", return_value=(("11", old), ("12", self.base))),
+            patch.object(MODULE, "api_run", return_value=related),
             patch.object(MODULE, "ensure_commit_available", side_effect=(False, True)) as available,
             patch.object(MODULE, "checkout_version", return_value="0.7.1"),
             patch.object(MODULE, "parent_source_matches_base", return_value=True),
@@ -191,6 +216,10 @@ class MetadataPipelineTests(unittest.TestCase):
 
         class ReusableEvidence:
             @staticmethod
+            def tree_blobs(_repo: Path, _revision: str) -> dict[str, tuple[str, str]]:
+                return {"Cargo.toml": ("100644", "manifest"), "Cargo.lock": ("100644", "lock")}
+
+            @staticmethod
             def content_digest_at_revision(_repo: Path, _sha: str) -> str:
                 return "digest"
 
@@ -200,7 +229,7 @@ class MetadataPipelineTests(unittest.TestCase):
 
         unrelated = {**related, "head_branch": "release/v9.9.9"}
         with (
-            patch.object(MODULE, "parent_run_ids", return_value=("11", "12")),
+            patch.object(MODULE, "parent_run_ids", return_value=(("11", self.base), ("12", self.base))),
             patch.object(MODULE, "api_run", side_effect=(unrelated, related)),
             patch.object(MODULE, "ensure_commit_available", return_value=True),
             patch.object(MODULE, "checkout_version", return_value="0.7.1"),
@@ -220,6 +249,54 @@ class MetadataPipelineTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "untrusted branch or workflow"):
                 MODULE.parent_evidence(self.repo, "owner/repo", self.base, "11")
+
+    def test_auto_parent_search_prefilters_product_history_before_semantic_digest(self) -> None:
+        (self.repo / "src/lib.rs").write_text("pub const VALUE: &str = \"old\";\n", encoding="utf-8")
+        old_source = self.commit("old product source")
+        related = {
+            "event": "pull_request",
+            "head_sha": self.base,
+            "head_branch": "release/v0.7.1",
+            "path": MODULE.PARENT_WORKFLOW,
+            "repository": {"full_name": "owner/repo"},
+            "status": "completed",
+            "conclusion": "success",
+        }
+        old_run = {**related, "head_sha": old_source}
+
+        class ScopeEvidence:
+            @staticmethod
+            def tree_blobs(repo: Path, revision: str) -> dict[str, tuple[str, str]]:
+                spec = importlib.util.spec_from_file_location("scope-evidence", MODULE_PATH.parent / "metadata_evidence.py")
+                assert spec is not None and spec.loader is not None
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module.tree_blobs(repo, revision)
+
+        class ReusableEvidence:
+            @staticmethod
+            def content_digest_at_revision(_repo: Path, _sha: str) -> str:
+                return "digest"
+
+            @staticmethod
+            def reuse_failures(*_args: object) -> list[str]:
+                return []
+
+        with (
+            patch.object(MODULE, "parent_run_ids", return_value=(("11", old_source), ("12", self.base))),
+            patch.object(MODULE, "api_run", return_value=related),
+            patch.object(MODULE, "load_module", side_effect=lambda filename, _name: ScopeEvidence if filename == "metadata_evidence.py" else ReusableEvidence),
+            patch.object(MODULE, "ensure_commit_available", return_value=True),
+            patch.object(MODULE, "checkout_version", return_value="0.7.1"),
+            patch.object(MODULE, "parent_source_matches_base", return_value=True) as matches,
+            patch.object(MODULE, "download_parent_evidence", return_value={"run_id": "12"}) as download,
+        ):
+            evidence, run = MODULE.parent_evidence(self.repo, "owner/repo", self.base)
+
+        self.assertEqual({"run_id": "12"}, evidence)
+        self.assertEqual(related, run)
+        matches.assert_called_once()
+        download.assert_called_once_with("owner/repo", "12")
 
     def test_attestation_candidate_must_bind_the_exact_head_and_version(self) -> None:
         value = {"current": {"base_sha": self.base, "source_sha": self.base, "candidate_version": "v0.7.2"}}
