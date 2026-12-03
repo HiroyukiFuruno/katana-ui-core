@@ -159,6 +159,7 @@ kuc-guardrails-full: consumer-app-contract
     python3 scripts/test_ci_verification_state.py
     python3 scripts/test_pr_ci_full_gate.py
     python3 scripts/test_publication_admission.py
+    python3 scripts/test_scope_receipt.py
     python3 scripts/test_verify_reusable_release_evidence.py
     python3 scripts/test_release_cleanup.py
     python3 scripts/storybook_native_window_probe.py --self-test

@@ -56,7 +56,7 @@ fn long_status_label_uploads_only_backend_sized_tiles() {
         .textures_delta
         .set
         .values()
-        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size()))
+        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution()))
         .collect::<Vec<_>>();
     output.textures_delta.clear();
     assert!(status_result.is_ok());
@@ -786,7 +786,7 @@ fn long_popover_title_and_body_respect_texture_limit() -> Result<(), String> {
                 .textures_delta
                 .set
                 .values()
-                .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size())),
+                .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution())),
         );
         output.textures_delta.clear();
     }

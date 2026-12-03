@@ -236,6 +236,9 @@ class ScopedCiContractTests(unittest.TestCase):
                 full = job_block(source, full_job)
                 scoped = job_block(source, scoped_job)
                 self.assertIn("scope == 'full'", full)
+                if full_job == "full-preflight":
+                    self.assertIn("needs: [validation-scope, scoped-preflight]", full)
+                    self.assertIn("needs.scoped-preflight.result != 'success'", full)
                 self.assertIn("scope != 'full'", scoped)
                 self.assertIn(f"name: {full_name}", full)
                 self.assertIn(f"name: {scoped_name}", scoped)
@@ -267,6 +270,8 @@ class ScopedCiContractTests(unittest.TestCase):
         self.assertIn("if: always()", aggregate)
         self.assertIn("full)", aggregate)
         self.assertIn('test "${FULL_RESULT}" = success', aggregate)
+        self.assertIn('"${SCOPE}" == release-metadata', aggregate)
+        self.assertIn('"${SCOPED_RESULT}" != success', aggregate)
         self.assertIn('test "${NATIVE_RESULT}" = success', aggregate)
         self.assertIn("automation|documentation|release-metadata)", aggregate)
         self.assertIn('if [[ "${HEAD_REF}" == release/v* ]]; then', aggregate)
@@ -279,7 +284,7 @@ class ScopedCiContractTests(unittest.TestCase):
         self.assertIsNotNone(match)
         script = textwrap.dedent(match.group(1))  # type: ignore[union-attr]
 
-        def outcome(scope: str, head_ref: str, full: str, scoped: str, native: str) -> int:
+        def outcome(scope: str, head_ref: str, full: str, scoped: str, native: str, scoped_failed: str = "false") -> int:
             result = subprocess.run(
                 ["bash", "-c", script],
                 env={
@@ -288,6 +293,7 @@ class ScopedCiContractTests(unittest.TestCase):
                     "HEAD_REF": head_ref,
                     "FULL_RESULT": full,
                     "SCOPED_RESULT": scoped,
+                    "SCOPED_FAILED": scoped_failed,
                     "NATIVE_RESULT": native,
                 },
                 capture_output=True,
@@ -301,6 +307,9 @@ class ScopedCiContractTests(unittest.TestCase):
         self.assertEqual(outcome("full", "release/v0.7.2", "success", "skipped", "success"), 0)
         self.assertEqual(outcome("automation", "release/ci-fix", "skipped", "success", "skipped"), 0)
         self.assertEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success"), 0)
+        self.assertEqual(outcome("release-metadata", "release/v0.7.2", "success", "success", "success", "true"), 0)
+        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success", "true"), 0)
+        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success", ""), 0)
 
         # A failed, cancelled, or skipped required worker cannot be hidden by
         # the aggregate check on either release or non-release routes.

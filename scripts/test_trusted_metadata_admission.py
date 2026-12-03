@@ -19,11 +19,16 @@ SPEC.loader.exec_module(MODULE)
 
 
 class TrustedMetadataAdmissionTests(unittest.TestCase):
-    def test_trusted_admission_is_read_only_and_probe_only(self) -> None:
+    def test_trusted_admission_is_read_only_and_automatic_for_release_candidates(self) -> None:
         workflow = (ROOT / ".github/workflows/metadata-attestation-admission.yml").read_text(encoding="utf-8")
         self.assertIn("pull_request_target:", workflow)
-        self.assertIn("metadata-admission-probe", workflow)
         self.assertIn("ready_for_review, labeled", workflow)
+        self.assertIn("head.repo.full_name == github.repository", workflow)
+        self.assertIn("startsWith(github.event.pull_request.head.ref, 'release/v')", workflow)
+        preflight = (ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn("verify-admission", preflight)
+        self.assertIn("sleep 10", preflight)
+        self.assertIn("candidate=full", preflight)
         self.assertIn("contents: read", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)

@@ -63,7 +63,7 @@ fn long_source_address_label_uploads_only_backend_sized_tiles() {
         .textures_delta
         .set
         .values()
-        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size()))
+        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution()))
         .collect::<Vec<_>>();
     output.textures_delta.clear();
     assert!(source_result.is_ok());

@@ -112,6 +112,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVIDENCE_ROOT: ${{ runner.temp }}/kuc-release-check-evidence
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p "${EVIDENCE_ROOT}"
@@ -137,23 +138,25 @@ jobs:
               exit 0
             fi
           done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/release-preflight.yml/runs?event=pull_request&status=success&head_sha=${PR_HEAD_SHA}&per_page=100" --jq '.workflow_runs[].id')
-          # 版情報のみの変更は、元の全量証跡と候補の検証証跡を両方照合する。
+          # base管理のadmission artifactを先に再取得・再検証する。run一覧はlocatorであり、
+          # trusted_metadata_admission.pyがPR・workflow・artifactのidentityをfail-closedで束縛する。
           base_sha="$(git rev-parse "${GITHUB_SHA}^1")"
           git fetch --no-tags origin "${PR_HEAD_SHA}"
           while read -r run_id; do
-            candidate_dir="${EVIDENCE_ROOT}/metadata-${run_id}"
+            candidate_dir="${EVIDENCE_ROOT}/trusted-metadata-${run_id}"
             mkdir -p "${candidate_dir}"
-            if ! gh run download "${run_id}" --repo "${GITHUB_REPOSITORY}" --name kuc-release-metadata-attestation --dir "${candidate_dir}"; then
+            if ! gh run download "${run_id}" --repo "${GITHUB_REPOSITORY}" --name kuc-trusted-metadata-attestation --dir "${candidate_dir}"; then
               continue
             fi
-            if python3 scripts/release/metadata_pipeline.py verify-publication \
-              --repo . --base-sha "${base_sha}" --head-sha "${PR_HEAD_SHA}" \
-              --merge-sha "${GITHUB_SHA}" --repository "${GITHUB_REPOSITORY}" \
+            if python3 scripts/release/trusted_metadata_admission.py verify-publication \
+              --repo . --repository "${GITHUB_REPOSITORY}" --pr-number "${PR_NUMBER}" \
+              --base-sha "${base_sha}" --head-sha "${PR_HEAD_SHA}" \
+              --merge-sha "${GITHUB_SHA}" \
               --attestation "${candidate_dir}/metadata-attestation.json"; then
               echo "reuse=true" >> "${GITHUB_OUTPUT}"
               exit 0
             fi
-          done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/release-preflight.yml/runs?event=pull_request&status=success&head_sha=${PR_HEAD_SHA}&per_page=100" --jq '.workflow_runs[].id')
+          done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/metadata-attestation-admission.yml/runs?event=pull_request_target&status=success&head_sha=${PR_HEAD_SHA}&per_page=100" --jq '.workflow_runs[].id')
           echo "release evidence reuse unavailable; refusing post-merge test rerun." >&2
           exit 1
 

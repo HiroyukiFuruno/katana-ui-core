@@ -996,7 +996,7 @@ fn long_context_menu_labels_upload_only_backend_sized_tiles() {
         .textures_delta
         .set
         .values()
-        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.size()))
+        .flat_map(|deltas| deltas.iter().map(|delta| delta.image.resolution()))
         .collect::<Vec<_>>();
     output.textures_delta.clear();
     assert!(!uploaded.is_empty(), "context menu emitted no textures");

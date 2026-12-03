@@ -56,6 +56,9 @@ jobs:
           name: kuc-v072-strict-coverage-${{ inputs.source_sha || github.event.pull_request.head.sha }}
           path: |
             ${{ runner.temp }}/kuc-v072-strict-coverage/comparison.json
+            ${{ runner.temp }}/kuc-v072-strict-coverage/registry-prewarm.log
+            ${{ runner.temp }}/kuc-v072-strict-coverage/registry-offline-validation.log
+            ${{ runner.temp }}/kuc-v072-strict-coverage/run-*/result.json
             ${{ runner.temp }}/kuc-v072-strict-coverage/run-*/stdout.log
             ${{ runner.temp }}/kuc-v072-strict-coverage/run-*/stderr.log
             ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage-summary.json

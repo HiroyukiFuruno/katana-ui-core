@@ -71,6 +71,8 @@ SCOPED_TESTS_BY_SOURCE: dict[str, tuple[str, ...]] = {
     "scripts/release/metadata_pipeline.py": ("scripts/test_metadata_pipeline.py",),
     "scripts/test_metadata_pipeline.py": ("scripts/test_metadata_pipeline.py",),
     "scripts/release/trusted_metadata_admission.py": ("scripts/test_trusted_metadata_admission.py", "scripts/test_trusted_metadata_verification.py"),
+    "scripts/release/scope_receipt.py": ("scripts/test_scope_receipt.py",),
+    "scripts/test_scope_receipt.py": ("scripts/test_scope_receipt.py",),
     "scripts/test_trusted_metadata_admission.py": ("scripts/test_trusted_metadata_admission.py",),
     "scripts/test_trusted_metadata_verification.py": ("scripts/test_trusted_metadata_verification.py",),
     "scripts/release/verify-reusable-release-evidence.py": (

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib.util
+import tempfile
 from pathlib import Path
 
 
@@ -58,13 +59,77 @@ for invalid in (
     else:
         raise AssertionError("accepted invalid JSON totals")
 
+with tempfile.TemporaryDirectory() as temporary:
+    lcov = Path(temporary) / "coverage.lcov"
+    lcov.write_text(
+        "SF:src/lib.rs\nDA:10,1\nDA:11,2\nLF:2\nLH:2\nFNF:1\nFNH:1\nend_of_record\n",
+        encoding="utf-8",
+    )
+    signature = measure.physical_line_signature(lcov)
+assert signature["physical_lines"] == [
+    {"source": "src/lib.rs", "line": 10},
+    {"source": "src/lib.rs", "line": 11},
+]
+assert signature["da_count"] == 2 and signature["zero_da_count"] == 0
+
+def unavailable_verifier(*_args, **_kwargs):
+    raise OSError("verifier unavailable")
+
+verifier_failure = measure.run_verifier(Path("missing-verifier"), Path("missing-report"), [], unavailable_verifier)
+assert verifier_failure["exit_code"] is None and verifier_failure["error"] == "verifier unavailable"
+assert measure.cache_miss_diagnostic("", "failed to download crate foo") == "registry cache miss or offline resolution failure"
+assert measure.cache_miss_diagnostic("all dependencies are cached", "") is None
+with tempfile.TemporaryDirectory() as temporary:
+    validation_root = Path(temporary)
+    assert measure.registry_offline_validation_log(validation_root) == validation_root / "registry-offline-validation.log"
+assert measure.container_environment([{
+    "HostConfig": {"NetworkMode": "none"},
+    "Config": {"Env": ["CARGO_NET_OFFLINE=true"]},
+}]) == {"network_mode": "none", "cargo_net_offline": True}
+assert measure.container_environment([{
+    "HostConfig": {"NetworkMode": "bridge"},
+    "Config": {"Env": []},
+}]) == {"network_mode": "bridge", "cargo_net_offline": False}
+assert measure.require_isolated_environment({"network_mode": "none", "cargo_net_offline": True})["network_mode"] == "none"
+for invalid_environment in (
+    {"network_mode": "bridge", "cargo_net_offline": True},
+    {"network_mode": "none", "cargo_net_offline": False},
+    {"network_mode": "none"},
+):
+    try:
+        measure.require_isolated_environment(invalid_environment)
+    except measure.MeasureError:
+        pass
+    else:
+        raise AssertionError("accepted an unisolated or non-offline measurement environment")
+with tempfile.TemporaryDirectory() as temporary:
+    cgroup = Path(temporary)
+    (cgroup / "memory.max").write_text("123", encoding="utf-8")
+    (cgroup / "memory.events").write_text("malformed", encoding="utf-8")
+    resources = measure.cgroup_resources(cgroup)
+assert resources["read_error"] and "invalid cgroup metric" in resources["read_error"]
+assert resources["memory_max"] == 123
+
 result = {
     "exit_code": 0,
-    "strict_assertions": ["json ok", "lcov ok"],
+    "strict_assertions": [
+        {"script": "json", "exit_code": 0},
+        {"script": "lcov", "exit_code": 0},
+    ],
     "coverage_totals": complete,
     "strict_state": "passed: fixture",
     "registry_seed_identity": "seed",
     "registry_after_identity": "seed",
+    "physical_line_signature": signature,
+    "source_sha": "a" * 40,
+    "environment": {
+        "docker_image_identity": "runtime-v1:sha256:" + "b" * 64,
+        "cpu_limit": measure.CPU_LIMIT,
+        "memory_limit": measure.MEMORY_LIMIT,
+        "memory_swap_limit": measure.MEMORY_LIMIT,
+        "network_mode": "none",
+        "cargo_net_offline": True,
+    },
     "resources": {
         "after": {
             "cpu_max": measure.CPU_MAX,
@@ -89,12 +154,42 @@ measure.compare(crossed, [2, 4], 2)
 different_totals = [{**result, "global_test_threads": 2}, {**result, "global_test_threads": 4, "coverage_totals": {
     "functions": {"count": 3, "covered": 3}, "lines": {"count": 5, "covered": 4}
 }}]
-try:
-    measure.compare(different_totals, [2, 4], 1)
-except measure.MeasureError:
-    pass
-else:
-    raise AssertionError("accepted differing JSON totals between settings")
+assert measure.compare(different_totals, [2, 4], 1) == [{
+    "kind": "json_totals_diverged",
+    "totals": [
+        {"functions": {"count": 3, "covered": 3}, "lines": {"count": 5, "covered": 5}},
+        {"functions": {"count": 3, "covered": 3}, "lines": {"count": 5, "covered": 4}},
+    ],
+}]
+region_only_difference = [
+    {**result, "global_test_threads": 2, "coverage_totals": {**complete, "regions": {"count": 4, "covered": 4}}},
+    {**result, "global_test_threads": 4, "coverage_totals": {**complete, "regions": {"count": 5, "covered": 4}}},
+]
+assert measure.compare(region_only_difference, [2, 4], 1) == [{
+    "kind": "json_totals_diverged",
+    "totals": [
+        {**complete, "regions": {"count": 4, "covered": 4}},
+        {**complete, "regions": {"count": 5, "covered": 4}},
+    ],
+}]
+summary = measure.stdout_summary({
+    "schema": "fixture",
+    "source_sha": "a" * 40,
+    "comparison": {"state": "passed"},
+    "results": [{**result, "coverage_summary": {"large": "not-for-stdout"}}],
+})
+assert summary["results"] == [{
+    "replicate": None,
+    "global_test_threads": None,
+    "exit_code": 0,
+    "elapsed_seconds": None,
+    "coverage_totals": complete,
+    "physical_line_count": 2,
+    "physical_line_sha256": signature["sha256"],
+    "memory_peak": 2,
+    "memory_events": {"oom": 0, "oom_kill": 0},
+}]
+assert "physical_lines" not in str(summary) and "not-for-stdout" not in str(summary)
 try:
     measure.compare(baseline_candidate[:-1], [2, 4], 1)
 except measure.MeasureError:
@@ -127,10 +222,28 @@ for incorrect in (
         pass
     else:
         raise AssertionError("accepted invalid resource-equivalence result")
+for incorrect in (
+    {**baseline_candidate[1], "source_sha": "c" * 40},
+    {**baseline_candidate[1], "environment": {"runtime": "other"}},
+    {**baseline_candidate[1], "physical_line_signature": {**signature, "zero_da_count": 1}},
+    {**baseline_candidate[1], "physical_line_signature": {**signature, "physical_lines": []}},
+    {**baseline_candidate[1], "physical_line_signature": {**signature, "physical_lines": [{"source": "src/lib.rs", "line": 99}]}},
+    {**baseline_candidate[1], "resources": {"after": {**baseline_candidate[1]["resources"]["after"], "memory_peak": None}}},
+    {**baseline_candidate[1], "environment": {**baseline_candidate[1]["environment"], "network_mode": "bridge"}},
+    {**baseline_candidate[1], "environment": {**baseline_candidate[1]["environment"], "cargo_net_offline": False}},
+    {**baseline_candidate[1], "environment": {"docker_image_identity": "runtime-v1:sha256:" + "b" * 64}},
+):
+    try:
+        measure.compare([baseline_candidate[0], incorrect], [2, 4], 1)
+    except measure.MeasureError:
+        pass
+    else:
+        raise AssertionError("accepted invalid source, environment, or physical DA evidence")
 
 workflow = WORKFLOW.read_text(encoding="utf-8")
 assert "contains(github.event.pull_request.labels.*.name, 'coverage-benchmark')" in workflow
 assert "target-*/llvm-cov-target/kuc-coverage-diagnostics/" in workflow
+assert "run-*/result.json" in workflow
 coverage_script = (ROOT / "scripts/run-strict-coverage.sh").read_text(encoding="utf-8")
 assert 'tee "${coverage_diagnostics_dir}/kuc-workspace-coverage-missing-lines.txt"' in coverage_script
 assert "python3 scripts/coverage/measure-strict-coverage.py" in workflow
@@ -141,11 +254,21 @@ tool = TOOL.read_text(encoding="utf-8")
 assert "assert-strict-coverage-json.py" in tool
 assert "assert-strict-coverage-lcov.py" in tool
 assert "--validate-profile" in tool
+assert '"KUC_COVERAGE_EPHEMERAL_CLEANUP=1"' in tool
 assert "clone_seed" in tool and "memory_peak" in tool and "oom_kill" in tool
+assert "physical_line_signature" in tool and "json_totals_diagnostics" in tool and "stdout_summary" in tool
+assert "run_verifier" in tool and "registry_identity_error" in tool
 assert '"--cpus", CPU_LIMIT' in tool
 assert '"--memory", MEMORY_LIMIT' in tool
 assert '"--memory-swap", MEMORY_LIMIT' in tool
+assert '"--network", "none"' in tool
+assert '"CARGO_NET_OFFLINE=true"' in tool
+assert '"--offline"' in tool
 assert measure.CPU_LIMIT == "4.0" and measure.MEMORY_LIMIT == "12g"
 assert "runner_capacity()" in tool and "available_cpus" in tool and "mem_available" in tool
 assert "MEMORY_HEADROOM_BYTES" in tool and "required_mem_available" in tool
+assert "cache_miss_diagnostic" in tool
+assert "container_environment" in tool and "HostConfig" in tool and "Config" in tool
+assert "require_isolated_environment" in tool
+assert "registry_offline_validation_log" in tool
 print("v072 measurement static checks passed")
