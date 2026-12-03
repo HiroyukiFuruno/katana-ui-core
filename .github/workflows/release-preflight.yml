@@ -90,8 +90,7 @@ jobs:
 
   full-preflight:
     name: Full release preflight
-    # metadata の scoped admission が失敗・欠落した場合だけ、完了後に full へ戻す。
-    # scoped と full を同時に走らせず、検査を一度だけ実施する。
+    # This job is the complete noncoverage leg of the release gate.
     needs: [validation-scope, scoped-preflight]
     if: >
       always() &&
@@ -99,6 +98,8 @@ jobs:
       (needs.validation-scope.outputs.scope == 'release-metadata' &&
       (needs.scoped-preflight.result != 'success' || needs.scoped-preflight.outputs.scoped_failed != 'false')))
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,14 +134,8 @@ jobs:
       - name: Install ast-lint
         run: just ast-lint-install
 
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@f9ee2b3488b5862cca1caf86effaa61f55953001 # cargo-llvm-cov
-
-      - name: Install headless display
-        run: bash scripts/ci/install-headless-display.sh
-
-      - name: Install ffmpeg for release check
-        run: bash scripts/ci/install-ffmpeg.sh
+      - name: Install headless display and ffmpeg
+        run: bash scripts/ci/install-headless-display.sh --with-ffmpeg
 
       - name: Resolve version
         id: version
@@ -150,10 +145,6 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
         run: bash scripts/release/resolve-release-version.sh "$EVENT_NAME" "" "$HEAD_REF"
-
-      - name: Lightweight release preflight
-        if: startsWith(github.head_ref, 'release/v')
-        run: just fmt-check ast-lint
 
       - name: Prepare release gate manifest
         if: startsWith(github.head_ref, 'release/v')
@@ -186,19 +177,106 @@ jobs:
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/v')
         run: just check
 
-      - name: Release check
-        id: release_check
+      - name: Release check (noncoverage)
+        id: release_check_noncoverage
         if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        run: just VERSION="${{ steps.version.outputs.version }}" release-check-noncoverage
+
+      - name: Write noncoverage gate evidence
+        if: steps.release_check_noncoverage.outcome == 'success' && startsWith(github.head_ref, 'release/v')
+        env:
+          EVIDENCE: ${{ runner.temp }}/kuc-release-check-noncoverage-evidence/noncoverage.json
+        run: |
+          python3 scripts/release/split_gate_evidence.py write \
+            --gate noncoverage \
+            --output "${EVIDENCE}" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --tested-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --version "${{ steps.version.outputs.version }}"
+
+      - name: Upload noncoverage gate evidence
+        if: steps.release_check_noncoverage.outcome == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-check-noncoverage-evidence-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kuc-release-check-noncoverage-evidence/noncoverage.json
+          if-no-files-found: error
+          archive: true
+
+      - name: Upload release gate state for final aggregation
+        if: steps.release_gate_start.outcome == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-gate-state-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/kuc-release-gate-manifest.json
+            ${{ runner.temp }}/kuc-release-gate-state.json
+          if-no-files-found: error
+          archive: true
+
+  strict-coverage:
+    name: Strict release coverage
+    needs: [validation-scope, scoped-preflight]
+    if: >
+      always() &&
+      startsWith(github.head_ref, 'release/v') &&
+      (needs.validation-scope.outputs.scope == 'full' ||
+      (needs.validation-scope.outputs.scope == 'release-metadata' &&
+      (needs.scoped-preflight.result != 'success' || needs.scoped-preflight.outputs.scoped_failed != 'false')))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Admit final candidate to full verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/assert-full-gate-admission.py
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-preflight-ubuntu-stable-all-features
+
+      - name: Install just
+        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+
+      - name: Install ast-lint
+        run: just ast-lint-install
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@f9ee2b3488b5862cca1caf86effaa61f55953001 # cargo-llvm-cov
+
+      - name: Install headless display and ffmpeg
+        run: bash scripts/ci/install-headless-display.sh --with-ffmpeg
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: bash scripts/release/resolve-release-version.sh "$EVENT_NAME" "" "$HEAD_REF"
+
+      - name: Strict coverage check
+        id: release_check
         env:
           KUC_COVERAGE_EPHEMERAL_CLEANUP: "1"
           KUC_COVERAGE_LOG_DIR: ${{ runner.temp }}/kuc-coverage-test-logs
-          # 全workspace coverage の実行器を二つの単一thread childに制限し、hosted runner の
-          # native UI test が同時に確保する資源を抑える。検査対象とcoverage基準は変えない。
           COVERAGE_TEST_THREADS: "2"
-        run: just VERSION="${{ steps.version.outputs.version }}" release-check
+        run: just VERSION="${{ steps.version.outputs.version }}" coverage
 
       - name: Upload failed coverage test logs
-        if: failure() && steps.release_check.outcome == 'failure' && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v'))
+        if: failure() && steps.release_check.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kuc-coverage-test-logs-${{ github.run_id }}
@@ -207,41 +285,28 @@ jobs:
           retention-days: 7
           archive: true
 
-      - name: Record release gate result
-        if: always() && steps.release_gate_start.outcome == 'success' && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v'))
-        env:
-          GATE_MANIFEST: ${{ runner.temp }}/kuc-release-gate-manifest.json
-          GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state.json
-          GATE_RESULT: ${{ steps.release_check.outcome == 'success' && 'passed' || 'failed' }}
-        run: |
-          python3 scripts/release/verify-release-gate.py \
-            --manifest "${GATE_MANIFEST}" \
-            --expected-sha "${GITHUB_SHA}" \
-            --phase complete \
-            --state-input "${GATE_STATE}" \
-            --state-output "${GATE_STATE}" \
-            --result "${GATE_RESULT}"
-
-      - name: Record reusable release-check evidence
+      - name: Write coverage gate evidence
         if: steps.release_check.outcome == 'success' && startsWith(github.head_ref, 'release/v')
         env:
-          EVIDENCE: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
-          # release-check built this exact tag immediately before coverage ran.
+          EVIDENCE: ${{ runner.temp }}/kuc-release-check-coverage-evidence/coverage.json
           KUC_COVERAGE_IMAGE: katana-ui-core-coverage:rust-1.97.1
         run: |
-          python3 scripts/release/verify-reusable-release-evidence.py \
-            --write "${EVIDENCE}" \
+          python3 scripts/release/split_gate_evidence.py write \
+            --gate coverage \
+            --output "${EVIDENCE}" \
             --repository "${GITHUB_REPOSITORY}" \
             --source-sha "${{ github.event.pull_request.head.sha }}" \
             --tested-sha "${GITHUB_SHA}" \
-            --run-id "${GITHUB_RUN_ID}"
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --version "${{ steps.version.outputs.version }}"
 
-      - name: Upload reusable release-check evidence
+      - name: Upload coverage gate evidence
         if: steps.release_check.outcome == 'success' && startsWith(github.head_ref, 'release/v')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kuc-release-check-evidence
-          path: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
+          name: kuc-release-check-coverage-evidence-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kuc-release-check-coverage-evidence/coverage.json
           if-no-files-found: error
           archive: true
 
@@ -473,7 +538,7 @@ jobs:
   preflight:
     # Keep the required check name stable while making every route explicit.
     name: preflight
-    needs: [validation-scope, full-preflight, scoped-preflight, native-tools-candidate]
+    needs: [validation-scope, full-preflight, strict-coverage, scoped-preflight, native-tools-candidate]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -482,6 +547,7 @@ jobs:
         env:
           SCOPE: ${{ needs.validation-scope.outputs.scope }}
           FULL_RESULT: ${{ needs.full-preflight.result }}
+          COVERAGE_RESULT: ${{ needs.strict-coverage.result }}
           SCOPED_RESULT: ${{ needs.scoped-preflight.result }}
           SCOPED_FAILED: ${{ needs.scoped-preflight.outputs.scoped_failed }}
           NATIVE_RESULT: ${{ needs.native-tools-candidate.result }}
@@ -493,6 +559,11 @@ jobs:
               test "${FULL_RESULT}" = success
               test "${SCOPED_RESULT}" = skipped
               if [[ "${HEAD_REF}" == release/v* ]]; then
+                test "${COVERAGE_RESULT}" = success
+              else
+                test "${COVERAGE_RESULT}" = skipped
+              fi
+              if [[ "${HEAD_REF}" == release/v* ]]; then
                 test "${NATIVE_RESULT}" = success
               else
                 test "${NATIVE_RESULT}" = skipped
@@ -501,8 +572,10 @@ jobs:
             automation|documentation|release-metadata)
               if [[ "${SCOPE}" == release-metadata && ( "${SCOPED_RESULT}" != success || "${SCOPED_FAILED}" != false ) ]]; then
                 test "${FULL_RESULT}" = success
+                test "${COVERAGE_RESULT}" = success
               else
                 test "${FULL_RESULT}" = skipped
+                test "${COVERAGE_RESULT}" = skipped
                 test "${SCOPED_RESULT}" = success
               fi
               if [[ "${HEAD_REF}" == release/v* ]]; then
@@ -516,3 +589,86 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Checkout source for final evidence merge
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download current-attempt split gate evidence
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kuc-release-check-*-evidence-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kuc-split-gate-evidence
+          merge-multiple: false
+
+      - name: Download current-attempt release gate state
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kuc-release-gate-state-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kuc-release-gate-state
+
+      - name: Install Rust for final evidence merge
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
+      - name: Install just for final evidence merge
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+
+      - name: Merge source-bound release evidence
+        id: merge_release_evidence
+        if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        env:
+          EVIDENCE: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
+          COVERAGE_RESULT: ${{ needs.strict-coverage.result }}
+          NONCOVERAGE_RESULT: ${{ needs.full-preflight.result }}
+          VERSION: ${{ needs.full-preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          coverage="$(find "${RUNNER_TEMP}/kuc-split-gate-evidence" -path '*/coverage.json' -type f -print -quit)"
+          noncoverage="$(find "${RUNNER_TEMP}/kuc-split-gate-evidence" -path '*/noncoverage.json' -type f -print -quit)"
+          test -n "${coverage}"
+          test -n "${noncoverage}"
+          python3 scripts/release/split_gate_evidence.py merge \
+            --coverage "${coverage}" \
+            --noncoverage "${noncoverage}" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --tested-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --version "${VERSION}" \
+            --coverage-result "${COVERAGE_RESULT}" \
+            --noncoverage-result "${NONCOVERAGE_RESULT}" \
+            --output "${EVIDENCE}"
+
+      - name: Record final release gate result
+        id: record_final_release_gate
+        if: steps.merge_release_evidence.outcome == 'success' && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        env:
+          GATE_MANIFEST: ${{ runner.temp }}/kuc-release-gate-state/kuc-release-gate-manifest.json
+          GATE_STATE: ${{ runner.temp }}/kuc-release-gate-state/kuc-release-gate-state.json
+        run: |
+          python3 scripts/release/verify-release-gate.py \
+            --manifest "${GATE_MANIFEST}" \
+            --expected-sha "${GITHUB_SHA}" \
+            --phase complete \
+            --state-input "${GATE_STATE}" \
+            --state-output "${GATE_STATE}" \
+            --result passed
+
+      - name: Upload reusable release-check evidence
+        if: steps.merge_release_evidence.outcome == 'success' && steps.record_final_release_gate.outcome == 'success' && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-check-evidence
+          path: ${{ runner.temp }}/kuc-release-check-evidence/release-evidence.json
+          if-no-files-found: error
+          archive: true

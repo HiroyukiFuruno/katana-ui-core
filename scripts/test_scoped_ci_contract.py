@@ -266,10 +266,11 @@ class ScopedCiContractTests(unittest.TestCase):
         source = (ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")
         aggregate = job_block(source, "preflight")
         self.assertIn("name: preflight", aggregate)
-        self.assertIn("needs: [validation-scope, full-preflight, scoped-preflight, native-tools-candidate]", aggregate)
+        self.assertIn("needs: [validation-scope, full-preflight, strict-coverage, scoped-preflight, native-tools-candidate]", aggregate)
         self.assertIn("if: always()", aggregate)
         self.assertIn("full)", aggregate)
         self.assertIn('test "${FULL_RESULT}" = success', aggregate)
+        self.assertIn('test "${COVERAGE_RESULT}" = success', aggregate)
         self.assertIn('"${SCOPE}" == release-metadata', aggregate)
         self.assertIn('"${SCOPED_RESULT}" != success', aggregate)
         self.assertIn('test "${NATIVE_RESULT}" = success', aggregate)
@@ -297,7 +298,7 @@ class ScopedCiContractTests(unittest.TestCase):
         self.assertIsNotNone(match)
         script = textwrap.dedent(match.group(1))  # type: ignore[union-attr]
 
-        def outcome(scope: str, head_ref: str, full: str, scoped: str, native: str, scoped_failed: str = "false") -> int:
+        def outcome(scope: str, head_ref: str, full: str, coverage: str, scoped: str, native: str, scoped_failed: str = "false") -> int:
             result = subprocess.run(
                 ["bash", "-c", script],
                 env={
@@ -305,6 +306,7 @@ class ScopedCiContractTests(unittest.TestCase):
                     "SCOPE": scope,
                     "HEAD_REF": head_ref,
                     "FULL_RESULT": full,
+                    "COVERAGE_RESULT": coverage,
                     "SCOPED_RESULT": scoped,
                     "SCOPED_FAILED": scoped_failed,
                     "NATIVE_RESULT": native,
@@ -316,33 +318,47 @@ class ScopedCiContractTests(unittest.TestCase):
 
         # Valid routes: full non-release, full release, scoped non-release,
         # and scoped release all have exactly one allowed job-result shape.
-        self.assertEqual(outcome("full", "fix/example", "success", "skipped", "skipped"), 0)
-        self.assertEqual(outcome("full", "release/v0.7.2", "success", "skipped", "success"), 0)
-        self.assertEqual(outcome("automation", "release/ci-fix", "skipped", "success", "skipped"), 0)
-        self.assertEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success"), 0)
-        self.assertEqual(outcome("release-metadata", "release/v0.7.2", "success", "success", "success", "true"), 0)
-        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success", "true"), 0)
-        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success", ""), 0)
+        self.assertEqual(outcome("full", "fix/example", "success", "skipped", "skipped", "skipped"), 0)
+        self.assertEqual(outcome("full", "release/v0.7.2", "success", "success", "skipped", "success"), 0)
+        self.assertEqual(outcome("automation", "release/ci-fix", "skipped", "skipped", "success", "skipped"), 0)
+        self.assertEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "skipped", "success", "success"), 0)
+        self.assertEqual(outcome("release-metadata", "release/v0.7.2", "success", "success", "success", "success", "true"), 0)
+        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "success", "success", "success", "true"), 0)
+        self.assertNotEqual(outcome("release-metadata", "release/v0.7.2", "skipped", "skipped", "success", "success", ""), 0)
 
         # A failed, cancelled, or skipped required worker cannot be hidden by
         # the aggregate check on either release or non-release routes.
         invalid = (
-            ("full", "release/v0.7.2", "success", "skipped", "failure"),
-            ("full", "release/v0.7.2", "success", "skipped", "cancelled"),
-            ("full", "release/v0.7.2", "success", "skipped", "skipped"),
-            ("full", "fix/example", "failure", "skipped", "skipped"),
-            ("full", "fix/example", "cancelled", "skipped", "skipped"),
-            ("full", "fix/example", "success", "skipped", "success"),
-            ("full", "fix/example", "success", "skipped", "failure"),
-            ("full", "fix/example", "success", "skipped", "cancelled"),
-            ("automation", "release/ci-fix", "skipped", "failure", "skipped"),
-            ("automation", "release/ci-fix", "skipped", "cancelled", "skipped"),
-            ("automation", "release/ci-fix", "skipped", "success", "success"),
-            ("automation", "release/ci-fix", "skipped", "success", "failure"),
-            ("automation", "release/ci-fix", "skipped", "success", "cancelled"),
-            ("release-metadata", "release/v0.7.2", "skipped", "success", "failure"),
-            ("release-metadata", "release/v0.7.2", "skipped", "success", "cancelled"),
-            ("release-metadata", "release/v0.7.2", "skipped", "success", "skipped"),
+            # Release full gate must reject every native matrix failure state.
+            ("full", "release/v0.7.2", "success", "success", "skipped", "failure"),
+            ("full", "release/v0.7.2", "success", "success", "skipped", "cancelled"),
+            ("full", "release/v0.7.2", "success", "success", "skipped", "skipped"),
+            ("full", "release/v0.7.2", "success", "failure", "skipped", "success"),
+            ("full", "release/v0.7.2", "success", "cancelled", "skipped", "success"),
+            ("full", "release/v0.7.2", "success", "skipped", "skipped", "success"),
+            # Non-release full routes must not run coverage or native jobs.
+            ("full", "fix/example", "failure", "skipped", "skipped", "skipped"),
+            ("full", "fix/example", "cancelled", "skipped", "skipped", "skipped"),
+            ("full", "fix/example", "success", "success", "skipped", "skipped"),
+            ("full", "fix/example", "success", "skipped", "skipped", "failure"),
+            ("full", "fix/example", "success", "skipped", "skipped", "cancelled"),
+            ("full", "fix/example", "success", "skipped", "skipped", "success"),
+            # Scoped non-release routes must not accept native failures.
+            ("automation", "release/ci-fix", "skipped", "skipped", "failure", "skipped"),
+            ("automation", "release/ci-fix", "skipped", "skipped", "cancelled", "skipped"),
+            ("automation", "release/ci-fix", "skipped", "skipped", "success", "success"),
+            ("automation", "release/ci-fix", "skipped", "skipped", "success", "failure"),
+            ("automation", "release/ci-fix", "skipped", "skipped", "success", "cancelled"),
+            # Metadata fallback requires both full legs and all native candidates.
+            ("release-metadata", "release/v0.7.2", "skipped", "failure", "success", "success"),
+            ("release-metadata", "release/v0.7.2", "skipped", "cancelled", "success", "success"),
+            ("release-metadata", "release/v0.7.2", "success", "success", "success", "failure", "true"),
+            ("release-metadata", "release/v0.7.2", "success", "success", "success", "cancelled", "true"),
+            ("release-metadata", "release/v0.7.2", "success", "success", "success", "skipped", "true"),
+            # Metadata-scoped success must keep full and coverage skipped and native success.
+            ("release-metadata", "release/v0.7.2", "skipped", "skipped", "success", "failure"),
+            ("release-metadata", "release/v0.7.2", "skipped", "skipped", "success", "cancelled"),
+            ("release-metadata", "release/v0.7.2", "skipped", "skipped", "success", "skipped"),
         )
         for case in invalid:
             with self.subTest(case=case):

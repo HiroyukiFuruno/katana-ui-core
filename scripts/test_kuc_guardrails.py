@@ -4060,7 +4060,9 @@ class KucGuardrailsTest(unittest.TestCase):
         apt_installer_source = apt_installer.read_text(encoding="utf-8")
 
         self.assertIn('bash "${script_dir}/install-apt-packages.sh"', installer_source)
-        self.assertNotIn("ffmpeg", installer_source)
+        self.assertIn('case "${1:-}"', installer_source)
+        self.assertIn("--with-ffmpeg", installer_source)
+        self.assertIn("packages+=(ffmpeg)", installer_source)
         self.assertIn("readonly max_attempts=3", apt_installer_source)
         self.assertIn(
             'readonly apt_timeout_seconds="${KUC_APT_TIMEOUT_SECONDS:-${default_apt_timeout_seconds}}"',
@@ -4098,6 +4100,53 @@ class KucGuardrailsTest(unittest.TestCase):
                 self.assertNotIn("ubuntu-latest", source)
                 for selector in runner_selectors:
                     self.assertIn(selector, source)
+
+    @POSIX_APT_FIXTURE
+    def test_headless_display_optional_ffmpeg_uses_one_installer_and_keeps_standalone_mode(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        source_script = root / "scripts/ci/install-headless-display.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_root = Path(tmp)
+            script_dir = temp_root / "scripts" / "ci"
+            script_dir.mkdir(parents=True)
+            script = script_dir / source_script.name
+            script.write_text(source_script.read_text(encoding="utf-8"), encoding="utf-8")
+            script.chmod(0o755)
+            arguments = temp_root / "apt-arguments.log"
+            installer = script_dir / "install-apt-packages.sh"
+            write_text(
+                installer,
+                "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> \"$KUC_APT_ARGUMENTS\"\n",
+            )
+            installer.chmod(0o755)
+            fake_bin = temp_root / "bin"
+            fake_bin.mkdir()
+            sha256sum = fake_bin / "sha256sum"
+            write_text(
+                sha256sum,
+                "#!/usr/bin/env bash\n"
+                "case \"$1\" in\n"
+                "  *NotoColorEmoji.ttf) echo '93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477  '$1 ;;\n"
+                "  *NotoSansMono-Regular.ttf) echo '6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f  '$1 ;;\n"
+                "  *) exit 1 ;;\n"
+                "esac\n",
+            )
+            sha256sum.chmod(0o755)
+            environment = os.environ.copy()
+            environment.update(
+                PATH=f"{fake_bin}:{environment['PATH']}",
+                KUC_APT_ARGUMENTS=str(arguments),
+            )
+
+            plain = subprocess.run(["bash", str(script)], env=environment, capture_output=True, text=True)
+            combined = subprocess.run(["bash", str(script), "--with-ffmpeg"], env=environment, capture_output=True, text=True)
+
+            self.assertEqual(plain.returncode, 0, plain.stderr)
+            self.assertEqual(combined.returncode, 0, combined.stderr)
+            calls = arguments.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 2)
+            self.assertNotIn("ffmpeg", calls[0].split())
+            self.assertIn("ffmpeg", calls[1].split())
 
     @POSIX_APT_FIXTURE
     def test_apt_installer_passes_bounded_acquire_options(self) -> None:
@@ -4417,16 +4466,17 @@ class KucGuardrailsTest(unittest.TestCase):
             test_and_build.index("Run tests"),
         )
         self.assertEqual(
-            workflow_step(preflight, "Install ffmpeg for release check"),
-            "      - name: Install ffmpeg for release check\n"
-            "        run: bash scripts/ci/install-ffmpeg.sh",
+            workflow_step(preflight, "Install headless display and ffmpeg"),
+            "      - name: Install headless display and ffmpeg\n"
+            "        run: bash scripts/ci/install-headless-display.sh --with-ffmpeg",
         )
+        self.assertNotIn("Install ffmpeg for release check", preflight)
         self.assertLess(
-            preflight.index("Install ffmpeg for release check"),
+            preflight.index("Install headless display and ffmpeg"),
             preflight.index("Quality gate"),
         )
         self.assertLess(
-            preflight.index("Install ffmpeg for release check"),
+            preflight.index("Install headless display and ffmpeg"),
             preflight.index("Release check"),
         )
         self.assertNotIn("Install ffmpeg for release check", release)
@@ -4465,6 +4515,8 @@ class KucGuardrailsTest(unittest.TestCase):
         justfile = (root / "Justfile").read_text(encoding="utf-8")
         full_guard = justfile.split("kuc-guardrails-full: consumer-app-contract", 1)[1].split("\n\n# Backward-compatible", 1)[0]
         self.assertIn("python3 scripts/hooks/test_full_guard_receipt.py", full_guard)
+        self.assertIn("python3 scripts/test_release_check_targets.py", full_guard)
+        self.assertIn("python3 scripts/test_split_gate_evidence.py", full_guard)
 
 
 if __name__ == "__main__":

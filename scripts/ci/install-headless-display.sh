@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly packages=(
+with_ffmpeg=false
+case "${1:-}" in
+  "") ;;
+  --with-ffmpeg)
+    with_ffmpeg=true
+    # ffmpegのstandalone installerと同じ待機上限をcombined installにも適用する。
+    : "${KUC_APT_TIMEOUT_SECONDS:=600}"
+    export KUC_APT_TIMEOUT_SECONDS
+    ;;
+  *)
+    echo "usage: $0 [--with-ffmpeg]" >&2
+    exit 2
+    ;;
+esac
+
+packages=(
   fonts-noto-cjk
   fonts-noto-color-emoji
   fonts-noto-mono
@@ -17,6 +32,10 @@ readonly packages=(
   libxrandr-dev
   pkg-config
 )
+if [ "${with_ffmpeg}" = true ]; then
+  packages+=(ffmpeg)
+fi
+readonly packages
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "${script_dir}/install-apt-packages.sh" "${packages[@]}"
 

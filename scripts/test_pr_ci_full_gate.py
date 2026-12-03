@@ -3,7 +3,11 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -44,6 +48,61 @@ def pull_request_block(workflow: str) -> str:
 
 
 class FullPrCiGateTest(unittest.TestCase):
+    def test_release_documents_use_verified_just_entrypoints(self) -> None:
+        skill = working_tree(".codex/skills/pr-release-flow/SKILL.md")
+        workflow = working_tree(".codex/workflows/impl-release.md")
+        self.assertIn("rtk proxy just release-ready <PR>", skill)
+        self.assertIn("rtk proxy just release-merge <PR>", skill)
+        self.assertIn("rtk proxy just release-ready <PR>", workflow)
+        self.assertIn("rtk proxy just release-merge <PR>", workflow)
+        for document in (skill, workflow):
+            self.assertNotIn("gh pr ready", document)
+            self.assertNotIn("gh pr merge", document)
+
+    @unittest.skipUnless(os.name == "posix", "the fixture uses POSIX shell launchers")
+    def test_release_ready_does_not_call_ready_api_when_verification_fails(self) -> None:
+        just = shutil.which("just")
+        if just is None:
+            self.skipTest("just is required to execute the release wrapper")
+        with tempfile.TemporaryDirectory(prefix="kuc-release-ready-test-") as directory:
+            bin_dir = Path(directory) / "bin"
+            bin_dir.mkdir()
+            ready_marker = Path(directory) / "ready-called"
+            verifier_marker = Path(directory) / "verifier-called"
+            fake_python = bin_dir / "python3"
+            fake_python.write_text(
+                "#!/bin/sh\n"
+                f"if [ \"$1\" = \"scripts/release/verification_state.py\" ]; then touch {verifier_marker!s}; exit 1; fi\n"
+                f"exec {sys.executable!s} \"$@\"\n",
+                encoding="utf-8",
+            )
+            fake_python.chmod(0o755)
+            fake_gh = bin_dir / "gh"
+            fake_gh.write_text(
+                "#!/bin/sh\n"
+                f"touch {ready_marker!s}\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            fake_gh.chmod(0o755)
+            environment = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "RTK": "",
+                "RELEASE_REPO": "owner/repository",
+            }
+            result = subprocess.run(
+                [just, "--justfile", str(Path(__file__).resolve().parents[1] / "Justfile"), "release-ready", "123"],
+                cwd=Path(__file__).resolve().parents[1],
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(verifier_marker.exists(), result.stdout + result.stderr)
+            self.assertFalse(ready_marker.exists(), result.stdout + result.stderr)
+
     def test_metadata_scope_requires_matching_head_and_base_classifiers(self) -> None:
         for path in REQUIRED_WORKFLOWS:
             with self.subTest(path=path):
@@ -101,6 +160,41 @@ class FullPrCiGateTest(unittest.TestCase):
         self.assertIn("if: startsWith(github.head_ref, 'release/v')", preflight)
         self.assertIn('run: just VERSION="${{ steps.version.outputs.version }}" release-check', preflight)
         self.assertIn("release-verify: check coverage", justfile)
+
+    def test_release_preflight_splits_noncoverage_and_strict_coverage_under_one_required_check(self) -> None:
+        preflight = working_tree(REQUIRED_WORKFLOWS[2])
+        self.assertIn("release-check-noncoverage", preflight)
+        self.assertIn("  strict-coverage:\n", preflight)
+        coverage = preflight.split("  strict-coverage:\n", 1)[1].split("  native-tools-candidate:\n", 1)[0]
+        self.assertIn("startsWith(github.head_ref, 'release/v')", coverage)
+        self.assertIn("needs.validation-scope.outputs.scope == 'full'", coverage)
+        self.assertIn("needs.validation-scope.outputs.scope == 'release-metadata'", coverage)
+        self.assertIn("run: just VERSION=\"${{ steps.version.outputs.version }}\" coverage", coverage)
+        self.assertNotIn("release-check\"", coverage)
+
+        aggregate = preflight.split("  preflight:\n", 1)[1]
+        self.assertIn("strict-coverage", aggregate.split("    needs:", 1)[1].split("\n", 1)[0])
+        self.assertIn('COVERAGE_RESULT: ${{ needs.strict-coverage.result }}', aggregate)
+        self.assertIn('test "${COVERAGE_RESULT}" = success', aggregate)
+        self.assertIn("split_gate_evidence.py write", preflight)
+        self.assertIn("split_gate_evidence.py merge", aggregate)
+        self.assertIn("--coverage-result \"${COVERAGE_RESULT}\"", aggregate)
+        self.assertIn("--noncoverage-result \"${NONCOVERAGE_RESULT}\"", aggregate)
+        self.assertIn("kuc-release-check-evidence", aggregate)
+        self.assertIn("kuc-release-check-coverage-evidence-attempt-${{ github.run_attempt }}", preflight)
+        self.assertIn("kuc-release-check-noncoverage-evidence-attempt-${{ github.run_attempt }}", preflight)
+        self.assertIn("kuc-release-gate-state-attempt-${{ github.run_attempt }}", preflight)
+        final_steps = aggregate.split("      - name: Checkout source for final evidence merge", 1)[1]
+        for marker in (
+            "needs.full-preflight.result == 'success'",
+            "needs.strict-coverage.result == 'success'",
+        ):
+            self.assertGreaterEqual(final_steps.count(marker), 6)
+        self.assertIn("Install Rust for final evidence merge", final_steps)
+        self.assertIn("Install just for final evidence merge", final_steps)
+        self.assertLess(final_steps.index("Merge source-bound release evidence"), final_steps.index("Record final release gate result"))
+        self.assertLess(final_steps.index("Record final release gate result"), final_steps.index("Upload reusable release-check evidence"))
+        self.assertIn("steps.record_final_release_gate.outcome == 'success'", final_steps)
 
     def test_metadata_exception_is_explicit_and_never_enters_full_fallback(self) -> None:
         preflight = working_tree(REQUIRED_WORKFLOWS[2])
