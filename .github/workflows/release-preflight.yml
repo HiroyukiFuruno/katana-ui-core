@@ -276,11 +276,7 @@ jobs:
             echo "::error::Metadata-scoped release verification awaits Ready for review; Draft is not accepted."
             exit 1
           fi
-          "$PYTHON" scripts/release/verification_state.py verify --full-gate --metadata-scope \
-            --repository "${GITHUB_REPOSITORY}" \
-            --pr-number "${{ github.event.pull_request.number }}" \
-            --expected-pr-head "${{ github.event.pull_request.head.sha }}" \
-            --wait-for-review
+          "$PYTHON" scripts/release/assert-full-gate-admission.py --metadata-scope
       - name: Install Linux GUI headers
         if: matrix.os == 'ubuntu-24.04'
         run: bash scripts/ci/install-headless-display.sh
@@ -399,17 +395,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [[ "${{ github.event.pull_request.draft }}" == true ]]; then
             echo "::error::Metadata-scoped release verification awaits Ready for review; Draft is not accepted."
             exit 1
           fi
-          python3 scripts/release/verification_state.py verify --full-gate --metadata-scope \
-            --repository "${GITHUB_REPOSITORY}" \
-            --pr-number "${{ github.event.pull_request.number }}" \
-            --expected-pr-head "${{ github.event.pull_request.head.sha }}" \
-            --wait-for-review
+          python3 scripts/release/assert-full-gate-admission.py --metadata-scope
       - name: Record scoped result for full fallback
         id: scoped_result
         if: always()

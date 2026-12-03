@@ -1,7 +1,7 @@
 {
-  "actual_head_sha": "3ad6a9813dd06da253db17cb85a5d95f4c9e0b05",
-  "configuration_digest": "fe10b490341d29f417db033cc6445c1e3d4c783908e2fd244eafeef734b1a17b",
-  "created_at": "2026-12-03T06:34:08Z",
+  "actual_head_sha": "c1219716811fe9ffbd73117f4afe23e2e1dcf012",
+  "configuration_digest": "96c0a853c5ea720ccfd77bd283f5ced8cf09a89d8d7de634718fdb74575086d2",
+  "created_at": "2026-12-03T08:29:51Z",
   "documentation_digest": "fa1020a259642fc253042d9333493e70637ac50a51af4bbf0c43e6a52a220482",
   "documentation_results": [
     {
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T06:34:07Z",
+      "finished_at": "2026-12-03T08:29:50Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-03T06:34:03Z"
+      "started_at": "2026-12-03T08:29:46Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T06:34:07Z",
+      "finished_at": "2026-12-03T08:29:50Z",
       "name": "release-readiness",
-      "started_at": "2026-12-03T06:34:07Z"
+      "started_at": "2026-12-03T08:29:50Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T06:34:07Z",
+      "finished_at": "2026-12-03T08:29:50Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-03T06:34:07Z"
+      "started_at": "2026-12-03T08:29:50Z"
     }
   ],
   "documentation_targets": [
@@ -41,9 +41,9 @@
     "root-plan-task-drift"
   ],
   "environment_digest": "4aa983f78be3290180653fded3c2a1dcebf95185d76e4f37d8f2f9920dd6c049",
-  "input_digest": "61e3fde7e7108f1509fc0016076c83535e796ebb6a3dff457493bc173d67a6c7",
-  "input_digest_after": "61e3fde7e7108f1509fc0016076c83535e796ebb6a3dff457493bc173d67a6c7",
-  "input_digest_before": "61e3fde7e7108f1509fc0016076c83535e796ebb6a3dff457493bc173d67a6c7",
+  "input_digest": "7c9392c66d2f76f1b708dbea40232ec7e151458da1fd07f3e2a87c96aa48ccc3",
+  "input_digest_after": "7c9392c66d2f76f1b708dbea40232ec7e151458da1fd07f3e2a87c96aa48ccc3",
+  "input_digest_before": "7c9392c66d2f76f1b708dbea40232ec7e151458da1fd07f3e2a87c96aa48ccc3",
   "local_context": {
     "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
     "cargo_configuration": [],
@@ -106,12 +106,12 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T06:34:03Z",
+      "finished_at": "2026-12-03T08:29:46Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-03T06:24:40Z"
+      "started_at": "2026-12-03T08:20:40Z"
     }
   ],
-  "product_digest": "272d324b5b80f50fb4a6dfdc3d7d07932bd6665436c760ca5dd5e2bf2b2e4a9a",
+  "product_digest": "5789cc27a71ed70e562970b56a24be72c1498c04461b30938b1ce78735f86f87",
   "schema_version": 4,
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
@@ -156,7 +156,7 @@
     ".github/workflows/coverage-performance-probe.yml": "e24fd26021fbcbecae9603c98c68a4a024966cf6a3ccc5a26991f97a94a6e037",
     ".github/workflows/metadata-attestation-admission.yml": "7c2ec6818b0f47fad90a1cb093d4f33bac75b6d930c822fe300d48fa6dea8db8",
     ".github/workflows/native-ime-contract.yml": "1932f6e2db41c8a2b2274ed944105391bcf38b9af18a3d921f54b683f5e2006b",
-    ".github/workflows/release-preflight.yml": "a0dba8f4a1261852b65576743cfe5b1ee067804ba7a740abbe35f71217c55710",
+    ".github/workflows/release-preflight.yml": "5f5fb2fe55207cba018334e16ac7a9331922515d377c16f9370a50bae1045a72",
     ".github/workflows/release-publish-retry.yml": "600b3d85779454eeeb497252bb62fe9068237eb27f4bfd03c1dcce4ef745a247",
     ".github/workflows/release.yml": "f1cddffb4ef70c54471be6d50524130eb374edd298314820789ca1474426918d",
     ".github/workflows/test-and-build.yml": "5933c19769054fe911221ca4f4e6b322f2c7d88e973c03f6d70c0a3e0c2fe46e",
@@ -166,12 +166,12 @@
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "736177452e18629bf03c934e1f538816c36b54f57e294023ca27e7aa5646925a",
+    "CHANGELOG.md": "81f428b12eed4f12285f877634026147c3a2149698e327c887cb52ad2405098e",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "c6a094f5d1758dc5774f985160e79503b1f377335d239f9b6d4dc8e0b3d8e9bc",
-    "Cargo.toml": "319c88f74d70c3c522bea4778604acf75f55a9fc53c57e0225ffbf0911ae81da",
+    "Cargo.lock": "8f1fae91222d81c46f534dfa5cca386a4107a1b211a8330566e6686830d184b0",
+    "Cargo.toml": "25c09508cebde92c2a24e6cc24851fa54b2e9a0c13a91b4e7d350d3f6bf26c49",
     "Justfile": "f4d5de0eb2f1cd24fbc7681a5ae5cb6a2da99bcba02d8ce54c8ccf0f97c10150",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
     "README.md": "8b45e9ad68fbc6737abe4c08083bb6dd60a1ef069c06f3b9385a7547175e0878",
@@ -3858,7 +3858,7 @@
     "scripts/next-storybook-page-change.py": "3f72d336b0307562ab7f375ce218b466a75bdf84d309c4f09bcdc01346f7c18f",
     "scripts/openspec": "6dec956c5d09da91fdf1958b34da1f7a33cb111122d6154081a4a8dc4314df6f",
     "scripts/release/assert-crate-not-published.sh": "16f88942df16e1be35e5f5be222cdb9ab6808dd1ddf0aa2ffc797f1130b7370a",
-    "scripts/release/assert-full-gate-admission.py": "6e1a122b2bb954a8f0858c516718131dc0c3ce3ab5b24c6de5b6b45dcfdb5ac2",
+    "scripts/release/assert-full-gate-admission.py": "6a741043832993c093558f383df7e53d7d62b60e581f439ea57b7d830fbee730",
     "scripts/release/assert-publication-admission.py": "ef59a63128edd7fb92a58907744a549fab67b9e7b99495324b388c91285e9073",
     "scripts/release/assert-v070-recovery.py": "7dfac1d93bc32030c08677d9d29fcf15f78f5cdccb68f24d35cf08b33c9cb9ec",
     "scripts/release/check-scoped-validation.py": "c79460313a97aae048d1f28b30843d88ff8a0f4388d1201a632122671e386219",
@@ -3927,7 +3927,7 @@
     "scripts/test_ci_head_reuse.py": "2855fec8ab71d3c9ad541508d3f6fd255de5a12ae7446e006b4b3373b448b64f",
     "scripts/test_ci_verification_state.py": "ce3ec8ce7dbcd9353d6d445595f403a4028396d9af58c7ca538d99a9bf087e23",
     "scripts/test_core_public_api_neutral.py": "b76835c9dd83bd8df4fbb997a0564baf96a2636f3204fead14e75bb3a5c58fe9",
-    "scripts/test_coverage_ci_storage.py": "f3363936a05f1f4fd021086f74ce0fde6cef6713808e9afb9a579135e77963a5",
+    "scripts/test_coverage_ci_storage.py": "39fa26be028571ce2ba270dd566f5328b90ec8268dd773716300a370f056e6de",
     "scripts/test_coverage_xvfb.py": "c36b9469cdc4f1b82bbc1fe9cdf2279436ae35f20fc735c9e41f30d1cedd9443",
     "scripts/test_hook_policy.py": "1fcd2bb8cd410303e67045a3e0b44c6bbafa55fdcc6b6bdc90fe5ac66d2d8acf",
     "scripts/test_kuc_guardrails.py": "1e5979a7b8a2b4fd9e5d97cd0ec3d11bed7b90eae3fcfcdafb91af152d3d88bc",
@@ -3938,7 +3938,7 @@
     "scripts/test_native_ime_contract_ci.py": "f0c9e1d29a1a5bff5ea3428d545b16ebf3dda57a5801b8822426ac09a93a8baa",
     "scripts/test_next_storybook_page_change.py": "3f7d872e2e4afe3fa783492168be0776907c21c598591f23d17b79e6d26680ff",
     "scripts/test_package_native_ime_tools.py": "b1352203ec04529a035fe9e7db600521e3488be1c12d9b7f31c1a298b0aadeae",
-    "scripts/test_pr_ci_full_gate.py": "bb584057dea931e4c9455aec7b4573d7053133be96b823e61e20703ee9900eb0",
+    "scripts/test_pr_ci_full_gate.py": "899e7b67ae0e29575a859c3bc01de794c985a3e7e7ccf944a9a4e09ecf73873a",
     "scripts/test_publication_admission.py": "8cb915abf0fc9a221a1d831f23cae66dfc16d9ca35adf96b0bb0092d21cfe895",
     "scripts/test_receipt_refresh.py": "b2a584de98258559ba89a49fe8440ac9f27ce39d75fa33a100bbda8ebb2ce79d",
     "scripts/test_receipt_refresh_subprocess.py": "6563e888c4f16d22346dab97eeb67c97df8af10eeec13547f1ffb9980ab8429a",
@@ -3983,6 +3983,6 @@
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
   "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "bf9886e637754a6e6f4536554c9b91eb1d259df6171ebf236cf69e31fc635922",
+  "workflow_source_audit_fingerprint": "b47eca607dfb6e4f1773869c0f925dabbeadb546998b8fbbbe814a21d034ff49",
   "worktree_clean": true
 }

@@ -2,6 +2,7 @@
 """Draftのレビュー中に全量検査を始めず、未計測の必須チェックを成功にしない。"""
 
 import json
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -16,7 +17,14 @@ def verification_environment(source_sha: str, checkout_sha: str, environment: di
     raise ValueError("checkout SHA does not match the PR head or GitHub Actions SHA")
 
 
-def main() -> int:
+def main(arguments: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--metadata-scope",
+        action="store_true",
+        help="allow the source-bound metadata-only admission (still requires Ready and review)",
+    )
+    args = parser.parse_args(arguments)
     event_name = os.environ["GITHUB_EVENT_NAME"]
     if event_name == "workflow_dispatch":
         return 0
@@ -40,6 +48,8 @@ def main() -> int:
         "--expected-pr-head", source_sha,
         "--wait-for-review",
     ]
+    if args.metadata_scope:
+        command.append("--metadata-scope")
     checkout_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     # scoped jobだけがPR headをcheckoutする。full CIのsynthetic merge checkoutは保持する。
     environment = verification_environment(source_sha, checkout_sha, dict(os.environ))
