@@ -116,6 +116,7 @@ AUDITED_WORKFLOW_READER_SOURCES = frozenset({
     "scripts/test_strict_coverage_measure.py",
     "scripts/test_verification_state.py",
     "scripts/test_verify_reusable_release_evidence.py",
+    "scripts/test_split_gate_evidence.py",
 })
 # This is the reviewed, non-refreshable source inventory for release/v0.7.1.
 # It intentionally omits the verifier to avoid a self-referential digest.

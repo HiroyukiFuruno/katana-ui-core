@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +45,7 @@ DOCUMENTATION_TESTS = (
 WORKFLOW_READERS_OUTSIDE_CONFIGURATION_PIPELINE = (
     "test_receipt_refresh.py",
     "test_receipt_refresh_subprocess.py",
+    "test_split_gate_evidence.py",
 )
 
 
@@ -83,7 +85,10 @@ class IsolatedProtocolRepository:
         self.platform = self.root / "platform"
         self.environment = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "PROTOCOL_LOG": str(self.log)}
         self.environment.pop("GITHUB_ACTIONS", None)
+        # ホストのイベント種別が、疑似 PR の経路判定に混入するのを防ぐ。
         self.environment.pop("GITHUB_SHA", None)
+        self.environment.pop("GITHUB_EVENT_NAME", None)
+        self.environment.pop("GITHUB_EVENT_PATH", None)
         self.darwin_python = self.bin / "darwin-python3"
         self.linux_python = self.bin / "linux-python3"
 
@@ -292,29 +297,30 @@ class ReceiptRefreshSubprocessTests(unittest.TestCase):
             run([str(fixture.linux_python), str(state), "--repo", str(fixture.repo), "refresh"], fixture.repo, fixture.environment)
 
     def test_produce_refresh_full_gate_and_publication_admission(self) -> None:
-        with IsolatedProtocolRepository() as fixture:
-            head = fixture.produce_then_refresh()
-            receipt = json.loads((fixture.repo / "ci/local-verification.json").read_text(encoding="utf-8"))
-            self.assertEqual(sys.platform, receipt["local_context"]["platform"])
-            fixture.break_toolchain()
-            ci_environment = fixture.ci_environment()
-            fixture.verify_full_gate(environment=ci_environment)
-            merge = git(fixture.repo, "commit", "--allow-empty", "-m", "merge checkout")
-            merge_sha = git(fixture.repo, "rev-parse", "HEAD")
-            event = fixture.root / "closed.json"
-            event.write_text(json.dumps({"action": "closed", "pull_request": {"number": PR_NUMBER, "merged": True, "merged_at": "2026-11-29T00:00:00Z", "merge_commit_sha": merge_sha, "base": {"ref": "master"}, "head": {"ref": "release/v0.7.1", "sha": head, "repo": {"full_name": REPOSITORY}}}}), encoding="utf-8")
-            environment = {**ci_environment, "GITHUB_ACTIONS": "true", "GITHUB_SHA": merge_sha}
-            admission = fixture.repo / "scripts/release/assert-publication-admission.py"
-            result = run([sys.executable, str(admission), "--repository", REPOSITORY, "--event-path", str(event), "--sha", merge_sha, "--cwd", str(fixture.repo)], fixture.repo, environment)
-            self.assertIn('"publication_admitted": true', result.stdout)
-            self.assertEqual(
-                fixture.log.read_text(encoding="utf-8").splitlines(),
-                [
-                    "pipeline",
-                    *documentation_logs(fixture, fixture.darwin_python),
-                    *[configuration_log(name, arguments, fixture.linux_python) for name, arguments in CONFIGURATION_TESTS],
-                ],
-            )
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_EVENT_PATH": "/runner/event.json"}):
+            with IsolatedProtocolRepository() as fixture:
+                head = fixture.produce_then_refresh()
+                receipt = json.loads((fixture.repo / "ci/local-verification.json").read_text(encoding="utf-8"))
+                self.assertEqual(sys.platform, receipt["local_context"]["platform"])
+                fixture.break_toolchain()
+                ci_environment = fixture.ci_environment()
+                fixture.verify_full_gate(environment=ci_environment)
+                merge = git(fixture.repo, "commit", "--allow-empty", "-m", "merge checkout")
+                merge_sha = git(fixture.repo, "rev-parse", "HEAD")
+                event = fixture.root / "closed.json"
+                event.write_text(json.dumps({"action": "closed", "pull_request": {"number": PR_NUMBER, "merged": True, "merged_at": "2026-11-29T00:00:00Z", "merge_commit_sha": merge_sha, "base": {"ref": "master"}, "head": {"ref": "release/v0.7.1", "sha": head, "repo": {"full_name": REPOSITORY}}}}), encoding="utf-8")
+                environment = {**ci_environment, "GITHUB_ACTIONS": "true", "GITHUB_SHA": merge_sha}
+                admission = fixture.repo / "scripts/release/assert-publication-admission.py"
+                result = run([sys.executable, str(admission), "--repository", REPOSITORY, "--event-path", str(event), "--sha", merge_sha, "--cwd", str(fixture.repo)], fixture.repo, environment)
+                self.assertIn('"publication_admitted": true', result.stdout)
+                self.assertEqual(
+                    fixture.log.read_text(encoding="utf-8").splitlines(),
+                    [
+                        "pipeline",
+                        *documentation_logs(fixture, fixture.darwin_python),
+                        *[configuration_log(name, arguments, fixture.linux_python) for name, arguments in CONFIGURATION_TESTS],
+                    ],
+                )
 
     def test_tampered_configuration_result_is_rejected_before_github_lookup(self) -> None:
         with IsolatedProtocolRepository() as fixture:

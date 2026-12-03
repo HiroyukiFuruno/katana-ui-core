@@ -9,16 +9,29 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Immutable v0.7.2 candidate commit SHA
+        description: Immutable candidate commit SHA
         required: true
         type: string
+      version:
+        description: Release version passed to the existing release-check target
+        required: false
+        default: v0.7.8
+        type: string
+      mode:
+        description: Measurement mode
+        required: false
+        default: coverage
+        type: choice
+        options:
+          - coverage
+          - serial-release
 
 permissions:
   contents: read
 
 jobs:
   measure:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v0.7.2' && contains(github.event.pull_request.labels.*.name, 'coverage-benchmark'))
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'serial-release') || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v0.7.2' && contains(github.event.pull_request.labels.*.name, 'coverage-benchmark'))
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -65,5 +78,132 @@ jobs:
             ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage.lcov
             ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/kuc-workspace-coverage-profile-v3.sha256.strict-state
             ${{ runner.temp }}/kuc-v072-strict-coverage/target-*/llvm-cov-target/kuc-coverage-diagnostics/
+          if-no-files-found: error
+          retention-days: 14
+
+  serial-release:
+    name: Serial release-check baseline
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'serial-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      COVERAGE_TEST_THREADS: 2
+      KUC_COVERAGE_EPHEMERAL_CLEANUP: 1
+    steps:
+      - name: Check out immutable candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+
+      - name: Verify source SHA and version inputs
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "${SOURCE_SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a lowercase 40-character commit SHA" >&2; exit 2; }
+          [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be vX.Y.Z" >&2; exit 2; }
+          test "$(git rev-parse HEAD)" = "${SOURCE_SHA}"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-preflight-ubuntu-stable-all-features
+
+      - name: Install just
+        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+
+      - name: Check release evidence fixtures before the full gate
+        run: python3 scripts/test_receipt_refresh_subprocess.py
+
+      - name: Check release readiness before expensive setup
+        run: |
+          python3 scripts/assert-kuc-release-readiness.py --self-test
+          python3 scripts/assert-kuc-release-readiness.py
+
+      - name: Install ast-lint
+        run: just ast-lint-install
+
+      - name: Install headless display and ffmpeg
+        run: bash scripts/ci/install-headless-display.sh --with-ffmpeg
+
+      - name: Run existing serial release-check once
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_EVIDENCE: ${{ runner.temp }}/kuc-release-check-baseline/serial-baseline.json
+        run: |
+          set +e
+          mkdir -p "$(dirname "${BASELINE_EVIDENCE}")"
+          started_epoch="$(date +%s)"
+          started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          just VERSION="${VERSION}" release-check
+          result=$?
+          tested_sha="$(git rev-parse HEAD)"
+          rust_toolchain="$(rustc --version)"
+          cargo_version="$(cargo --version)"
+          just_version="$(just --version)"
+          ended_epoch="$(date +%s)"
+          ended_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          duration_seconds=$((ended_epoch - started_epoch))
+          if ! RESULT="${result}" TESTED_SHA="${tested_sha}" STARTED_AT="${started_at}" ENDED_AT="${ended_at}" DURATION_SECONDS="${duration_seconds}" \
+            RUST_TOOLCHAIN="${rust_toolchain}" CARGO_VERSION="${cargo_version}" JUST_VERSION="${just_version}" python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          evidence = {
+              "source_sha": os.environ["SOURCE_SHA"],
+              "tested_sha": os.environ["TESTED_SHA"],
+              "version": os.environ["VERSION"],
+              "runner_os": os.environ["RUNNER_OS"],
+              "runner_arch": os.environ["RUNNER_ARCH"],
+              "image_version": os.environ.get("ImageVersion", ""),
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "rust_toolchain": os.environ["RUST_TOOLCHAIN"],
+              "cargo_version": os.environ["CARGO_VERSION"],
+              "just_version": os.environ["JUST_VERSION"],
+              "started_at": os.environ["STARTED_AT"],
+              "ended_at": os.environ["ENDED_AT"],
+              "duration_seconds": int(os.environ["DURATION_SECONDS"]),
+              "exit_code": int(os.environ["RESULT"]),
+          }
+          Path(os.environ["BASELINE_EVIDENCE"]).write_text(
+              json.dumps(evidence, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+          )
+          if evidence["source_sha"] != evidence["tested_sha"]:
+              raise SystemExit("source_sha and tested_sha differ")
+          if not evidence["version"].startswith("v"):
+              raise SystemExit("version is not a release version")
+          if not evidence["rust_toolchain"] or not evidence["cargo_version"] or not evidence["just_version"]:
+              raise SystemExit("toolchain evidence is incomplete")
+          PY
+          then
+            echo "failed to write or validate baseline evidence" >&2
+            exit 1
+          fi
+          exit "${result}"
+
+      - name: Upload serial baseline evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kuc-release-check-serial-baseline-${{ inputs.source_sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kuc-release-check-baseline/serial-baseline.json
           if-no-files-found: error
           retention-days: 14

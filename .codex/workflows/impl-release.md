@@ -44,11 +44,12 @@ rtk git diff --check
 4. Draftのまま@codex reviewと自己レビューを実施し、指摘を回収する。
 5. P0/P1を修正する。P2/P3は根拠付きで判断し、要件・互換性・DoDへの影響があればユーザーへ相談する。
 6. 各threadへ修正・判断をreplyしてresolveし、未対応指摘とP0/P1が0件であることを確認する。
-7. Ready for reviewへ昇格し、同じheadのrequired checksが成功したことを確認する。
+7. `rtk proxy just release-ready <PR>` でReadyへ昇格する。同コマンドのreceipt・head・レビュー検証を通過した場合だけReady化し、その後同じheadのrequired checksが成功したことを確認する。
 
 ## Mergeと自動公開
 
 - 承認済みのcommit/push/merge/release/cleanupは再確認せず継続する。
+- mergeは `rtk proxy just release-merge <PR>` を使い、検証済みheadを固定して通常のmergeを行う。
 - 通常のmergeを使い、強制mergeやリモートbranch削除を指定しない。
 - release/vX.Y.Zからmasterへのmerge後に起動するGitHub Actionsを公開の正とする。
 - ローカルのtag作成、GitHub Release作成、crate直接公開へ迂回しない。

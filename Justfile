@@ -134,6 +134,7 @@ kuc-guardrails-full: consumer-app-contract
     python3 scripts/test_next_storybook_page_change.py
     python3 scripts/coverage/run-test-binaries.py --self-test
     python3 scripts/test_coverage_ci_storage.py
+    python3 scripts/test_strict_coverage_measure.py
     python3 scripts/test_storybook_reflection_audit.py
     python3 scripts/test_storybook_ui_harness.py
     python3 scripts/test_storybook_ui_harness_public_options.py
@@ -158,9 +159,11 @@ kuc-guardrails-full: consumer-app-contract
     python3 scripts/test_receipt_refresh_subprocess.py
     python3 scripts/test_ci_verification_state.py
     python3 scripts/test_pr_ci_full_gate.py
+    python3 scripts/test_release_check_targets.py
     python3 scripts/test_publication_admission.py
     python3 scripts/test_scope_receipt.py
     python3 scripts/test_verify_reusable_release_evidence.py
+    python3 scripts/test_split_gate_evidence.py
     python3 scripts/test_release_cleanup.py
     python3 scripts/storybook_native_window_probe.py --self-test
     python3 scripts/assert-strict-coverage-json.py --self-test
@@ -368,15 +371,25 @@ release-readiness-check: integration-test e2e-test smoke-test
     python3 scripts/assert-kuc-release-readiness.py --self-test
     python3 scripts/assert-kuc-release-readiness.py
 
-# Verify package metadata and dry-run the publishable crate
-release-verify: check coverage
+# Verify package metadata and dry-run the publishable crate.
+release-verify: check coverage _release-verify-common
+
+# Shared post-check release verification used by full and parallel CI paths.
+_release-verify-common:
     bash scripts/release/verify-version.sh "{{VERSION}}"
     {{CARGO}} package -p katana-ui-core --locked --allow-dirty
     {{CARGO}} publish -p katana-ui-core --dry-run --locked --allow-dirty
     bash scripts/release/verify-core-release-scope.sh "{{VERSION}}"
 
+# Verify all release steps except strict coverage for the parallel CI leg.
+release-verify-noncoverage: check _release-verify-common
+
 # Verify release branch readiness before merging
 release-check: release-target-check fmt-check ast-lint release-readiness-check release-verify
+    bash scripts/release/assert-crate-not-published.sh "{{VERSION}}"
+
+# Verify release branch readiness without strict coverage for the parallel CI leg.
+release-check-noncoverage: release-target-check fmt-check ast-lint release-readiness-check release-verify-noncoverage
     bash scripts/release/assert-crate-not-published.sh "{{VERSION}}"
 
 # Show recent Release workflow runs
