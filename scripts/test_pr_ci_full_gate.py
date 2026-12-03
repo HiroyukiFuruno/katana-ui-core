@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import unittest
+from pathlib import Path
 
 
 REQUIRED_WORKFLOWS = (
@@ -22,6 +23,10 @@ def tracked(path: str) -> str:
         text=True,
         capture_output=True,
     ).stdout
+
+
+def working_tree(path: str) -> str:
+    return (Path(__file__).resolve().parents[1] / path).read_text(encoding="utf-8")
 
 
 def pull_request_block(workflow: str) -> str:
@@ -59,8 +64,8 @@ class FullPrCiGateTest(unittest.TestCase):
 
     def test_release_linux_deduplicates_only_checks_in_required_preflight(self) -> None:
         ci = tracked(REQUIRED_WORKFLOWS[0])
-        preflight = tracked(REQUIRED_WORKFLOWS[2])
-        justfile = tracked("Justfile")
+        preflight = working_tree(REQUIRED_WORKFLOWS[2])
+        justfile = working_tree("Justfile")
         self.assertIn("release-verify: check coverage", justfile)
         self.assertIn("check: fmt-check ast-lint check-types lint unit-test", justfile)
         self.assertIn("run: just VERSION=", preflight)
@@ -96,6 +101,24 @@ class FullPrCiGateTest(unittest.TestCase):
         self.assertIn("if: startsWith(github.head_ref, 'release/v')", preflight)
         self.assertIn('run: just VERSION="${{ steps.version.outputs.version }}" release-check', preflight)
         self.assertIn("release-verify: check coverage", justfile)
+
+    def test_metadata_exception_is_explicit_and_never_enters_full_fallback(self) -> None:
+        preflight = working_tree(REQUIRED_WORKFLOWS[2])
+        justfile = working_tree("Justfile")
+        scoped = preflight.split("  scoped-preflight:\n", 1)[1].split("  metadata-scope-accepted:\n", 1)[0]
+        full = preflight.split("  full-preflight:\n", 1)[1].split("  native-tools-candidate:\n", 1)[0]
+        native = preflight.split("  native-tools-candidate:\n", 1)[1].split("  scoped-preflight:\n", 1)[0]
+        self.assertIn("verification_state.py verify --full-gate --metadata-scope", scoped)
+        self.assertIn("verification_state.py verify --full-gate --metadata-scope", native)
+        self.assertIn('Metadata-scoped release verification awaits Ready for review; Draft is not accepted.', scoped)
+        self.assertIn('Metadata-scoped release verification awaits Ready for review; Draft is not accepted.', native)
+        self.assertIn('shell: bash', native)
+        self.assertIn('PYTHON: ${{ runner.os == \'Windows\' && \'python\' || \'python3\' }}', native)
+        self.assertNotIn('GITHUB_SHA: ${{ github.event.pull_request.head.sha }}', native)
+        self.assertNotIn("--metadata-scope", full)
+        self.assertIn('release-ready pr metadata_scope="false"', justfile)
+        self.assertIn('release-merge pr metadata_scope="false"', justfile)
+        self.assertIn("metadata_args+=(--metadata-scope)", justfile)
 
 
 if __name__ == "__main__":

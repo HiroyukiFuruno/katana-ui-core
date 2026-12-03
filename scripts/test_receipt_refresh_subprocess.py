@@ -130,6 +130,7 @@ class IsolatedProtocolRepository:
             "test_native_candidate_artifacts.py",
             "test_release_validation_scope.py",
             "test_scoped_ci_contract.py",
+            "test_verification_state.py",
             "test_trusted_metadata_admission.py",
             "test_trusted_metadata_verification.py",
         ):

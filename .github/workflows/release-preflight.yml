@@ -260,10 +260,27 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
-      - name: Admit final candidate to full verification
+      - name: Admit final candidate to full verification (full fallback)
+        if: needs.validation-scope.outputs.scope != 'release-metadata'
         env:
           GH_TOKEN: ${{ github.token }}
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py
+      - name: Admit metadata candidate with trusted source-bound exception
+        if: needs.validation-scope.outputs.scope == 'release-metadata'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        run: |
+          if [[ "${{ github.event.pull_request.draft }}" == true ]]; then
+            echo "::error::Metadata-scoped release verification awaits Ready for review; Draft is not accepted."
+            exit 1
+          fi
+          "$PYTHON" scripts/release/verification_state.py verify --full-gate --metadata-scope \
+            --repository "${GITHUB_REPOSITORY}" \
+            --pr-number "${{ github.event.pull_request.number }}" \
+            --expected-pr-head "${{ github.event.pull_request.head.sha }}" \
+            --wait-for-review
       - name: Install Linux GUI headers
         if: matrix.os == 'ubuntu-24.04'
         run: bash scripts/ci/install-headless-display.sh
@@ -372,10 +389,27 @@ jobs:
           path: ${{ runner.temp }}/kuc-release-metadata-attestation/metadata-attestation.json
           if-no-files-found: error
           archive: true
-      - name: Preserve release full-gate admission
+      - name: Preserve release full-gate admission (full fallback only)
+        if: needs.validation-scope.outputs.scope != 'release-metadata'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release/assert-full-gate-admission.py
+      - name: Verify metadata candidate admission
+        if: needs.validation-scope.outputs.scope == 'release-metadata'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "${{ github.event.pull_request.draft }}" == true ]]; then
+            echo "::error::Metadata-scoped release verification awaits Ready for review; Draft is not accepted."
+            exit 1
+          fi
+          python3 scripts/release/verification_state.py verify --full-gate --metadata-scope \
+            --repository "${GITHUB_REPOSITORY}" \
+            --pr-number "${{ github.event.pull_request.number }}" \
+            --expected-pr-head "${{ github.event.pull_request.head.sha }}" \
+            --wait-for-review
       - name: Record scoped result for full fallback
         id: scoped_result
         if: always()

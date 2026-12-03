@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from typing import Any, Iterable
@@ -27,6 +28,7 @@ APPROVED_PIPELINE = ("local-verification-pipeline", ("rtk", "proxy", "just", "lo
 EXCLUDED_DIGEST_PATHS = frozenset({"ci/local-verification.json"})
 EXCLUDED_DIGEST_PREFIXES = ("docs/", "tmp/")
 MANIFEST_EXCLUDED_PATHS = frozenset({"ci/local-verification.json"})
+METADATA_ONLY_PATHS = frozenset({"Cargo.toml", "Cargo.lock"})
 RULE_ONLY_PATHS = frozenset({"AGENTS.md"})
 REUSABLE_WORKFLOW_PATHS = frozenset({
     ".github/workflows/native-ime-contract.yml",
@@ -112,6 +114,7 @@ AUDITED_WORKFLOW_READER_SOURCES = frozenset({
     "scripts/test_release_validation_scope.py",
     "scripts/test_scoped_ci_contract.py",
     "scripts/test_strict_coverage_measure.py",
+    "scripts/test_verification_state.py",
     "scripts/test_verify_reusable_release_evidence.py",
 })
 # This is the reviewed, non-refreshable source inventory for release/v0.7.1.
@@ -644,6 +647,91 @@ def pr_head_sha(repository: str, pr_number: int) -> str:
     return head_sha
 
 
+def verify_metadata_attestation(
+    repo: Path, repository: str, pr_number: int, base_sha: str, head_sha: str,
+    head_ref: str, run_id: int, attestation: Path,
+) -> bool:
+    result = subprocess.run(
+        (
+            sys.executable, str(Path(__file__).with_name("trusted_metadata_admission.py")),
+            "verify-admission", "--repo", str(repo), "--repository", repository,
+            "--pr-number", str(pr_number), "--base-sha", base_sha,
+            "--head-sha", head_sha, "--head-ref", head_ref, "--run-id", str(run_id),
+            "--attestation", str(attestation),
+        ),
+        check=False, capture_output=True, text=True,
+    )
+    return result.returncode == 0
+
+
+def metadata_only_trusted_admission(repo: Path, repository: str, pr_number: int, expected_head: str) -> bool:
+    """検証済みartifactを現行PR/base/headへ再結合できた場合だけ受け入れる。"""
+    pull_request = gh_json(["gh", "api", f"repos/{repository}/pulls/{pr_number}"])
+    if not isinstance(pull_request, dict):
+        return False
+    head = pull_request.get("head")
+    base = pull_request.get("base")
+    base_sha = base.get("sha") if isinstance(base, dict) else None
+    head_sha = head.get("sha") if isinstance(head, dict) else None
+    head_ref = head.get("ref") if isinstance(head, dict) else None
+    if (
+        not isinstance(base_sha, str) or not isinstance(head_sha, str)
+        or not isinstance(head_ref, str) or head_sha != expected_head
+    ):
+        return False
+    try:
+        changed = subprocess.run(
+            ("git", "--no-replace-objects", "-C", str(repo), "diff", "--name-only", f"{base_sha}..{head_sha}"),
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        ).stdout.splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    if set(changed) != METADATA_ONLY_PATHS:
+        return False
+    runs = gh_json([
+        "gh", "api",
+        f"repos/{repository}/actions/workflows/metadata-attestation-admission.yml/runs?event=pull_request_target&status=success&head_sha={head_sha}&per_page=100",
+    ])
+    workflow_runs = runs.get("workflow_runs") if isinstance(runs, dict) else None
+    if not isinstance(workflow_runs, list):
+        return False
+    with tempfile.TemporaryDirectory(prefix="kuc-trusted-metadata-") as directory:
+        for run in workflow_runs:
+            if not isinstance(run, dict):
+                continue
+            run_id = run.get("id")
+            if (
+                not isinstance(run_id, int) or run_id <= 0
+                or run.get("head_sha") != head_sha
+                or run.get("event") != "pull_request_target"
+                or run.get("path") != ".github/workflows/metadata-attestation-admission.yml"
+                or run.get("status") != "completed" or run.get("conclusion") != "success"
+                or not isinstance(run.get("repository"), dict)
+                or run["repository"].get("full_name") != repository
+            ):
+                continue
+            candidate = Path(directory) / str(run_id)
+            candidate.mkdir()
+            downloaded = subprocess.run(
+                ("gh", "run", "download", str(run_id), "--repo", repository,
+                 "--name", "kuc-trusted-metadata-attestation", "--dir", str(candidate)),
+                check=False, capture_output=True, text=True,
+            )
+            if downloaded.returncode != 0:
+                continue
+            attestations = list(candidate.rglob("metadata-attestation.json"))
+            if len(attestations) != 1:
+                continue
+            if verify_metadata_attestation(
+                repo, repository, pr_number, base_sha, head_sha, head_ref, run_id, attestations[0],
+            ):
+                return True
+    return False
+
+
 def latest_review_state(comments: Iterable[object], head_sha: str) -> dict[str, object] | None:
     matching = [
         comment for comment in comments
@@ -908,16 +996,18 @@ def verify_local_receipt(repo: Path, receipt: Path, require_context: bool = True
     return flags
 
 
-def local_accepted(flags: dict[str, object], require_context: bool = True) -> bool:
-    required = ("receipt_valid", "worktree_clean", "input_digest_matches", "pipeline_passed", "documentation_passed")
+def local_accepted(flags: dict[str, object], require_context: bool = True, metadata_admitted: bool = False) -> bool:
+    required = ("receipt_valid", "worktree_clean", "pipeline_passed", "documentation_passed")
     if require_context:
         required += ("local_context_matches",)
-    return all(flags.get(name) is True for name in required)
+    return all(flags.get(name) is True for name in required) and (
+        flags.get("input_digest_matches") is True or metadata_admitted
+    )
 
 
-def merge_accepted(local: dict[str, object], pr_head_sha: str, ci: dict[str, object]) -> bool:
+def merge_accepted(local: dict[str, object], pr_head_sha: str, ci: dict[str, object], metadata_admitted: bool = False) -> bool:
     return (
-        local_accepted(local)
+        local_accepted(local, metadata_admitted=metadata_admitted)
         and local.get("review_complete") is True
         and local.get("actual_head_sha") == pr_head_sha
         and ci.get("full_ci_passed") is True
@@ -952,6 +1042,7 @@ def parse_args(arguments: list[str] | None = None) -> argparse.Namespace:
     verify.add_argument("--full-gate", action="store_true")
     verify.add_argument("--merge", action="store_true")
     verify.add_argument("--wait-for-review", action="store_true")
+    verify.add_argument("--metadata-scope", action="store_true")
     return parser.parse_args(arguments)
 
 
@@ -1018,14 +1109,29 @@ def main() -> int:
                 raise ValueError("--wait-for-review is only valid with --full-gate")
             if (args.full_gate or args.merge) and not args.expected_pr_head:
                 raise ValueError("--full-gate and --merge require --expected-pr-head")
+            if args.metadata_scope and not (args.ready or args.full_gate or args.merge):
+                raise ValueError("--metadata-scope requires --ready, --full-gate, or --merge")
+        metadata_admitted = False
+        if (
+            args.command == "verify" and args.metadata_scope and (args.ready or args.full_gate or args.merge)
+            and args.repository and args.pr_number and args.expected_pr_head
+        ):
+            try:
+                metadata_admitted = metadata_only_trusted_admission(
+                    repo, args.repository, args.pr_number, args.expected_pr_head,
+                )
+            except (OSError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError):
+                metadata_admitted = False
         require_context = requires_local_context(args)
         local = verify_local_receipt(repo, receipt, require_context=require_context)
+        if metadata_admitted:
+            local["metadata_only_trusted_admission"] = True
         if args.command == "inspect" and (not args.repository or not args.pr_number):
             local["review_complete"] = "unknown"
             local["full_ci_passed"] = "unknown"
             print(json.dumps(local, sort_keys=True))
             return 0
-        if args.command == "verify" and not local_accepted(local, require_context=require_context):
+        if args.command == "verify" and not local_accepted(local, require_context=require_context, metadata_admitted=metadata_admitted):
             local.update({"review_complete": "unknown", "full_ci_passed": "unknown", "ready": False, "admit_full_gate": False, "merge": False})
             print(json.dumps(local, sort_keys=True))
             return 1
@@ -1051,7 +1157,7 @@ def main() -> int:
         local.update(review)
         local["review_complete"] = review["review_complete"] is True and review["unresolved_threads"] == 0
         admission = (
-            local_accepted(local, require_context=require_context)
+            local_accepted(local, require_context=require_context, metadata_admitted=metadata_admitted)
             and local["review_complete"] is True
             and local["checkout_matches_expected"] is True
         )
@@ -1062,7 +1168,7 @@ def main() -> int:
             from ci_verification_state import inspect_ci
             ci = inspect_ci(args.repository, args.pr_number, head_sha)
             local["full_ci_passed"] = ci.get("full_ci_passed", False)
-            local["merge"] = merge_accepted(local, head_sha, ci)
+            local["merge"] = merge_accepted(local, head_sha, ci, metadata_admitted=metadata_admitted)
         elif args.command == "inspect":
             from ci_verification_state import inspect_ci
             ci = inspect_ci(args.repository, args.pr_number, head_sha)

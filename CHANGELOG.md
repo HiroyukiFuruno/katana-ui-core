@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-03
+
+- バージョンのみの変更で検証済み証跡を安全に再利用できるよう、公開前の判定を修正。
+
 ## [0.7.4] - 2026-12-03
 
 - メタデータのみの公開候補に対する証跡探索と CI 判定を修正。
