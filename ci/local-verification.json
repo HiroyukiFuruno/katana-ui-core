@@ -1,7 +1,7 @@
 {
-  "actual_head_sha": "25601369e7d04c64c977e900cc9f7b28f7cf1b46",
-  "configuration_digest": "0253ec210454cdaedcd582ad3f66046e9fe156e475dd127d326f1db786c610b7",
-  "created_at": "2026-12-03T01:41:01Z",
+  "actual_head_sha": "347f56ca733e28ce5726d2ff66e9fa289a32eed1",
+  "configuration_digest": "304b7cab71f704534cfdd0ace5b0a7f7e865009507cd0a2905db544340057aa7",
+  "created_at": "2026-12-03T03:53:25Z",
   "documentation_digest": "fa1020a259642fc253042d9333493e70637ac50a51af4bbf0c43e6a52a220482",
   "documentation_results": [
     {
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T01:40:59Z",
+      "finished_at": "2026-12-03T03:53:24Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-03T01:40:56Z"
+      "started_at": "2026-12-03T03:53:20Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T01:40:59Z",
+      "finished_at": "2026-12-03T03:53:24Z",
       "name": "release-readiness",
-      "started_at": "2026-12-03T01:40:59Z"
+      "started_at": "2026-12-03T03:53:24Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T01:41:00Z",
+      "finished_at": "2026-12-03T03:53:24Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-03T01:40:59Z"
+      "started_at": "2026-12-03T03:53:24Z"
     }
   ],
   "documentation_targets": [
@@ -41,9 +41,9 @@
     "root-plan-task-drift"
   ],
   "environment_digest": "4aa983f78be3290180653fded3c2a1dcebf95185d76e4f37d8f2f9920dd6c049",
-  "input_digest": "4396d1e981cadd5a56d5ecb92cc4d41f01f23cc6db7c84e4aeb1b9b15c61304c",
-  "input_digest_after": "4396d1e981cadd5a56d5ecb92cc4d41f01f23cc6db7c84e4aeb1b9b15c61304c",
-  "input_digest_before": "4396d1e981cadd5a56d5ecb92cc4d41f01f23cc6db7c84e4aeb1b9b15c61304c",
+  "input_digest": "4d46b0e18983b0e5590cb82d5373bb928865da1a0b1e9406b4c27ad13b29bf90",
+  "input_digest_after": "4d46b0e18983b0e5590cb82d5373bb928865da1a0b1e9406b4c27ad13b29bf90",
+  "input_digest_before": "4d46b0e18983b0e5590cb82d5373bb928865da1a0b1e9406b4c27ad13b29bf90",
   "local_context": {
     "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
     "cargo_configuration": [],
@@ -106,13 +106,69 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-03T01:40:56Z",
+      "finished_at": "2026-12-03T03:53:20Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-03T01:27:15Z"
+      "started_at": "2026-12-03T03:44:24Z"
     }
   ],
-  "product_digest": "02078a6fd5c7cbc22bd0c08ab2d8c39c69d3649ac783fed0ae461fd1087ac8ac",
+  "product_digest": "c7ac33d1d82588dfd43066e6021f0e82d9574a989dc4af029e3c3a0b116dff9d",
+  "product_evidence_digest": "c7ac33d1d82588dfd43066e6021f0e82d9574a989dc4af029e3c3a0b116dff9d",
+  "product_evidence_head_sha": "1eb06b40ebd13e24c50ba29d03bcad3c7556ce14",
   "schema_version": 4,
+  "scoped_changed_paths": [
+    ".github/workflows/native-ime-contract.yml",
+    ".github/workflows/release-preflight.yml",
+    ".github/workflows/test-and-build.yml",
+    "scripts/test_scoped_ci_contract.py"
+  ],
+  "scoped_results": [
+    {
+      "command": [
+        "python3",
+        "scripts/test_native_ime_contract_ci.py"
+      ],
+      "exit_code": 0,
+      "finished_at": "2026-12-03T03:57:39Z",
+      "name": "scoped:scripts/test_native_ime_contract_ci.py",
+      "started_at": "2026-12-03T03:57:39Z"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/test_coverage_ci_storage.py"
+      ],
+      "exit_code": 0,
+      "finished_at": "2026-12-03T03:57:40Z",
+      "name": "scoped:scripts/test_coverage_ci_storage.py",
+      "started_at": "2026-12-03T03:57:39Z"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/test_pr_ci_full_gate.py"
+      ],
+      "exit_code": 0,
+      "finished_at": "2026-12-03T03:57:40Z",
+      "name": "scoped:scripts/test_pr_ci_full_gate.py",
+      "started_at": "2026-12-03T03:57:40Z"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/test_scoped_ci_contract.py"
+      ],
+      "exit_code": 0,
+      "finished_at": "2026-12-03T03:57:41Z",
+      "name": "scoped:scripts/test_scoped_ci_contract.py",
+      "started_at": "2026-12-03T03:57:40Z"
+    }
+  ],
+  "scoped_targets": [
+    "scripts/test_native_ime_contract_ci.py",
+    "scripts/test_coverage_ci_storage.py",
+    "scripts/test_pr_ci_full_gate.py",
+    "scripts/test_scoped_ci_contract.py"
+  ],
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
     ".agent/workflows/impl-release.md": "c8d3d9170babd4e99447cb5dd5857011da0fd573060c54c6d811efb6b9c752af",
@@ -155,23 +211,23 @@
     ".githooks/pre-push": "72a68e27096b83555cc403ad867bb729ff1f72d1926c34c6fa0224d988052edb",
     ".github/workflows/coverage-performance-probe.yml": "e24fd26021fbcbecae9603c98c68a4a024966cf6a3ccc5a26991f97a94a6e037",
     ".github/workflows/metadata-attestation-admission.yml": "7c2ec6818b0f47fad90a1cb093d4f33bac75b6d930c822fe300d48fa6dea8db8",
-    ".github/workflows/native-ime-contract.yml": "28c51788f0ae22bb90f530200236330e4a5f777071ab11c625559e0eea657604",
-    ".github/workflows/release-preflight.yml": "53906beaab7bdc78e4f8350ddcde10f22681f8cacfb4338d0a57d5cd77b5bb3e",
+    ".github/workflows/native-ime-contract.yml": "1932f6e2db41c8a2b2274ed944105391bcf38b9af18a3d921f54b683f5e2006b",
+    ".github/workflows/release-preflight.yml": "c075a5f61f5a4fddf2b3262568f97f1b0bf62a96c00eaa10faf59810a4b898f6",
     ".github/workflows/release-publish-retry.yml": "600b3d85779454eeeb497252bb62fe9068237eb27f4bfd03c1dcce4ef745a247",
     ".github/workflows/release.yml": "f1cddffb4ef70c54471be6d50524130eb374edd298314820789ca1474426918d",
-    ".github/workflows/test-and-build.yml": "ce4513f3e7418a54387c2bf591a2328e15ff13d95cc7ae5b7691c0929d72327d",
+    ".github/workflows/test-and-build.yml": "5933c19769054fe911221ca4f4e6b322f2c7d88e973c03f6d70c0a3e0c2fe46e",
     ".gitignore": "440a266fb1dbfbca8169dc327a881c00a1c32167776c5389f15cc2aedc4630c4",
     ".markdownlint.json": "51a6fa5030885d86cf50064eac9e2e8d799a2acdde4907405e815a705072563a",
     ".serena/.gitignore": "21d5dcb497df8b257d94919bdadcfe75b75d085d0f7b77ac2d8a813a9ca6e758",
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "4ff46dfc610e31434e8cb79cd72cbcc8f5af7ded657a675321fecd5f1fde8d5d",
+    "CHANGELOG.md": "004a581f36ab984eff5a0cb6c8a627c992537653d39ecddb3b50819a19d8e96f",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "29d223016b963d357fdaa75d16a09060a4c7f48e04cc90911aa2def1efa71e01",
-    "Cargo.toml": "088ae9c7086d8ca4dd5404a4f30cd4f8eef453066660c7819b9a3344b5acad70",
+    "Cargo.lock": "42b52ed30331b4484438772478235607173c1c9b354c2f344e3d76d0427fe18d",
+    "Cargo.toml": "4c1635559762165ddedb907e8b95f521b4b12b7fdc244c44c6b0cc8da07da6f6",
     "Justfile": "c391361b10bb2ec296ceff6a842b20d2d09e2439ea0b73564a39e9d5aa157ff9",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
     "README.md": "8b45e9ad68fbc6737abe4c08083bb6dd60a1ef069c06f3b9385a7547175e0878",
@@ -3867,7 +3923,7 @@
     "scripts/release/cleanup-release-branches.py": "62a48aa9602c4f35e87c7c7c8ab145aa78e5368c5123ca2034072169537f00c9",
     "scripts/release/metadata_attestation.py": "43d4aadba66c63a0f2b0c95815466c63e1d806519204357cff8b40f81af372f5",
     "scripts/release/metadata_evidence.py": "ae4d99625cf8974abbd181bbd39c4c8da4234627d46f1178ad43e9e11e957d21",
-    "scripts/release/metadata_pipeline.py": "f1831fee8e37ec6d32681fbfb1d9479bbd032260706bb381c22f760b38dd914e",
+    "scripts/release/metadata_pipeline.py": "944ec9da7a4fc858e0429f2c55ea2d4e38b7240146c93214649e98fe6fd7db4e",
     "scripts/release/native_candidate_artifacts.py": "e608839ff4493b268ea23c278387f384238ea1f955d54d7f0f229fb603a3cdf6",
     "scripts/release/package-native-ime-tools.py": "a4d1bad8b77d9bd174cb44c417025396a42b7cb2da0310116ad6a7b96291a15a",
     "scripts/release/publish-crates.sh": "c3ba7f7b4773241398def4420ca6078f2a146d1293c7847795ac343048bef5ac",
@@ -3933,7 +3989,7 @@
     "scripts/test_kuc_guardrails.py": "1e5979a7b8a2b4fd9e5d97cd0ec3d11bed7b90eae3fcfcdafb91af152d3d88bc",
     "scripts/test_metadata_attestation.py": "c20911ce1a1ecc97b5d6633013b888ecc65295654de262b980e5ffe7ba1a854a",
     "scripts/test_metadata_evidence.py": "5c7def556f4e5f3ba0461dbf7455183a819f4824ff60c2b0d4af0187037fd741",
-    "scripts/test_metadata_pipeline.py": "d02ef34a36fac1cfeac74bdf73e452619e11e18a8fbc4dcad392f4e5a7fb96ae",
+    "scripts/test_metadata_pipeline.py": "171f803ae5f6b4d7d295d02f79168c3c5a0213ff2759019b96fa432c68465015",
     "scripts/test_native_candidate_artifacts.py": "fe1ea549da2b6564284479565fba6d6fd7e5949b1b7198777a6a46278e3eebbf",
     "scripts/test_native_ime_contract_ci.py": "f0c9e1d29a1a5bff5ea3428d545b16ebf3dda57a5801b8822426ac09a93a8baa",
     "scripts/test_next_storybook_page_change.py": "3f7d872e2e4afe3fa783492168be0776907c21c598591f23d17b79e6d26680ff",
@@ -3947,7 +4003,7 @@
     "scripts/test_release_validation_scope.py": "8f0d3a4b62ec13f08b656dc309bc5cb3240f3f452ee52eff8e4f6c451d10f4d2",
     "scripts/test_review_admission_wait.py": "34467e719df4346e8871cd1d671d9110efd69d547f47549ff4896b24ab61ceae",
     "scripts/test_scope_receipt.py": "c461d8b59434991557b8b084390efde59d6d593219a22225ae057f0810dac8dc",
-    "scripts/test_scoped_ci_contract.py": "24e2901043a1156af5a84dcbb9e226123fc585d37502dc4f1d163af664b0a9cf",
+    "scripts/test_scoped_ci_contract.py": "dcadc36c2eb740b54b0e097c89c6c4a4b4bd4a1a7ea2a6f50e82d0b88df5a0da",
     "scripts/test_storybook_compute_audit.py": "b647999c08415af61f5435807b3369740f40c0c0a6d041693e51102ee98c9db5",
     "scripts/test_storybook_interaction_pending_only.py": "ae463ef211c36ea7e428488d75e5a52657138583f801fd50e9981268f204ffb2",
     "scripts/test_storybook_manifest_interaction_smoke.py": "961157dc5c0858048304001098dce47a919d902036d227984e299ea756dab100",
@@ -3982,7 +4038,7 @@
     "storybook/src/requirements.rs": "78ee99d43b521bc65b811e6c5d0fa80990018062b220b5764454516778b6c57c",
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
-  "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "196a3fb8744528730403f3fc0b89dbbdf19a8d3f6d6628a864b15ae46d2d533c",
+  "verification_mode": "scoped-non-product",
+  "workflow_source_audit_fingerprint": "e3a447e5b697ccc47884cb2ed85fd47b9a1973533730d7ac8b463ba39d518aed",
   "worktree_clean": true
 }
