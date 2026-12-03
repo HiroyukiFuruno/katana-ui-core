@@ -108,8 +108,8 @@ class FullPrCiGateTest(unittest.TestCase):
         scoped = preflight.split("  scoped-preflight:\n", 1)[1].split("  metadata-scope-accepted:\n", 1)[0]
         full = preflight.split("  full-preflight:\n", 1)[1].split("  native-tools-candidate:\n", 1)[0]
         native = preflight.split("  native-tools-candidate:\n", 1)[1].split("  scoped-preflight:\n", 1)[0]
-        self.assertIn("verification_state.py verify --full-gate --metadata-scope", scoped)
-        self.assertIn("verification_state.py verify --full-gate --metadata-scope", native)
+        self.assertIn("scripts/release/assert-full-gate-admission.py --metadata-scope", scoped)
+        self.assertIn("scripts/release/assert-full-gate-admission.py --metadata-scope", native)
         self.assertIn('Metadata-scoped release verification awaits Ready for review; Draft is not accepted.', scoped)
         self.assertIn('Metadata-scoped release verification awaits Ready for review; Draft is not accepted.', native)
         self.assertIn('shell: bash', native)

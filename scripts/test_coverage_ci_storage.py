@@ -41,12 +41,13 @@ class CoverageCiStorageTests(unittest.TestCase):
             ), patch.object(
                 ADMISSION.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
             ) as run:
-                self.assertEqual(ADMISSION.main(), 0)
+                self.assertEqual(ADMISSION.main(["--metadata-scope"]), 0)
         command = run.call_args.args[0]
         child_environment = run.call_args.kwargs["env"]
         self.assertEqual(command[command.index("--repository") + 1], "owner/repository")
         self.assertEqual(command[command.index("--pr-number") + 1], "182")
         self.assertEqual(command[command.index("--expected-pr-head") + 1], source_sha)
+        self.assertIn("--metadata-scope", command)
         self.assertEqual(child_environment["GITHUB_SHA"], source_sha)
 
     def test_full_gate_admission_preserves_synthetic_merge_checkout_sha(self) -> None:
@@ -58,6 +59,43 @@ class CoverageCiStorageTests(unittest.TestCase):
             ADMISSION.verification_environment(source_sha, synthetic_merge_sha, environment),
             environment,
         )
+
+    def test_wrapper_environment_rebinds_github_sha_for_child_verification_process(self) -> None:
+        source_sha = "a" * 40
+        synthetic_merge_sha = "b" * 40
+        verification_module = str(REPO / "scripts" / "release")
+        code = (
+            "from verification_state import checkout_matches; "
+            "import os; "
+            f"print(checkout_matches('{source_sha}', '{source_sha}', os.environ))"
+        )
+        base_environment = {
+            **os.environ,
+            "GITHUB_ACTIONS": "true",
+            "GITHUB_SHA": synthetic_merge_sha,
+            "PYTHONPATH": verification_module,
+        }
+
+        original = subprocess.run(
+            ["python3", "-c", code],
+            env=base_environment,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        child_environment = ADMISSION.verification_environment(
+            source_sha, source_sha, base_environment,
+        )
+        rebound = subprocess.run(
+            ["python3", "-c", code],
+            env=child_environment,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        self.assertEqual(original.stdout.strip(), "False")
+        self.assertEqual(rebound.stdout.strip(), "True")
 
     def test_full_gate_admission_rejects_checkout_unrelated_to_pr_identity(self) -> None:
         with self.assertRaisesRegex(ValueError, "does not match"):
