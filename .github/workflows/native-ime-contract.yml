@@ -243,8 +243,14 @@ jobs:
             release-metadata) : ;;
             *) exit 1 ;;
           esac
+      - name: Preserve release metadata full-gate admission
+        if: startsWith(github.head_ref, 'release/v') && needs.validation-scope.outputs.scope == 'release-metadata'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py --metadata-scope
+
       - name: Preserve release full-gate admission
-        if: startsWith(github.head_ref, 'release/v')
+        if: startsWith(github.head_ref, 'release/v') && needs.validation-scope.outputs.scope != 'release-metadata'
         env:
           GH_TOKEN: ${{ github.token }}
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py

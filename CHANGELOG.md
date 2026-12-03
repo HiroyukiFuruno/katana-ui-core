@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-03
+
+- メタデータ限定 CI の各 OS 検査で検証済み証跡を正しく再利用。
+
 ## [0.7.6] - 2026-12-03
 
 - メタデータ限定 CI で検証対象コミットの照合が失敗する問題を修正。
