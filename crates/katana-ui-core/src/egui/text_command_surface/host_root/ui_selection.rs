@@ -97,15 +97,8 @@ impl HostRootProcess {
         let surface = self.root.selection_surface();
         let state = &surface.state().text_area;
         let availability = SelectionAvailability::resolve(state, visible, provisional);
-        let snapshot = (availability == KucUiSelectionAvailability::FocusedEditable).then(|| {
-            KucUiSelectionSnapshot {
-                commit: super::selection_commit::SelectionCommit::committed(),
-                root: Arc::clone(&self.selection_identity),
-                document: Arc::from(state.value.as_str()),
-                document_identity: state.state_id.clone(),
-                state: surface.ui_selection(),
-            }
-        });
+        let snapshot = (availability == KucUiSelectionAvailability::FocusedEditable)
+            .then(|| selection_snapshot(&self.selection_identity, surface));
         KucUiSelectionObservation {
             frame_number: self
                 .selection_logical_frame
@@ -149,9 +142,34 @@ impl HostRootProcess {
     }
 }
 
+fn selection_snapshot(
+    root: &Arc<()>,
+    surface: &crate::text_surface::TextSurface,
+) -> KucUiSelectionSnapshot {
+    let state = &surface.state().text_area;
+    KucUiSelectionSnapshot {
+        commit: super::selection_commit::SelectionCommit::committed(),
+        root: Arc::clone(root),
+        document: Arc::from(state.value.as_str()),
+        document_identity: state.state_id.clone(),
+        state: surface.ui_selection(),
+    }
+}
+
 pub(crate) struct OrderedHistorySelection;
 
 impl OrderedHistorySelection {
+    pub(crate) fn capture(
+        root: &Arc<()>,
+        visible: bool,
+        surface: &crate::text_surface::TextSurface,
+    ) -> Option<KucUiSelectionSnapshot> {
+        let availability =
+            SelectionAvailability::resolve(&surface.state().text_area, visible, false);
+        (availability == KucUiSelectionAvailability::FocusedEditable)
+            .then(|| selection_snapshot(root, surface))
+    }
+
     pub(crate) fn apply(
         request: &KucUiSelectionRestoreRequest,
         root: &Arc<()>,

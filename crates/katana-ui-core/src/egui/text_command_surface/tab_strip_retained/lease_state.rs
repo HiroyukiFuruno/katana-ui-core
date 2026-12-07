@@ -207,6 +207,7 @@ impl TabStripRetainedState {
         lease: TabStripProjectionLease,
     ) -> Result<bool, TabStripRetainedError> {
         let (projection, port) = lease.into_parts();
+        let same_correlation = self.projection.correlation == projection.correlation;
         let overlay_tab_target = match &self.overlay {
             TabStripOverlayState::TabMenu { path, .. } => {
                 tab_target_for_path(&self.projection, path)
@@ -227,8 +228,9 @@ impl TabStripRetainedState {
             self.suspend_interaction()?;
         }
         self.inline_rename_consumed.retain(|target| {
-            group_rename_presentation_for_target(&projection, target)
-                .is_some_and(|popup| popup.request_inline_rename)
+            same_correlation
+                && group_rename_presentation_for_target(&projection, target)
+                    .is_some_and(|popup| popup.request_inline_rename)
         });
         if let Some(drag) = &self.group_drag {
             let valid = group_path_for_target(&projection, &drag.source)
@@ -244,12 +246,24 @@ impl TabStripRetainedState {
         self.active_reveal_pending = projection.scroll_presentation.request_active_reveal;
         self.projection = projection;
         self.port = port;
+        self.rebind_pending_rename_start();
         self.rebind_overlay(
             overlay_tab_target,
             overlay_group_target,
             overlay_has_rename_editor,
         );
         Ok(true)
+    }
+    fn rebind_pending_rename_start(&mut self) {
+        if let Some(mut pending) = self.pending_rename_start.take()
+            && let Some(port) = &self.port
+            && pending.correlation == self.projection.correlation
+            && group_rename_presentation_for_target(&self.projection, &pending.target)
+                .is_some_and(|popup| popup.request_inline_rename)
+        {
+            pending.port = port.clone();
+            self.pending_rename_start = Some(pending);
+        }
     }
     fn overlay_has_rename_editor(&self) -> bool {
         matches!(

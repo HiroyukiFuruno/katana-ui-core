@@ -78,6 +78,50 @@ fn assert_open_row(
 use crate::molecule::FileTreeItem;
 
 #[test]
+fn selection_replay_requires_a_distinct_enabled_pass() -> Result<(), String> {
+    let context = egui::Context::default();
+    let adapter =
+        EguiFileTreeAdapter::new("file-tree-replay-pass").map_err(|error| error.to_string())?;
+    let options = EguiFileTreeOptions::new(vec![FileTreeItem::new("readme", "README.md")])
+        .context_menu_items(vec![
+            crate::egui::context_menu::ContextMenuPresentationItem::action("open", "Open"),
+        ]);
+    let snapshot = FileTreeSnapshot::from_options(&options, &FileTreeState::default());
+    let event = EguiFileTreeEvent::ContextMenuSelected(EguiFileTreeContextMenuSelection {
+        row_id: "readme".to_owned(),
+        item_id: "open".to_owned(),
+    });
+    let mut passes = 0;
+    crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
+        passes += 1;
+        if passes == 1 {
+            adapter.record_current_pass_events(ui.ctx(), std::slice::from_ref(&event), &snapshot);
+            assert!(
+                adapter
+                    .take_valid_replay_events(ui, &snapshot, &options)
+                    .is_empty()
+            );
+            ui.ctx().request_discard("retry with disabled FileTree");
+        } else {
+            ui.add_enabled_ui(false, |ui| {
+                assert!(
+                    adapter
+                        .take_valid_replay_events(ui, &snapshot, &options)
+                        .is_empty()
+                );
+            });
+            assert!(
+                adapter
+                    .take_valid_replay_events(ui, &snapshot, &options)
+                    .is_empty()
+            );
+        }
+    });
+    assert_eq!(passes, 2);
+    Ok(())
+}
+
+#[test]
 fn command_without_an_open_row_cannot_emit_a_file_tree_selection() {
     let options = EguiFileTreeOptions::new(vec![FileTreeItem::new("readme", "README.md")]);
     let snapshot = FileTreeSnapshot::from_options(&options, &FileTreeState::default());

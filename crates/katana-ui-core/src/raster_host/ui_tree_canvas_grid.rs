@@ -24,48 +24,44 @@ impl UiTreeGridRenderer {
         if width == 0 || height == 0 {
             return;
         }
-        let grid_y = *y;
-        canvas.with_clip(x, grid_y, width, height, &mut |canvas| {
-            for cell in &node.props().grid.cells {
-                Self::draw_cell(
-                    canvas,
-                    text,
-                    cell,
-                    x,
-                    grid_y,
-                    node.props().grid.show_grid_lines,
-                    palette,
-                );
+        let viewport = PositionedRect {
+            x,
+            y: *y,
+            width,
+            height,
+        };
+        let grid = &node.props().grid;
+        let cells = grid.cells.iter().filter_map(|cell| {
+            let clipped = positioned_rect(cell.clipped_bounds, viewport.x, viewport.y)?;
+            (clipped.width != 0 && clipped.height != 0).then_some((cell, clipped))
+        });
+        viewport.clip(canvas, |canvas| {
+            for (cell, clipped) in cells.clone() {
+                Self::fill_cell(canvas, cell, clipped, palette);
+                Self::draw_cell_text(canvas, text, cell, clipped, viewport.x, viewport.y, palette);
             }
         });
+        canvas.with_aligned_grid_border_y(|canvas| {
+            viewport.clip(canvas, |canvas| {
+                for (cell, clipped) in cells.clone() {
+                    Self::draw_cell_borders(
+                        canvas,
+                        cell,
+                        clipped,
+                        viewport,
+                        grid.show_grid_lines,
+                        palette,
+                    );
+                }
+            });
+        });
         *y = y.saturating_add(height);
-    }
-
-    fn draw_cell(
-        canvas: &mut Canvas,
-        text: &TextRenderer,
-        cell: &UiGridCell,
-        origin_x: usize,
-        origin_y: usize,
-        show_grid_lines: bool,
-        palette: UiTreeCanvasPalette,
-    ) {
-        let Some(clipped) = positioned_rect(cell.clipped_bounds, origin_x, origin_y) else {
-            return;
-        };
-        if clipped.width == 0 || clipped.height == 0 {
-            return;
-        }
-        Self::fill_cell(canvas, cell, clipped, show_grid_lines, palette);
-        Self::draw_cell_text(canvas, text, cell, clipped, origin_x, origin_y, palette);
-        Self::draw_cell_borders(canvas, cell, clipped, origin_x, origin_y, palette);
     }
 
     fn fill_cell(
         canvas: &mut Canvas,
         cell: &UiGridCell,
         clipped: PositionedRect,
-        show_grid_lines: bool,
         palette: UiTreeCanvasPalette,
     ) {
         if let Some(fill) = parse_color(cell.appearance.fill_color.as_deref()) {
@@ -77,15 +73,6 @@ impl UiTreeGridRenderer {
                 clipped.width,
                 clipped.height,
                 palette.selection,
-            );
-        }
-        if show_grid_lines {
-            canvas.stroke_rect(
-                clipped.x,
-                clipped.y,
-                clipped.width,
-                clipped.height,
-                palette.muted_border,
             );
         }
     }
@@ -132,26 +119,29 @@ impl UiTreeGridRenderer {
         canvas: &mut Canvas,
         cell: &UiGridCell,
         clipped: PositionedRect,
-        origin_x: usize,
-        origin_y: usize,
+        viewport: PositionedRect,
+        show_grid_lines: bool,
         palette: UiTreeCanvasPalette,
     ) {
-        canvas.with_clip(
-            clipped.x,
-            clipped.y,
-            clipped.width,
-            clipped.height,
-            &mut |canvas| {
-                UiTreeGridBorderRenderer::draw_cell_borders(
-                    canvas,
-                    &cell.appearance.borders,
-                    cell.bounds,
-                    origin_x,
-                    origin_y,
-                    palette.muted_border,
-                );
-            },
-        );
+        if show_grid_lines {
+            canvas.stroke_rect(
+                clipped.x,
+                clipped.y,
+                clipped.width,
+                clipped.height,
+                palette.muted_border,
+            );
+        }
+        clipped.clip(canvas, |canvas| {
+            UiTreeGridBorderRenderer::draw_cell_borders(
+                canvas,
+                &cell.appearance.borders,
+                cell.bounds,
+                viewport.x,
+                viewport.y,
+                palette.muted_border,
+            );
+        });
     }
 }
 
@@ -161,6 +151,12 @@ struct PositionedRect {
     y: usize,
     width: usize,
     height: usize,
+}
+
+impl PositionedRect {
+    fn clip(self, canvas: &mut Canvas, mut draw: impl FnMut(&mut Canvas)) {
+        canvas.with_clip(self.x, self.y, self.width, self.height, &mut draw);
+    }
 }
 
 fn grid_viewport_extent(

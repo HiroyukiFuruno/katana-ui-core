@@ -133,8 +133,12 @@ fn render(
     cache_key: String,
 ) -> Result<UiSvgRaster, UiSvgRasterError> {
     let source = SvgPaintProcessor::apply_paint_policy(&request.icon, request.color);
-    let tree = usvg::Tree::from_str(&source, &usvg::Options::default())
-        .map_err(|error| UiSvgRasterError::InvalidSvg(error.to_string()))?;
+    let tree = usvg::Tree::from_str(
+        &source,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .map_err(|error| UiSvgRasterError::InvalidSvg(error.to_string()))?;
     let mut pixmap = Pixmap::new(request.width_px, request.height_px).ok_or(
         UiSvgRasterError::AllocationFailed {
             width_px: request.width_px,

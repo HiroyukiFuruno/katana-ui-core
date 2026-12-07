@@ -79,15 +79,7 @@ impl TextSurfaceInteraction {
         if !surface.state().text_area.focused || !accepts_text_input {
             return events;
         }
-        events.extend(keyboard_and_scroll(
-            ui,
-            response,
-            surface,
-            layout,
-            input_policy,
-            routing,
-        ));
-        events
+        keyboard_and_scroll(ui, response, surface, layout, input_policy, routing, events)
     }
 }
 
@@ -147,6 +139,7 @@ fn keyboard_and_scroll(
     layout: &TextSurfaceLayout,
     input_policy: &EguiTextSurfaceInputPolicy,
     routing: OrderedKeyboardRouting<'_>,
+    preceding_events: Vec<TextSurfaceEvent>,
 ) -> Vec<TextSurfaceEvent> {
     let mut events = apply_keyboard(
         ui,
@@ -155,6 +148,7 @@ fn keyboard_and_scroll(
         input_policy,
         routing.handler,
         routing.refresh,
+        preceding_events,
     );
     let scroll = ui.input(|input| input.smooth_scroll_delta());
     if scroll != egui::Vec2::ZERO && (response.hovered() || response.has_focus()) {

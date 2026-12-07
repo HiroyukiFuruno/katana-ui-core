@@ -9,6 +9,8 @@ use super::{
 #[cfg(test)]
 #[path = "file_tree_adapter_tests.rs"]
 mod file_tree_adapter_tests;
+#[path = "file_tree_replay.rs"]
+mod file_tree_replay;
 
 const ROW_LABEL_INSET_PX: f32 = 8.0;
 const ROW_DEPTH_INDENT_PX: f32 = 16.0;
@@ -26,8 +28,9 @@ impl EguiFileTreeAdapter {
     pub fn new(
         id_source: impl std::hash::Hash + std::fmt::Debug,
     ) -> Result<Self, ContextMenuAdapterError> {
+        let id = egui::Id::unique(id_source);
         Ok(Self {
-            id: egui::Id::unique(id_source),
+            id,
             tree_state: FileTreeState::default(),
             open_context_menu: None,
             menu: EguiContextMenuAdapter::new(PlatformTextRasterConfig::default())?,
@@ -52,7 +55,13 @@ impl EguiFileTreeAdapter {
             row_height,
             focused_row_id.as_deref(),
         );
-        self.show_menu(ui, options, &snapshot)
+        let replayed = self.take_valid_replay_events(ui, &snapshot, options);
+        let mut output = self.show_menu(ui, options, &snapshot)?;
+        let mut events = replayed;
+        events.append(&mut output.events);
+        self.record_current_pass_events(ui.ctx(), &events, &snapshot);
+        output.events = events;
+        Ok(output)
     }
 
     fn drop_stale_menu(&mut self, snapshot: &FileTreeSnapshot) {

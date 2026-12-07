@@ -13,7 +13,13 @@ pub(super) struct QueryHistoryInput {
 }
 
 impl OrderedKeyboardInput for QueryHistoryInput {
-    fn before(&mut self, surface: &mut TextSurface, event: &egui::Event, _: usize) -> bool {
+    fn before(
+        &mut self,
+        surface: &mut TextSurface,
+        event: &egui::Event,
+        _: usize,
+        _: &[TextSurfaceEvent],
+    ) -> bool {
         if self.ime_active {
             return false;
         }

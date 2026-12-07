@@ -111,6 +111,93 @@ fn enabled_secondary_pointer_dispatches_its_row_selection_once() -> Result<(), S
 }
 
 #[test]
+fn discarded_context_menu_input_replays_directory_selection_on_final_pass() -> Result<(), String> {
+    for (discard, retained_row, retained_item) in [
+        (false, true, true),
+        (true, true, true),
+        (true, false, true),
+        (true, true, false),
+    ] {
+        assert_directory_selection_across_discard(discard, retained_row, retained_item, None)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn discarded_selection_cannot_replay_a_section_or_divider() -> Result<(), String> {
+    use katana_ui_core::render_model::UiContextMenuItemKind;
+    for kind in [
+        UiContextMenuItemKind::Section,
+        UiContextMenuItemKind::Divider,
+    ] {
+        assert_directory_selection_across_discard(true, true, true, Some(kind))?;
+    }
+    Ok(())
+}
+
+fn assert_directory_selection_across_discard(
+    discard: bool,
+    retained_row: bool,
+    retained_item: bool,
+    replacement_kind: Option<katana_ui_core::render_model::UiContextMenuItemKind>,
+) -> Result<(), String> {
+    let context = egui::Context::default();
+    let mut adapter = EguiFileTreeAdapter::new("file-tree-discard-selection")
+        .map_err(|error| error.to_string())?;
+    let options = EguiFileTreeOptions::new(vec![FileTreeItem::new(
+        "target",
+        "opaque-directory/target.md",
+    )])
+    .context_menu_items(vec![
+        ContextMenuPresentationItem::action("open", "Open"),
+        ContextMenuPresentationItem::action("delete", "Delete"),
+    ]);
+
+    let point = tree_row_point(&context, &mut adapter, &options)?;
+    secondary_gesture(&context, &mut adapter, &options, point, false)?;
+    let _ = frame(
+        &context,
+        &mut adapter,
+        &options,
+        vec![pressed_key(egui::Key::ArrowDown)],
+        false,
+        false,
+    )?;
+
+    let mut final_options = options.clone();
+    if !retained_row {
+        final_options.items.clear();
+    }
+    if !retained_item {
+        final_options.context_menu_items.pop();
+    }
+    if let Some(kind) = replacement_kind {
+        final_options.context_menu_items[1].kind = kind;
+    }
+    let enter = vec![pressed_key(egui::Key::Enter)];
+    let final_pass = if discard {
+        let (discarded_pass, final_pass) =
+            discarded_frame(&context, &mut adapter, &options, &final_options, enter)?;
+        assert_eq!(
+            discarded_pass.events,
+            selection_with_item("opaque-directory", "delete")
+        );
+        final_pass
+    } else {
+        frame(&context, &mut adapter, &options, enter, false, false)?.0
+    };
+    let expected = if retained_row && retained_item && replacement_kind.is_none() {
+        selection_with_item("opaque-directory", "delete")
+    } else {
+        Vec::new()
+    };
+    assert_eq!(final_pass.events, expected);
+    let (following, _, _) = frame(&context, &mut adapter, &options, Vec::new(), false, false)?;
+    assert!(following.events.is_empty());
+    Ok(())
+}
+
+#[test]
 fn disabled_parent_defers_an_existing_menu_selection_until_reenabled() -> Result<(), String> {
     let context = egui::Context::default();
     let mut adapter = EguiFileTreeAdapter::new("file-tree-disabled-open-menu")
@@ -251,10 +338,14 @@ fn assert_context_selection(
 }
 
 fn selection(row_id: &str) -> Vec<EguiFileTreeEvent> {
+    selection_with_item(row_id, "inspect")
+}
+
+fn selection_with_item(row_id: &str, item_id: &str) -> Vec<EguiFileTreeEvent> {
     vec![EguiFileTreeEvent::ContextMenuSelected(
         EguiFileTreeContextMenuSelection {
             row_id: row_id.to_owned(),
-            item_id: "inspect".to_owned(),
+            item_id: item_id.to_owned(),
         },
     )]
 }
@@ -456,6 +547,38 @@ fn disabled_frame(
     });
     full_output.textures_delta.clear();
     output
+}
+
+fn discarded_frame(
+    context: &egui::Context,
+    adapter: &mut EguiFileTreeAdapter,
+    options: &EguiFileTreeOptions,
+    final_options: &EguiFileTreeOptions,
+    events: Vec<egui::Event>,
+) -> Result<(EguiFileTreeOutput, EguiFileTreeOutput), String> {
+    let mut outputs = Vec::new();
+    let mut pass = 0;
+    let mut full_output = context.run_ui(raw_input(events), |ui| {
+        let projection = if pass == 0 { options } else { final_options };
+        outputs.push(
+            adapter
+                .show(ui, projection)
+                .map_err(|error| error.to_string()),
+        );
+        if pass == 0 {
+            ui.ctx().request_discard("replay file tree selection");
+        }
+        pass += 1;
+    });
+    full_output.textures_delta.clear();
+    if pass != 2 {
+        return Err(format!("expected a discard retry, got {pass} passes"));
+    }
+    let mut outputs = outputs.into_iter();
+    Ok((
+        outputs.next().ok_or("missing discarded pass")??,
+        outputs.next().ok_or("missing final pass")??,
+    ))
 }
 
 fn clipped_frame(
