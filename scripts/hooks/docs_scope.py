@@ -5,14 +5,36 @@ from __future__ import annotations
 
 import argparse
 import re
+import posixpath
 import subprocess
 import sys
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 
-# README is public prose; other documents may be inputs to release or product checks.
-ALLOWED = frozenset({"README.md", "README.ja.md"})
+# Keep in sync with the trusted standalone CI validation_scope classifier.
+ROOT_DOCS = frozenset({"README.md", "README.ja.md", "CONTRIBUTING.md", "CONTRIBUTING.ja.md", "AGENTS.md"})
+PROSE_DOCS = frozenset({
+    "docs/guide.md", "docs/directory-structure.md", "docs/selection-dialogs.md",
+    "docs/ui-selection-snapshots.md", "docs/context-menu-enabled-resolver.md",
+    "docs/live-unicode-observation.md", "docs/tab-strip-host-proposals.md",
+    "docs/tab-strip-and-query-policies.md", "openspec/changes/README.md", "openspec/specs/README.md",
+})
+OPENSPEC_DOC = re.compile(
+    r"openspec/(?:specs/[A-Za-z0-9_-]+/spec\.md|"
+    r"changes/(?:archive/)?[A-Za-z0-9_-]+/(?:proposal\.md|design\.md|tasks\.md|specs/[A-Za-z0-9_-]+/spec\.md))"
+)
+PUBLIC_GUIDANCE = frozenset({
+    "README.md", "docs/selection-dialogs.md", "docs/ui-selection-snapshots.md",
+    "docs/live-unicode-observation.md", "docs/tab-strip-host-proposals.md",
+    "docs/context-menu-enabled-resolver.md",
+})
+OFFICIAL_WEBSITE = "https://katana-series.katana-projects.org/series/ui-core/"
+FORBIDDEN_CONSUMER = re.compile(r"katana-(?!(?:ui-core|ui-widget|widget-parity-backlog)(?a:\b))[a-z][a-z0-9-]*|(?:\.\./|github\.com/[^/\s]+/)katana(?![a-z0-9_-])|\b(?:KCU|KLE|KDV|KRR|KML|KCF|KDR)\b", re.I)
+
+
+def documentation_path(path: str) -> bool:
+    return path in ROOT_DOCS or path in PROSE_DOCS or OPENSPEC_DOC.fullmatch(path) is not None
 OID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 REGULAR = b"100644"
 
@@ -38,7 +60,7 @@ def changes(*args: str) -> list[str] | None:
     for meta, name in zip(rows[::2], rows[1::2], strict=True):
         old, new, _, _, status = meta.removeprefix(b":").split()
         path = name.decode("utf-8")
-        if path not in ALLOWED or new != REGULAR:
+        if not documentation_path(path) or new != REGULAR:
             return None
         if not ((status == b"M" and old == REGULAR) or (status == b"A" and old == b"000000")):
             return None
@@ -85,6 +107,8 @@ def validate_content(path: str, body: bytes, tree: str) -> None:
     text = body.decode("utf-8")
     if "\0" in text or not text.endswith("\n"):
         raise ValueError(f"{path}: invalid text or missing final newline")
+    if path in PUBLIC_GUIDANCE and FORBIDDEN_CONSUMER.search(text.replace(OFFICIAL_WEBSITE, "")):
+        raise ValueError(f"{path}: public guidance exposes an external consumer name")
     # Ignore fenced and inline code before checking Markdown/HTML links.
     text = re.sub(r"(?ms)^\s*(?:```|~~~)[^\n]*\n.*?^\s*(?:```|~~~)\s*$", "", text)
     text = re.sub(r"`[^`\n]*`", "", text)
@@ -103,10 +127,11 @@ def validate_content(path: str, body: bytes, tree: str) -> None:
             continue
         if url.scheme or url.netloc or not url.path:
             raise ValueError(f"{path}: unsupported link {target}")
-        dest = PurePosixPath(path).parent / unquote(url.path)
-        if dest.is_absolute() or ".." in dest.parts:
+        raw_dest = PurePosixPath(path).parent / unquote(url.path)
+        normalized = posixpath.normpath(str(raw_dest))
+        if raw_dest.is_absolute() or normalized == ".." or normalized.startswith("../"):
             raise ValueError(f"{path}: invalid local link {target}")
-        git("cat-file", "-e", f"{tree}:{dest}")
+        git("cat-file", "-e", f"{tree}:{normalized}")
 
 
 def validate(paths: list[str], tree: str) -> None:

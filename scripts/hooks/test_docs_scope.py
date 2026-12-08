@@ -56,13 +56,36 @@ class DocumentationScopeTests(unittest.TestCase):
         self.assertNotEqual(self.run_scope("validate", "--staged").returncode, 0)
 
     def test_mixed_and_tooling(self):
-        for name in ["source.rs", ".githooks/pre-commit", "docs/release.md", "AGENTS.md", "Cargo.lock"]:
+        for name in ["source.rs", ".githooks/pre-commit", "docs/release.md", "openspec/config.yaml", "Cargo.lock"]:
             with self.subTest(path=name):
                 self.git("reset", "--hard", self.base)
                 self.write("README.md", "# changed\n")
                 self.write(name, "changed\n")
                 self.git("add", "-A")
                 self.assertEqual(self.classify("--staged"), "full")
+
+    def test_vetted_prose_rules_and_local_links(self):
+        for name in ("docs/guide.md", "AGENTS.md", "openspec/changes/example/tasks.md", "openspec/specs/example/spec.md"):
+            with self.subTest(path=name):
+                self.git("reset", "--hard", self.base)
+                self.write(name, "# Documentation\n")
+                self.git("add", "-A")
+                self.assertEqual(self.classify("--staged"), "documentation")
+                self.assertEqual(self.run_scope("validate", "--staged").returncode, 0)
+        self.git("reset", "--hard", self.base)
+        self.write("docs/guide.md", "[License](../LICENSE)\n")
+        self.git("add", "-A")
+        self.assertEqual(self.run_scope("validate", "--staged").returncode, 0)
+        self.write("docs/guide.md", "[Outside](../../LICENSE)\n")
+        self.git("add", "-A")
+        self.assertNotEqual(self.run_scope("validate", "--staged").returncode, 0)
+        self.git("reset", "--hard", self.base)
+        self.write("README.md", "[Official](https://katana-series.katana-projects.org/series/ui-core/)\n")
+        self.git("add", "-A")
+        self.assertEqual(self.run_scope("validate", "--staged").returncode, 0)
+        self.write("README.md", "External consumer katana-chat-ui\n")
+        self.git("add", "-A")
+        self.assertNotEqual(self.run_scope("validate", "--staged").returncode, 0)
 
     def test_deletion_rename_mode_and_empty(self):
         self.assertEqual(self.classify("--staged"), "full")

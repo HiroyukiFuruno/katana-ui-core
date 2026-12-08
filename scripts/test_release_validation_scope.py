@@ -109,8 +109,8 @@ class ValidationScopeTests(unittest.TestCase):
         self.commit("alter cargo recipe")
         self.assertEqual(scope(self.repo, self.base, self.head()), "full")
 
-    def test_readme_only_changes_are_documentation_scope(self) -> None:
-        for path in ("README.md", "README.ja.md"):
+    def test_vetted_prose_and_rule_only_changes_are_documentation_scope(self) -> None:
+        for path in ("README.md", "README.ja.md", "docs/guide.md", "docs/directory-structure.md", "AGENTS.md", "openspec/changes/example/tasks.md", "openspec/specs/example/spec.md"):
             with self.subTest(path=path):
                 self.write(path, "documentation\n")
                 self.commit(path)
@@ -123,7 +123,7 @@ class ValidationScopeTests(unittest.TestCase):
         self.assertEqual(scope(self.repo, self.base, self.head()), "full")
 
     def test_policy_and_documentation_metadata_require_full(self) -> None:
-        for path in ("docs/guide.json", "openspec/change.yaml", ".codex/rules.md", ".agents/rules.md", "AGENTS.md", "docs/guide.md", "openspec/rules.md"):
+        for path in ("docs/guide.json", "openspec/change.yaml", ".codex/rules.md", ".agents/rules.md", "docs/quality-gates.md", "docs/release.md", "openspec/rules.md"):
             with self.subTest(path=path):
                 self.write(path, "documentation\n")
                 self.commit(path)
