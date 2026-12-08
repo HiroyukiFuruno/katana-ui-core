@@ -5,6 +5,11 @@ use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
 use katana_ui_core::render_model::{UiGridCell, UiNode, UiRect};
 
+#[path = "ui_tree_canvas_grid_lines.rs"]
+mod grid_lines;
+
+use grid_lines::GridLines;
+
 const CELL_TEXT_INSET_PX: usize = 3;
 const DEFAULT_TEXT_SIZE_PX: f32 = 14.0;
 
@@ -43,15 +48,15 @@ impl UiTreeGridRenderer {
         });
         canvas.with_aligned_grid_border_y(|canvas| {
             viewport.clip(canvas, |canvas| {
+                if grid.show_grid_lines {
+                    let bounds = cells.clone().map(|(_, clipped)| clipped);
+                    let lines = GridLines::new(canvas, bounds.clone());
+                    for clipped in bounds {
+                        lines.draw_cell(canvas, clipped, palette.muted_border);
+                    }
+                }
                 for (cell, clipped) in cells.clone() {
-                    Self::draw_cell_borders(
-                        canvas,
-                        cell,
-                        clipped,
-                        viewport,
-                        grid.show_grid_lines,
-                        palette,
-                    );
+                    Self::draw_cell_borders(canvas, cell, clipped, viewport, palette);
                 }
             });
         });
@@ -120,18 +125,8 @@ impl UiTreeGridRenderer {
         cell: &UiGridCell,
         clipped: PositionedRect,
         viewport: PositionedRect,
-        show_grid_lines: bool,
         palette: UiTreeCanvasPalette,
     ) {
-        if show_grid_lines {
-            canvas.stroke_rect(
-                clipped.x,
-                clipped.y,
-                clipped.width,
-                clipped.height,
-                palette.muted_border,
-            );
-        }
         clipped.clip(canvas, |canvas| {
             UiTreeGridBorderRenderer::draw_cell_borders(
                 canvas,

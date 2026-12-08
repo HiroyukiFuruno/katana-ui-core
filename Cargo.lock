@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "katana-ui-core"
-version = "0.7.9"
+version = "0.7.10"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -2134,7 +2134,7 @@ dependencies = [
 
 [[package]]
 name = "katana-ui-core-native-ime-evidence"
-version = "0.7.9"
+version = "0.7.10"
 dependencies = [
  "egui",
  "egui-winit",
@@ -2149,7 +2149,7 @@ dependencies = [
 
 [[package]]
 name = "katana-ui-core-storybook"
-version = "0.7.9"
+version = "0.7.10"
 dependencies = [
  "eframe",
  "egui",

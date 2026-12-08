@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-08
+
+### Fixed
+
+- Raster host の Grid で、隣接行の通常の横罫線を1論理ピクセルに揃える。 (#212)
+
 ## [0.7.9] - 2026-12-08
 
 ### Fixed
