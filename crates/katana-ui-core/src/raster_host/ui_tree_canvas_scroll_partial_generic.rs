@@ -58,6 +58,16 @@ fn render_node_to_temp(
         phase,
         palette.background,
     );
+    if node.kind() == katana_ui_core::render_model::UiNodeKind::Grid {
+        /* WHY: 最終描画先の親clipを、一時Canvasの罫線描画座標へ写す。 */
+        let source = temp.fractional_to_physical_y(source_y);
+        let destination = canvas.to_physical_y(area.y);
+        temp.grid_parent_clip_bottom = canvas.clip.map(|clip| {
+            clip.bottom()
+                .saturating_add(source)
+                .saturating_sub(destination)
+        });
+    }
     let mut temp_y = 0;
     renderer.render_node(
         &mut temp,

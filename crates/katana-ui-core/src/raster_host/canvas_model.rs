@@ -23,6 +23,7 @@ pub struct Canvas {
     pub(super) pending_text_selection_separator: String,
     pub(super) pending_text_selection_separator_is_auto: bool,
     pub(super) physical_y_offset: usize,
+    pub(super) grid_parent_clip_bottom: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

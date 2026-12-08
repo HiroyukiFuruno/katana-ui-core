@@ -2,6 +2,22 @@ use super::canvas_clip::CanvasClip;
 use super::canvas_model::Canvas;
 
 impl Canvas {
+    pub(super) fn grid_bottom_border_y(&self, y: usize) -> usize {
+        let bottom = self
+            .clip
+            .map(|clip| clip.bottom())
+            .into_iter()
+            .chain(self.grid_parent_clip_bottom)
+            .min();
+        let start = self.unclipped_physical_y(y);
+        let end = self.unclipped_physical_y(y.saturating_add(1));
+        if bottom.is_some_and(|limit| start < limit && limit < end) {
+            y.saturating_sub(1)
+        } else {
+            y
+        }
+    }
+
     pub(super) fn with_aligned_grid_border_y(&mut self, draw: impl FnOnce(&mut Self)) {
         let scale = self.scale_factor();
         let previous_offset = self.physical_y_offset;

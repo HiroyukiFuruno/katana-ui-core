@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-12-09
+
+### Fixed
+
+- Raster host の Grid で、端数スクロール時に親クリップの下端で罫線が欠ける問題を修正。 (#214)
+- Grid の隣接列の共有縦罫線を1論理ピクセルに揃える。 (#215)
+- 動画書き出しの子プロセスが無出力で失敗した際に終了状態を表示する。
+
+### Changed
+
+- README に公式製品ページへのリンクを追加。 (#216)
+- 推移的依存を互換範囲内で更新。
+
 ## [0.7.10] - 2026-12-08
 
 ### Fixed

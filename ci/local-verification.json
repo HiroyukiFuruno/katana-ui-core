@@ -1,7 +1,7 @@
 {
-  "actual_head_sha": "c63218e1683e0ffe8854067dac333dd3418c3911",
-  "configuration_digest": "abe7e03080f2a23cab058c82aba0e2ecb2a4d137aff8a50febb69a0a85317507",
-  "created_at": "2026-12-08T02:14:52Z",
+  "actual_head_sha": "a086d84fa261997d08327fa9a6945fbf126cd933",
+  "configuration_digest": "7e2b961e7b5d8101a61836ca1fd4ee9307a25f1199f4505850a7b5afcf123ab7",
+  "created_at": "2026-12-09T05:26:09Z",
   "documentation_digest": "fa1020a259642fc253042d9333493e70637ac50a51af4bbf0c43e6a52a220482",
   "documentation_results": [
     {
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-08T02:14:51Z",
+      "finished_at": "2026-12-09T05:26:07Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-08T02:14:47Z"
+      "started_at": "2026-12-09T05:26:04Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-08T02:14:51Z",
+      "finished_at": "2026-12-09T05:26:08Z",
       "name": "release-readiness",
-      "started_at": "2026-12-08T02:14:51Z"
+      "started_at": "2026-12-09T05:26:07Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-08T02:14:51Z",
+      "finished_at": "2026-12-09T05:26:08Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-08T02:14:51Z"
+      "started_at": "2026-12-09T05:26:08Z"
     }
   ],
   "documentation_targets": [
@@ -40,10 +40,10 @@
     "release-readiness",
     "root-plan-task-drift"
   ],
-  "environment_digest": "4aa983f78be3290180653fded3c2a1dcebf95185d76e4f37d8f2f9920dd6c049",
-  "input_digest": "cad955ade47cbb71c1b43cbe943dd42719f1b58b0dca20ce305f4cfb99188716",
-  "input_digest_after": "cad955ade47cbb71c1b43cbe943dd42719f1b58b0dca20ce305f4cfb99188716",
-  "input_digest_before": "cad955ade47cbb71c1b43cbe943dd42719f1b58b0dca20ce305f4cfb99188716",
+  "environment_digest": "4ebf53787341bca8853c2a61ea82621b2e4aef054cbfa25e5c3295c15a696bb6",
+  "input_digest": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
+  "input_digest_after": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
+  "input_digest_before": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
   "local_context": {
     "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
     "cargo_configuration": [],
@@ -85,11 +85,11 @@
       },
       "just": {
         "path": "/Users/hiroyuki_furuno/works/private/scripts/rust_auto_cleanup.py",
-        "sha256": "af8828011faba79cd84c43a7edce234985ada5d088fe901d0306bd0b2f0b1f35"
+        "sha256": "604863a77633f7984d317e467f7f20af56473384ad7d0c09a4cf41fab557f4d6"
       },
       "rtk": {
         "path": "/Users/hiroyuki_furuno/works/private/scripts/rtk-entrypoint.zsh",
-        "sha256": "897c0743d1e12322ab1d3a43948fb72fe9fd6b99f44c987ddb6e9f812b1ad095"
+        "sha256": "56ac54d38e69cd5698859bc2fc2657ad2ce711b056fa01570057b887a0d65117"
       },
       "rustc": {
         "path": "/Users/hiroyuki_furuno/.cargo/bin/rustup",
@@ -106,12 +106,12 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-08T02:14:47Z",
+      "finished_at": "2026-12-09T05:26:04Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-08T02:05:17Z"
+      "started_at": "2026-12-09T05:10:44Z"
     }
   ],
-  "product_digest": "70a2f09f19321e67be3e0bd2cb6b7ed70276db8e8cea2df44b313702e4606694",
+  "product_digest": "91c1f7cab5cf52ffc1438857cfd8b176e2d5a564b3348c4b7bf26e5646e671ba",
   "schema_version": 4,
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
@@ -151,30 +151,30 @@
     ".codex/workflows/impl-release.md": "2544f430546b4149666a22707981c247601510a67baa1b01d6aebbbb7c0656cf",
     ".gitattributes": "334c19b7b855b133c3b846dfe4c1449c5ff5b35aef6d75c082fa4f29af7a98b3",
     ".githooks/commit-msg": "1ca63c293408da9572f7d56d06ab94121a294dfa5460fef00645050cdd22f928",
-    ".githooks/pre-commit": "ba0678b0bda731001a8c2953047a4cb95cd5284e7d83219ae5ba42f620c21fca",
-    ".githooks/pre-push": "72a68e27096b83555cc403ad867bb729ff1f72d1926c34c6fa0224d988052edb",
+    ".githooks/pre-commit": "c39f7408a0f551c1daedd072dfda89b19fd963948d5facaf6e91ec9190c3f480",
+    ".githooks/pre-push": "56b2a99fbfbcd8b6c9f696cf6ebca4cb276c650157c15578ab86faf271ba69a0",
     ".github/workflows/coverage-performance-probe.yml": "d95205c159455dc7db3cae2eba44fcd257f9da07fed760d7c0cbe8c68c90df5b",
     ".github/workflows/metadata-attestation-admission.yml": "7c2ec6818b0f47fad90a1cb093d4f33bac75b6d930c822fe300d48fa6dea8db8",
-    ".github/workflows/native-ime-contract.yml": "273ddc9312969d5da131992f6e1549d3ac82569e723446f60cd11f5b67720858",
-    ".github/workflows/release-preflight.yml": "350afc9bbb49834927439b83026076210fd5e19d35ae86adee70aeaf0da403bb",
+    ".github/workflows/native-ime-contract.yml": "5b87c2decb6f26372a4c4fc6c01a79f9d73a2b7df321208dc811777cf1b7a246",
+    ".github/workflows/release-preflight.yml": "4cd699531cf60767e22ad87ea522ea6a333e66cf57cfa424754522bf2a336dcc",
     ".github/workflows/release-publish-retry.yml": "600b3d85779454eeeb497252bb62fe9068237eb27f4bfd03c1dcce4ef745a247",
     ".github/workflows/release.yml": "f1cddffb4ef70c54471be6d50524130eb374edd298314820789ca1474426918d",
-    ".github/workflows/test-and-build.yml": "77cdbfb94ce12ec177b745d73e9329dabe33c685cdb22be7e00af388c3beb9e3",
+    ".github/workflows/test-and-build.yml": "f5104b70172ab8842fedb42f8a644e3d238958a50183e9e0a7750214dcdd337f",
     ".gitignore": "440a266fb1dbfbca8169dc327a881c00a1c32167776c5389f15cc2aedc4630c4",
     ".markdownlint.json": "51a6fa5030885d86cf50064eac9e2e8d799a2acdde4907405e815a705072563a",
     ".serena/.gitignore": "21d5dcb497df8b257d94919bdadcfe75b75d085d0f7b77ac2d8a813a9ca6e758",
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "fe8ac5648eabb9c675de2a03e36d078027b4791635866fe1c01575cb07eaf762",
+    "CHANGELOG.md": "8aa3989143fa7ce152b3be6d8b704c220c82e141e966051dfa6018d418f27da1",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "46e2104ec783df3b7f6c12e2b5168a19804578315813acd95696ab4e7dca4a4a",
-    "Cargo.toml": "68abfc586470fb1612b7ee32e5b965f9a3979d6dc4f3436cfe0f5470867ff98d",
-    "Justfile": "919b1d846994ba3ee347c6c674028f3c4de51017d803f66889dce8bffd7a402c",
+    "Cargo.lock": "7cdf876e51f376ae9146787ab4a9a5f0a4a949ca1ce669acc69e917084dc56d7",
+    "Cargo.toml": "794544d538ae1cb8190cf76f51abe13af4206c5991672feebc843a918a3d2f93",
+    "Justfile": "1390a9c2013cbaccacc223fa17ffd4272803ec496e4257d40827b789aa2e55ed",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
-    "README.md": "8b45e9ad68fbc6737abe4c08083bb6dd60a1ef069c06f3b9385a7547175e0878",
+    "README.md": "6a2fd160ab804c23156ba5a98fcde3922356f5bfc3253bc4641a2face38e27cb",
     "assets/kuc-icon.png": "d851fad85de2e3ab95176091d4c44a1af963804a41033f05191b44b9eb891912",
     "cliff.toml": "b1d1680e3dc74d1cf50c4754485dd23425c8bd1abc8c13962637cc1b90d4a637",
     "clippy.toml": "66e6080565c3186f7d948d3efdeecc364bb7162a8a16cec9fb6d6b6f271920de",
@@ -1457,8 +1457,8 @@
     "crates/katana-ui-core/src/egui/motion_artifact_writer.rs": "786018875c251af3f9b12c18f868c8db375c9a1428e1147e304a34162afcae78",
     "crates/katana-ui-core/src/egui/motion_artifact_writer/constants.rs": "72d0abb6185aacad9d78e213dab994bf96fa35711afbd08e8a2151e04eba1538",
     "crates/katana-ui-core/src/egui/motion_artifact_writer/error.rs": "f3615bc4b5fd4a2416aa8c2d3711c77a0ae453ce52b77f3b26be818174adf5a8",
-    "crates/katana-ui-core/src/egui/motion_artifact_writer/fake_ffmpeg.rs": "1e5a9d73ce34a54007a7c3b72aadcb4be8bd3ec4d720ffd7ba4d8532564a534e",
-    "crates/katana-ui-core/src/egui/motion_artifact_writer/ffmpeg.rs": "eb499282120a3cd41452542901dcd9b49cb0fef58e875058a3e637b251293e13",
+    "crates/katana-ui-core/src/egui/motion_artifact_writer/fake_ffmpeg.rs": "9539f07d6c39bb49f156592677c388320e14d700da205bcbc4d51205d607c5a8",
+    "crates/katana-ui-core/src/egui/motion_artifact_writer/ffmpeg.rs": "10d6e8160abe6c63d62e89a6e6d092418bdeb319981f26897aae12ace74a6926",
     "crates/katana-ui-core/src/egui/motion_artifact_writer/process.rs": "751c7b8c9eb64e70ac01394143c10fa1eeca0091a0345d3a2209fc0fd8725438",
     "crates/katana-ui-core/src/egui/motion_artifact_writer/support.rs": "ee35bb3a4faee4252c687e17b0f9fe6c3cf3b1bdfb1c25a5ed47071b1dc2cfc2",
     "crates/katana-ui-core/src/egui/motion_artifact_writer/tests.rs": "24f05d014faeb775c06bf8a338a4a306d755239cf363e29d1bd8cd3122ab186f",
@@ -2462,10 +2462,10 @@
     "crates/katana-ui-core/src/raster_host/canvas_color.rs": "68ed4dc1926eeae4b77c266ee607f74396085517c2b715e5562525457c802a1e",
     "crates/katana-ui-core/src/raster_host/canvas_edge_contract_tests.rs": "d507752a5448d74263939dc4c0dcd162de4083f06660fa67ce5acbebc11b6ed2",
     "crates/katana-ui-core/src/raster_host/canvas_extensions_regression_tests.rs": "55b09a21b62f371c76ae8a5e23aca2cac144ca0c832a6d21d859100d90b9fc3d",
-    "crates/katana-ui-core/src/raster_host/canvas_factory.rs": "b0abbf3887d0925ee79e403196da42f4da85eda7af14e6ec9f74b4878536479c",
-    "crates/katana-ui-core/src/raster_host/canvas_fractional_y.rs": "c2c321de545fb833cf8874e30c038961b85a67bcc666c3a611edd903d2a68169",
+    "crates/katana-ui-core/src/raster_host/canvas_factory.rs": "0a002192e3e6eb32456b756c46c3fe7c3defda6c67841d503b64be7dc282dda3",
+    "crates/katana-ui-core/src/raster_host/canvas_fractional_y.rs": "c08b873dfff9b05c0de2d56904fe8ef280fa1309728b21fd7ac06b5203659e40",
     "crates/katana-ui-core/src/raster_host/canvas_fractional_y_tests.rs": "1d76b6cbfa4227f42c40af73546678c805c35b6549a9a5b479fbb0e0c99d494b",
-    "crates/katana-ui-core/src/raster_host/canvas_model.rs": "869e47e91223b9a9097601b65d83735d0ec188938d7abe067da847ccbb01157f",
+    "crates/katana-ui-core/src/raster_host/canvas_model.rs": "8d4fb741338b0a5cbcdcaeec3246c36ed6f013c1d49abec922f7a78dd89628fe",
     "crates/katana-ui-core/src/raster_host/canvas_physical.rs": "1bfc0260524edbcafbd0619b3c38762b0d0297eb18ef46f39ee93a9d12804786",
     "crates/katana-ui-core/src/raster_host/canvas_png.rs": "75f21dfb66402f1651d45be68114cc0dc34adb46a028faecf94c3dc51b8ad7a4",
     "crates/katana-ui-core/src/raster_host/canvas_regression_tests.rs": "a462c6f4676728380dbf23b25efb35b464e8aa39979ef3e8fd03558cdcadc83e",
@@ -2488,7 +2488,7 @@
     "crates/katana-ui-core/src/raster_host/presentation.rs": "19da1f5f10986b0ed5a0264c9fbd9922c833f936a8b9533b8165fa1ea050bd3a",
     "crates/katana-ui-core/src/raster_host/presentation_frame.rs": "b771d65e747d1830dcac3432eeb7ccc464dacee72e5cb19f0101a848ac55754d",
     "crates/katana-ui-core/src/raster_host/presentation_frame_scale.rs": "af23d8850cc7b0fcfaa194f7045fa8dc85ee2d2ddafae4001bac8df208040146",
-    "crates/katana-ui-core/src/raster_host/presentation_frame_scale_average.rs": "52bdc4ac28654ae68b5defcbc2110c9df94a33a43d6250584870ddfde882dcec",
+    "crates/katana-ui-core/src/raster_host/presentation_frame_scale_average.rs": "e5b063443f78908d54adff34f27f0bf5fe7b5454861b72bce93daa0bac8244a0",
     "crates/katana-ui-core/src/raster_host/switch_control.rs": "4894388fba638db9158a7e2c653932bdbe924136428c801fd3f4d0c79114c5f8",
     "crates/katana-ui-core/src/raster_host/text.rs": "cd0471c4a58d0bde939ad9f3d3d315ad4ce18a08c0cb5b20cf6b48746d8effef",
     "crates/katana-ui-core/src/raster_host/text_line_box.rs": "1d476c39954ae7f943168aeb6d020495ac8b1f8c64946d836ec0bd338eab318e",
@@ -2514,8 +2514,8 @@
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_extensions_tests.rs": "e34655431a0100aea61fb396ab16415d2b110e84235248af8475d50dade9b82f",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_geometry.rs": "4647de1333424e23bb0a148b08295253633528a83310d831eda8929ad6eac507",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid.rs": "99a7871a7fba6754f6e5ffe2c06f07bca803f3f588f813b697c02c87851f7301",
-    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_border.rs": "2534bae0221a71b1369bfcfa6ac38448771f98a3ca27c7c438e28a8c34483ecf",
-    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_lines.rs": "427baec4002f83c919c43739c971c85c75493945c1420c9ac503f80778c18567",
+    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_border.rs": "eecde741d67d0169e9a075975b733162037204cf4f67f0f1f0747dbfa4f16fab",
+    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_lines.rs": "e6a17563daf87f7ca162aa90276ea3e8ca1527e3f3c4e43dd9a05303842370f3",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_regression_tests.rs": "544d1d0b6748127086c82e636c471e745b079fdab41f975f87ff906f47f3fc9a",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_hit.rs": "3d0d982e788d382c7ce5a99c23ab8b34d20144694da354bdacc7d753580e31f9",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_hit_action_methods.rs": "04fac67c69d5d5ba01c353adf8ccf5844f66ab5091348c2c52a5037464e2f7cc",
@@ -2591,7 +2591,7 @@
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scroll_measure.rs": "75328ace525e567ec48387a2d21aab7622bddba01ecc0e4fd6c4bc1343449000",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scroll_offset_tests.rs": "b71529ef1292bcb3f60a34ce46ced9b01286ec975da4ae74d59974d84bb0a662",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scroll_partial.rs": "c872845541febcd3904b9d577bfe353e121be73e24f72c7dabfccbf200017bd7",
-    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scroll_partial_generic.rs": "ba2649d67e3b7f6fd2d39218e80827fb48239b8f3e0a500aee837279086b203e",
+    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scroll_partial_generic.rs": "d24fff40677914ad1e98a7230b00f8294cb8bd0242b94957a95eba8820989294",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_scrolled_overlay_tests.rs": "dc55258829c19a1269e55fad8594e462955baf0ebbce3cfb834e56748aa14b80",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_separator.rs": "4c8a6459c03037b143ff20b288d956ad825242936572cd7382cd19d42e27a937",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_settings.rs": "9e9ac86c16e3246452ff9b2ddcaa1e4fb14f0a855d966a97949bf7182940bc36",
@@ -2988,8 +2988,8 @@
     "crates/katana-ui-core/tests/popover_contract.rs": "4965a8335bb4cb38e390b73b3479af705926ac10ddbb500f02302576aa41f76f",
     "crates/katana-ui-core/tests/raster_card_issue_contract.rs": "9080c471b3be61578006422fce9da8213f6471d54d0af809c183f39fd761ea79",
     "crates/katana-ui-core/tests/raster_document_typography_contract.rs": "627f27ee9afc8a97882539e45041aed932d545a0cd7a17adbb0fc69663d1df0e",
-    "crates/katana-ui-core/tests/raster_host_fractional_grid_contract.rs": "d8d4398beeeb6cc5bd5d80e69e42c38076a6a448432f8b6f19ac8c4667552324",
-    "crates/katana-ui-core/tests/raster_host_grid_shared_border_contract.rs": "09f6e7c443452fe8f203ae766cfaddf7b270b097451e517e337a435e36b3ead1",
+    "crates/katana-ui-core/tests/raster_host_fractional_grid_contract.rs": "1ea5d71cb4ccfed6d2ce9aeacc17f345bbfded685f88a0956e384a24aa3a6a26",
+    "crates/katana-ui-core/tests/raster_host_grid_shared_border_contract.rs": "32b9e7d0d8f202478770a196d60a2d259428ca741d2c682ba77fe9853b81457a",
     "crates/katana-ui-core/tests/raster_logical_cursor_contract.rs": "02615b6c366f51a6de6dd927d44a297e49f71c3eee2bba805d8fc4833f2f96da",
     "crates/katana-ui-core/tests/raster_open_issue_contract.rs": "4ba4a1b3f0209f448c76a36d43983ad5a07347a2993e23ea77764eb1058da45c",
     "crates/katana-ui-core/tests/rich_popover_hover_card_contract.rs": "a0899dded74211af46ac0239eff9fc883d24099a2b172002f31b05a952a90369",
@@ -3822,7 +3822,7 @@
     "openspec/specs/rgba-color-picker/spec.md": "4687b3706470b012460a718a8c35015e488e51f6233450c8f61225e6631f9edb",
     "rustfmt.toml": "918d0e44e94397b9b254cd83137f9a805291266bc784008c846b606448a5549c",
     "scripts/assert-core-dependency-boundary.sh": "f994f70a66cbde1e73dbfcc518d4a12a266eac5ea351362098a2adbc9c05a212",
-    "scripts/assert-core-public-api-neutral.sh": "0274cb699acd2b550a1cfd3d87b4173bb75b586ca0f18f50c480488f0c327616",
+    "scripts/assert-core-public-api-neutral.sh": "9ffdbfd505df51a75aa69f9f30b3f10f39baf29995d50a8f67466a5da13f9b5b",
     "scripts/assert-kuc-guardrails.py": "df41801a308f0ca065117ca53e591da93f7354f63bdc8ecb30adef57cf6d0937",
     "scripts/assert-kuc-release-readiness.py": "c053692f94166c6346fbcfc33da64e9ef8d729fdf85bcfe6cb9d7e5e00d64dac",
     "scripts/assert-kuc-state-ownership.py": "507af9172948f2ea053501f115914d24f60a99ca7aed61f366cdbfc713476677",
@@ -3836,7 +3836,7 @@
     "scripts/assert-storybook-ui-harness.py": "2e7179b002294475fba081f69bed0238abe5fc5adb83f29be71f6f7e56e17800",
     "scripts/assert-strict-coverage-json.py": "b05fca5a32400ca107024f1fb08357f7d11ce0ed91554db8c14893d43f59ac1d",
     "scripts/assert-strict-coverage-lcov.py": "ec4afb2360a59edbec8268d08310d2d9d8b6bbaeaad31307aa8090ec9e1904d7",
-    "scripts/ci/install-apt-packages.sh": "9a1a71348b9fab971f1726663691e59a8ce673591178e3c20a03eab1eb40abd5",
+    "scripts/ci/install-apt-packages.sh": "5b42cb98c1109ab456848afec92e745e2d8f762c5dccc2ed7f075f4d817fba72",
     "scripts/ci/install-ffmpeg.sh": "c34e306d1109c2c95dc4eaedb7e529ff1dd1a3811bd3eab150629ed29416bc3b",
     "scripts/ci/install-headless-display.sh": "55435f7426ba59c0c7abe0a88140621ad873a4040700a058264e940548f5074a",
     "scripts/coverage/Dockerfile": "f339c357dfafd43f06471b0a0c71ff38ab34873648393286ff7d0367b9bf28a1",
@@ -3848,10 +3848,12 @@
     "scripts/coverage/run-test-binaries.py": "8e5cbd03402c4d768aac3cb36c163e51e7dcdd1de71dbb4b67eaa2914313b848",
     "scripts/coverage/test_volumes_docker.py": "307d1f2ac85218b4ce81fed076114b3a089c6856474e9674806c39fb70cd9f4b",
     "scripts/coverage/volumes.py": "7effe2da3298c406b1a23973a24b726f488aee5f27897008ccb53211d2dffea8",
+    "scripts/hooks/docs_scope.py": "599a5a5526a8f0ed9dd3ff055181762f565ee9ab0f7623770e2d70bad538a70d",
     "scripts/hooks/full_guard_receipt.py": "43a3c0dcdf3a0c848c8ad36fb43795403f9e14c252d5578ae5f7837fbd004477",
     "scripts/hooks/has-external-cargo-dependency-update.py": "032a4a56011afe596c2e4ef646495da968b382302085b6e828fcf2aa0435e4a3",
     "scripts/hooks/kuc-hook-dispatcher.sh": "bcaa1f0c3a0a65e9797e4fa3ad89297ce9f39e03c28f38f452c2ffa136289419",
-    "scripts/hooks/pre_commit_scope.py": "c250a451d315d97cf9c053662d3822c81e8e2b6bb4a26a2311e054fd00cecc0b",
+    "scripts/hooks/pre_commit_scope.py": "d8ef7b7b730c224ebd37f32ad0a2991b824609b2b3e0910a989c9a72fe685e23",
+    "scripts/hooks/test_docs_scope.py": "dba4a75fbf14448a1f7a6b5c27263b8112c8f590fbf64a53e9c26fb075d58293",
     "scripts/hooks/test_full_guard_receipt.py": "b92c088d08b3b6a6223fe7afdea51827c75c3f41f1954c44d626c7bcca4c0296",
     "scripts/install-git-hooks.sh": "0f290fabf5bef475c2a93af8c9171d7b968c7a048a01db349b5886fff674a963",
     "scripts/kuc_guardrails.py": "f5f4be238e3de8d314daf2a80d2e186505c9bceb3cdca7970649af0e893ddcb6",
@@ -3879,7 +3881,7 @@
     "scripts/release/scope_receipt.py": "03c90ed49865e82fbf26c2bd6fae253bdb03f4a85eda8aa2bd2dc553dbc55c4e",
     "scripts/release/split_gate_evidence.py": "0dd4f7f065ae39630ff1ca03fec6dcea0b65c3119f8e0f4ca63681ccb3581d0e",
     "scripts/release/trusted_metadata_admission.py": "5a7f53ec007161f19c6dcdd2f50ae059fd1630ad0ed7935a36ced509bdab208b",
-    "scripts/release/validation_scope.py": "dcc14fa8e950f06b38bc1b1ff363dcebc677f406ed64e40d6a4974c741aa8d45",
+    "scripts/release/validation_scope.py": "db9a3689f3e1b159409379b95e95aa41c05e22aabbbfb27ebc63cdf93e809026",
     "scripts/release/verification_state.py": "ae8f553467e185b7c092f3cf850a40c5ec709a1313993685d0eac1eb6214b0cf",
     "scripts/release/verify-core-release-scope.sh": "d24072b52fced4361cdafc050bdfdb6adc4bb49b45228b4c8be9f9725d617849",
     "scripts/release/verify-native-ime-archives.py": "349ccf40de57b4b75efebffd00a09c02d6afc3a60da6dd91197d424755f5e4f3",
@@ -3931,11 +3933,11 @@
     "scripts/test_cargo_guard.py": "baf9ac131a2b79bd445c04b5b5e138505a7b0b8a6c360e87a593e59f5b893119",
     "scripts/test_ci_head_reuse.py": "2855fec8ab71d3c9ad541508d3f6fd255de5a12ae7446e006b4b3373b448b64f",
     "scripts/test_ci_verification_state.py": "ce3ec8ce7dbcd9353d6d445595f403a4028396d9af58c7ca538d99a9bf087e23",
-    "scripts/test_core_public_api_neutral.py": "b76835c9dd83bd8df4fbb997a0564baf96a2636f3204fead14e75bb3a5c58fe9",
+    "scripts/test_core_public_api_neutral.py": "7240e7e12435266ff9e629dcc734dfb3077f928f80a65ac65ef86be99bd42776",
     "scripts/test_coverage_ci_storage.py": "39fa26be028571ce2ba270dd566f5328b90ec8268dd773716300a370f056e6de",
     "scripts/test_coverage_xvfb.py": "c36b9469cdc4f1b82bbc1fe9cdf2279436ae35f20fc735c9e41f30d1cedd9443",
-    "scripts/test_hook_policy.py": "1fcd2bb8cd410303e67045a3e0b44c6bbafa55fdcc6b6bdc90fe5ac66d2d8acf",
-    "scripts/test_kuc_guardrails.py": "ab29832cfada6f7ee103f094dc251753496a4e29e18f1d91318e0e4de9f48a2d",
+    "scripts/test_hook_policy.py": "f60a5064021f4ed9b1c1ae6718fbfc9cef34c8493710ebc691634a7742fff1b5",
+    "scripts/test_kuc_guardrails.py": "54cd70dd7e01fbe1b35064ed4b6808030e093e6b4ad2a372c51ffef2f818ac21",
     "scripts/test_metadata_attestation.py": "c20911ce1a1ecc97b5d6633013b888ecc65295654de262b980e5ffe7ba1a854a",
     "scripts/test_metadata_evidence.py": "5c7def556f4e5f3ba0461dbf7455183a819f4824ff60c2b0d4af0187037fd741",
     "scripts/test_metadata_pipeline.py": "171f803ae5f6b4d7d295d02f79168c3c5a0213ff2759019b96fa432c68465015",
@@ -3950,7 +3952,7 @@
     "scripts/test_release_check_targets.py": "c718ff7d7d1d860d1b465f9c1bb662d4b7056d77e35a2e787e86a0220009bc0a",
     "scripts/test_release_cleanup.py": "29b00147f6fea9cc8ddaa6b81e118802dfaf6d30536ce3f7f501bf3f9c8c1ebe",
     "scripts/test_release_readiness_routing.py": "8ce47b8e6b1454a27cc318f2b90d65108132ea93ad3ae054e66d34bab68b7302",
-    "scripts/test_release_validation_scope.py": "8f0d3a4b62ec13f08b656dc309bc5cb3240f3f452ee52eff8e4f6c451d10f4d2",
+    "scripts/test_release_validation_scope.py": "90fa8d7adb4f715de4d49d0fdfabc854e4163e63dbc479c0704aceb49e041fb4",
     "scripts/test_review_admission_wait.py": "34467e719df4346e8871cd1d671d9110efd69d547f47549ff4896b24ab61ceae",
     "scripts/test_scope_receipt.py": "c461d8b59434991557b8b084390efde59d6d593219a22225ae057f0810dac8dc",
     "scripts/test_scoped_ci_contract.py": "d7e08618a1b31d53976f05d248c9ccbdbedbce05ffa85178880aae3f411f2a89",
@@ -3990,6 +3992,6 @@
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
   "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "1432a5e6588070d3360fa7f7aa6c83ba099d21d75e91b0c9453369b0c6ab5215",
+  "workflow_source_audit_fingerprint": "5baf4a27152faebda4474896c5de3a0041154183e01b96d962579f23833daf92",
   "worktree_clean": true
 }

@@ -6,8 +6,6 @@ use crate::egui::system::ProcessService;
 
 const FIRST_HASH: &str = "0, 0, 0, 1, 6, 0123456789abcdef0123456789abcdef";
 const SECOND_HASH: &str = "0, 1, 1, 1, 6, fedcba9876543210fedcba9876543210";
-#[cfg(unix)]
-const TEST_EXECUTABLE_PERMISSIONS: u32 = 0o755;
 
 pub(super) struct FakeFfmpegSpec {
     pub version: Option<String>,
@@ -48,16 +46,14 @@ impl Default for FakeFfmpegSpec {
 pub(super) fn install(root: &Path, spec: &FakeFfmpegSpec) -> PathBuf {
     std::fs::create_dir_all(root).expect("fake ffmpeg root should create");
     let path = root.join(format!("ffmpeg{}", std::env::consts::EXE_SUFFIX));
-    std::fs::hard_link(compiled_fixture(), &path).expect("fake ffmpeg executable should link");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            &path,
-            std::fs::Permissions::from_mode(TEST_EXECUTABLE_PERMISSIONS),
-        )
-        .expect("fake ffmpeg should be executable");
+    /* WHY: Linux の書き込み競合と macOS の実行中ファイルの共有を避ける。 */
+    if path.exists() {
+        std::fs::remove_file(&path).expect("old fake ffmpeg link should be removed");
     }
+    #[cfg(target_os = "linux")]
+    std::fs::hard_link(compiled_fixture(), &path).expect("fake ffmpeg executable should link");
+    #[cfg(not(target_os = "linux"))]
+    std::fs::copy(compiled_fixture(), &path).expect("fake ffmpeg executable should copy");
     std::fs::write(path.with_extension("fixture"), encode_spec(spec))
         .expect("fake ffmpeg fixture should write");
     path

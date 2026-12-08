@@ -259,7 +259,12 @@ fn executable_names(name: &str, suffix: &str) -> Vec<String> {
 fn process_detail(output: &Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
     if stderr.is_empty() {
-        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if stdout.is_empty() {
+            output.status.to_string()
+        } else {
+            stdout
+        }
     } else {
         stderr
     }
@@ -356,15 +361,22 @@ mod tests {
                 ..FakeFfmpegSpec::default()
             },
         ];
+        let expected = [
+            super::DEFAULT_ENCODER,
+            "required video encoder",
+            super::DEFAULT_MUXER,
+            "required video muxer",
+        ];
         for (index, spec) in cases.iter().enumerate() {
             let script = install(
                 &tempfile_dir(&format!("motion-ffmpeg-discovery-failure-{index}")),
                 spec,
             );
-            assert!(matches!(
-                Ffmpeg::discover_at(&script),
-                Err(MotionArtifactError::Encoder(_))
-            ));
+            let error = Ffmpeg::discover_at(&script).expect_err("discovery must fail");
+            assert!(
+                error.to_string().contains(expected[index]),
+                "case {index}: {error}"
+            );
         }
     }
 
@@ -401,7 +413,62 @@ mod tests {
         let root = tempfile_dir("motion-ffmpeg-path-discover");
         let _script = install(&root, &FakeFfmpegSpec::default());
         let _path_guard = PathEnvGuard::with_root(root.as_path());
-        assert!(Ffmpeg::discover().is_ok());
+        Ffmpeg::discover().expect("PATH lookup should discover the fake encoder");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fake_encoders_keep_separate_specs() {
+        use std::os::unix::fs::MetadataExt;
+
+        let first = install(
+            &tempfile_dir("fake-encoder-inode-a"),
+            &FakeFfmpegSpec::default(),
+        );
+        let second = install(
+            &tempfile_dir("fake-encoder-inode-b"),
+            &FakeFfmpegSpec {
+                version: Some("ffmpeg version second".into()),
+                ..FakeFfmpegSpec::default()
+            },
+        );
+        let first_metadata = std::fs::metadata(&first).expect("first executable metadata");
+        let second_metadata = std::fs::metadata(&second).expect("second executable metadata");
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            (first_metadata.dev(), first_metadata.ino()),
+            (second_metadata.dev(), second_metadata.ino())
+        );
+        #[cfg(not(target_os = "linux"))]
+        assert_ne!(
+            (first_metadata.dev(), first_metadata.ino()),
+            (second_metadata.dev(), second_metadata.ino())
+        );
+        assert_eq!(
+            Ffmpeg::discover_at(&first).expect("first fake").version,
+            "ffmpeg version 1.0"
+        );
+        assert_eq!(
+            Ffmpeg::discover_at(&second).expect("second fake").version,
+            "ffmpeg version second"
+        );
+    }
+
+    #[test]
+    fn fake_encoders_can_be_installed_and_executed_concurrently() {
+        std::thread::scope(|scope| {
+            for index in 0..4 {
+                scope.spawn(move || {
+                    let root = tempfile_dir(&format!("parallel-fake-encoder-{index}"));
+                    for _ in 0..8 {
+                        let executable = install(&root, &FakeFfmpegSpec::default());
+                        let ffmpeg = Ffmpeg::discover_at(&executable)
+                            .expect("concurrent fake encoder should run");
+                        assert_eq!(ffmpeg.version, "ffmpeg version 1.0");
+                    }
+                });
+            }
+        });
     }
 
     #[test]
@@ -466,6 +533,17 @@ mod tests {
             stderr: vec![],
         };
         assert_eq!(super::process_detail(&output), "stdout message");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn process_detail_reports_exit_status_when_output_is_empty() {
+        let output = std::process::Command::new("/bin/sh")
+            .args(["-c", "exit 7"])
+            .output()
+            .expect("process should run");
+        assert_eq!(super::process_detail(&output), output.status.to_string());
+        assert!(!super::process_detail(&output).is_empty());
     }
 
     #[cfg(unix)]
@@ -584,7 +662,8 @@ mod tests {
         };
         let executable = install(&dir, &spec);
         let service = ProcessService;
-        assert!(discover_version(&executable, &service).is_err());
+        let error = discover_version(&executable, &service).expect_err("version must fail");
+        assert!(error.to_string().contains("ffmpeg version 1.0"), "{error}");
     }
 
     fn tempfile_dir(label: &str) -> PathBuf {
