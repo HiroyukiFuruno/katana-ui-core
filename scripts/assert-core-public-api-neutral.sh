@@ -144,7 +144,10 @@ for directory in (".codex/workflows", ".agent/workflows", ".claude/commands"):
     paths.extend(sorted((repo_root / directory).glob("*.md")))
 for path in paths:
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if forbidden.search(line): print(f"{path}:{number}:{line}")
+        # The exact official KUC product page is public project guidance,
+        # not an external consumer-specific reference.
+        line_without_official_site = line.replace("https://katana-series.katana-projects.org/series/ui-core/", "")
+        if forbidden.search(line_without_official_site): print(f"{path}:{number}:{line}")
 PY
   )"
 if [ -n "$doc_violations" ]; then

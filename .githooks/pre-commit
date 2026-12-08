@@ -24,7 +24,11 @@ if [[ "$validation_scope" == "full" ]] && staged_worktree_is_clean; then
 fi
 
 echo "KUC pre-commit guard: validating staged scope '$validation_scope' through kuc-guardrails."
-KUC_GUARDRAILS_SCOPE="$validation_scope" just kuc-guardrails
+if [[ "$validation_scope" == full ]]; then
+  (while read -r name; do unset "$name"; done < <(git rev-parse --local-env-vars); KUC_GUARDRAILS_SCOPE=full just kuc-guardrails)
+else
+  KUC_GUARDRAILS_SCOPE="$validation_scope" just kuc-guardrails
+fi
 
 if [[ -n "$full_guard_tree" ]] && staged_worktree_is_clean && [[ "$(git write-tree)" == "$full_guard_tree" ]]; then
   if ! python3 scripts/hooks/full_guard_receipt.py --repo "$repo_root" capture --tree "$full_guard_tree"; then

@@ -85,7 +85,16 @@ if [[ "$validation_scope" == "full" ]] && [[ "${1:-}" == "origin" ]] && [[ "$bra
   validation_scope="full-receipt"
 fi
 
+if [[ "$validation_scope" == "full" ]] && [[ "${1:-}" == "origin" ]] && [[ -z "$(git status --porcelain)" ]] && single_head_update_matches_branch && origin_master_is_current; then
+  documentation_scope="$(printf '%s\n' "$push_updates" | python3 scripts/hooks/docs_scope.py classify --push)"
+  if [[ "$documentation_scope" == documentation ]]; then validation_scope=documentation; fi
+fi
+
 case "$validation_scope" in
+  documentation)
+  printf '%s\n' "$push_updates" | python3 scripts/hooks/docs_scope.py validate --push
+  python3 scripts/release/check-scoped-validation.py --documentation
+  ;;
   automation)
   echo "KUC pre-push guard: scoped automation validation."
   python3 scripts/release/check-scoped-validation.py --base "$base" --head "$head"
@@ -97,7 +106,7 @@ case "$validation_scope" in
   echo "KUC pre-push guard: reusing accepted full guard receipt."
   ;;
   full)
-  just kuc-guardrails
+  (while read -r name; do unset "$name"; done < <(git rev-parse --local-env-vars); KUC_GUARDRAILS_SCOPE=full just kuc-guardrails)
   ;;
   *)
   exit 1

@@ -49,11 +49,11 @@ prefer_official_ubuntu_mirrors() {
   local source_file
   local fallback_applied=false
 
-  if [ -f "${mirror_list_file}" ] && grep -Eq '^https?://azure\.archive\.ubuntu\.com/ubuntu/?([[:space:]]|$)' "${mirror_list_file}"; then
+  if [ -f "${mirror_list_file}" ] && grep -Eq '^https?://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu/?([[:space:]]|$)' "${mirror_list_file}"; then
     if grep -Eq '^https://(archive|security)\.ubuntu\.com/ubuntu/?([[:space:]]|$)' "${mirror_list_file}"; then
-      sudo perl -ni -e 'print unless m{^https?://azure\.archive\.ubuntu\.com/ubuntu/?(?:\s|$)}' "${mirror_list_file}"
+      sudo perl -ni -e 'print unless m{^https?://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu/?(?:\s|$)}' "${mirror_list_file}"
     else
-      sudo perl -pi -e 's#^https?://azure\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#' "${mirror_list_file}"
+      sudo perl -pi -e 's#^https?://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#' "${mirror_list_file}"
     fi
     fallback_applied=true
   fi
@@ -61,19 +61,19 @@ prefer_official_ubuntu_mirrors() {
   for source_file in \
     "${apt_config_root}/sources.list" \
     "${apt_config_root}/sources.list.d/ubuntu.sources"; do
-    if [ -f "${source_file}" ] && grep -Eq 'https?://azure\.archive\.ubuntu\.com/ubuntu(/|[[:space:]]|$)' "${source_file}"; then
+    if [ -f "${source_file}" ] && grep -Eq 'https?://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu(/|[[:space:]]|$)' "${source_file}"; then
       sudo perl -pi \
-        -e 's#http://azure\.archive\.ubuntu\.com/ubuntu(?=/|\s|$)#https://archive.ubuntu.com/ubuntu#g;' \
-        -e 's#https://azure\.archive\.ubuntu\.com/ubuntu(?=/|\s|$)#https://archive.ubuntu.com/ubuntu#g' \
+        -e 's#http://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu(?=/|\s|$)#https://archive.ubuntu.com/ubuntu#g;' \
+        -e 's#https://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu(?=/|\s|$)#https://archive.ubuntu.com/ubuntu#g' \
         "${source_file}"
       fallback_applied=true
     fi
   done
 
   if [ "${fallback_applied}" = true ]; then
-    echo "KUC apt fallback prefers official Ubuntu HTTPS archives after Azure mirror failure."
+    echo "KUC apt fallback prefers official Ubuntu HTTPS archives after cloud mirror failure (Azure or EC2)."
   else
-    echo "KUC apt fallback found no Azure mirror in the supported Ubuntu source files."
+    echo "KUC apt fallback found no Azure or EC2 mirror in the supported Ubuntu source files."
   fi
 }
 

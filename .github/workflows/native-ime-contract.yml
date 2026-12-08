@@ -238,7 +238,7 @@ jobs:
           test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata
           git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"
           case "$scope" in
-            documentation) "$PYTHON" scripts/release/check-scoped-validation.py --documentation ;;
+            documentation) "$PYTHON" scripts/release/check-scoped-validation.py --documentation && "$PYTHON" scripts/hooks/docs_scope.py validate --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
             automation) "$PYTHON" scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
             release-metadata) : ;;
             *) exit 1 ;;

@@ -124,6 +124,9 @@ def test_external_name_is_rejected_in_production_comment() -> None:
         result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
         assert result.returncode == 0, result.stdout + result.stderr
         document = root / "docs/selection-dialogs.md"
+        document.write_text("[Official product website](https://katana-series.katana-projects.org/series/ui-core/)\n", encoding="utf-8")
+        result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
+        assert result.returncode == 0, result.stdout + result.stderr
         document.write_text("Requires katana-markdown-model internals", encoding="utf-8")
         result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
         assert result.returncode != 0

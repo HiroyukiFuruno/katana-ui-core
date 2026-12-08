@@ -122,6 +122,25 @@ def prepare_scoped_hook_repo(repo: Path, branch: str, origin: str) -> tuple[dict
 
 
 class KucHookPolicyTest(unittest.TestCase):
+    def test_readme_only_normal_branch_uses_actual_documentation_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            branch = "docs/readme-link"
+            env, marker, base = prepare_scoped_hook_repo(repo, branch, "https://github.com/HiroyukiFuruno/katana-ui-core.git")
+            write_text(repo / "README.md", "# README\n[Website](https://example.org/)\n")
+            git("add", "README.md", cwd=repo)
+            result = run([str(repo / ".githooks" / "pre-commit")], cwd=repo, env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(marker.read_text(), "documentation:kuc-guardrails\n")
+            git("commit", "-m", "docs #123", cwd=repo)
+            head = git("rev-parse", "HEAD", cwd=repo).stdout.strip()
+            result = run([str(repo / ".githooks" / "pre-push"), "origin"], cwd=repo,
+                         input_text=f"refs/heads/{branch} {head} refs/heads/{branch} {'0'*40}\n",
+                         env={**env, "KUC_PUSH_CONFIRMED": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(marker.read_text(), "--documentation\n")
+
     def test_pre_commit_scopes_canonical_release_ci_change(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"

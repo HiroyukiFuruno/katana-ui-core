@@ -94,8 +94,20 @@ SCOPED_TESTS_BY_SOURCE: dict[str, tuple[str, ...]] = {
     "scripts/test_verify_reusable_release_evidence.py": ("scripts/test_verify_reusable_release_evidence.py",),
 }
 AUTOMATION_FILES = frozenset(SCOPED_TESTS_BY_SOURCE)
-DOCUMENTATION_ROOT_FILES = frozenset({"README.md", "README.ja.md", "AGENTS.md"})
-DOCUMENTATION_METADATA_SUFFIXES = frozenset({".json", ".md", ".mdx", ".rst", ".txt", ".yaml", ".yml"})
+# Human-facing prose and standard OpenSpec rule documents receive the existing
+# non-product governance checks. Release evidence/manifests, executable inputs,
+# tool/CI configuration, and unknown documents are deliberately not admitted.
+DOCUMENTATION_ROOT_FILES = frozenset({"README.md", "README.ja.md", "CONTRIBUTING.md", "CONTRIBUTING.ja.md", "AGENTS.md"})
+DOCUMENTATION_PROSE_FILES = frozenset({
+    "docs/guide.md", "docs/directory-structure.md", "docs/selection-dialogs.md",
+    "docs/ui-selection-snapshots.md", "docs/context-menu-enabled-resolver.md",
+    "docs/live-unicode-observation.md", "docs/tab-strip-host-proposals.md",
+    "docs/tab-strip-and-query-policies.md", "openspec/changes/README.md", "openspec/specs/README.md",
+})
+DOCUMENTATION_OPENSPEC = re.compile(
+    r"openspec/(?:specs/[A-Za-z0-9_-]+/spec\.md|"
+    r"changes/(?:archive/)?[A-Za-z0-9_-]+/(?:proposal\.md|design\.md|tasks\.md|specs/[A-Za-z0-9_-]+/spec\.md))"
+)
 SHA = re.compile(r"[0-9a-f]{40}")
 REVIEWED_JUSTFILE_PAIR = (
     "37d6a9e81826a7578a14f424a9a2b110827661113081f8f557cec5a07bb975e4",
@@ -169,12 +181,7 @@ def staged_justfile_change_is_scoped(git: Sequence[str]) -> bool:
 
 
 def documentation_path(path: str) -> bool:
-    if path in DOCUMENTATION_ROOT_FILES:
-        return True
-    suffix = Path(path).suffix.lower()
-    if path.startswith((".codex/", ".agents/")):
-        return suffix == ".md"
-    return path.startswith(("docs/", "openspec/")) and suffix in DOCUMENTATION_METADATA_SUFFIXES
+    return path in DOCUMENTATION_ROOT_FILES or path in DOCUMENTATION_PROSE_FILES or DOCUMENTATION_OPENSPEC.fullmatch(path) is not None
 
 
 def parsed_raw(raw: bytes) -> list[tuple[bytes, bytes, bytes, bytes, bytes, str]]:
@@ -289,9 +296,8 @@ def scope_from_raw(raw: bytes, justfile_is_scoped: bool) -> str:
     parsed = parsed_raw(raw)
     if all(
         filename and documentation_path(filename)
-        and status in {b"A", b"M", b"D"}
-        and old_mode in {b"000000", b"100644", b"100755"}
-        and new_mode in {b"000000", b"100644", b"100755"}
+        and (status == b"M" and old_mode == b"100644" or status == b"A" and old_mode == b"000000")
+        and new_mode == b"100644"
         for old_mode, new_mode, _, _, status, filename in parsed
     ):
         return "documentation"
