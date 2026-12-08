@@ -2,6 +2,29 @@ use super::canvas_clip::CanvasClip;
 use super::canvas_model::Canvas;
 
 impl Canvas {
+    pub(super) fn with_aligned_grid_border_y(&mut self, draw: impl FnOnce(&mut Self)) {
+        let scale = self.scale_factor();
+        let previous_offset = self.physical_y_offset;
+        let previous_phase = self.logical_phase_y;
+        if scale >= 2.0 && scale.fract() == 0.0 {
+            /* WHY: 整数倍率では、表示時に平均化する画素の境界へ罫線とそのクリップを揃える。 */
+            let step = scale as usize;
+            let phase = (self.logical_phase_y * f64::from(scale))
+                .round()
+                .rem_euclid(f64::from(scale)) as usize;
+            let aligned = previous_offset
+                .saturating_add(phase)
+                .saturating_add(step / 2)
+                / step
+                * step;
+            self.physical_y_offset = aligned.checked_sub(phase).unwrap_or(step - phase);
+            self.logical_phase_y = 0.0;
+        }
+        draw(self);
+        self.logical_phase_y = previous_phase;
+        self.physical_y_offset = previous_offset;
+    }
+
     /// 小数の論理原点を、既存の整数描画 API に渡す直前まで保持する。
     pub(crate) fn with_fractional_y_origin<T>(
         &mut self,

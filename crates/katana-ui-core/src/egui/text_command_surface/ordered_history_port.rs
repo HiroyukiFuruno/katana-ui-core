@@ -1,5 +1,5 @@
-use super::host_root::KucUiSelectionRestoreRequest;
-use crate::text_surface::{TextSurfaceHistoryOperation, TextSurfacePresentation};
+use super::host_root::{KucUiSelectionRestoreRequest, KucUiSelectionSnapshot};
+use crate::text_surface::{TextSurfaceEvent, TextSurfaceHistoryOperation, TextSurfacePresentation};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,4 +99,17 @@ pub trait KucOrderedHistoryPort {
         &mut self,
         request: KucOrderedHistoryRequest,
     ) -> Result<Option<KucOrderedHistoryResponse>, KucOrderedHistoryPortError>;
+
+    /// Resolves history with the text surface events since the start of input
+    /// or the previous history operation in that input. These events include accepted
+    /// text and selection changes and also appear in the regular text event stream.
+    /// The snapshot captures the restorable selection at the operation boundary.
+    fn resolve_at_boundary(
+        &mut self,
+        request: KucOrderedHistoryRequest,
+        _preceding_events: &[TextSurfaceEvent],
+        _selection: Option<&KucUiSelectionSnapshot>,
+    ) -> Result<Option<KucOrderedHistoryResponse>, KucOrderedHistoryPortError> {
+        self.resolve(request)
+    }
 }

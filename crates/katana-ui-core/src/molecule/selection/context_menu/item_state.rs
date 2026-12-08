@@ -105,9 +105,5 @@ fn item_for_path_mut<'a>(
 }
 
 fn selectable(item: &UiContextMenuItem) -> bool {
-    !item.disabled
-        && !matches!(
-            item.kind,
-            UiContextMenuItemKind::Divider | UiContextMenuItemKind::Section
-        )
+    !item.disabled && item.kind.is_selectable()
 }

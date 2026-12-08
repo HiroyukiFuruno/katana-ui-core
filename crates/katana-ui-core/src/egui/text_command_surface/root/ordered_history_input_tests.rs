@@ -43,7 +43,7 @@ fn duplicate_ordered_history_delivery_is_consumed_without_resolving_twice() {
         changed: &mut changed,
     };
 
-    assert!(input.before(&mut surface, &history_key(), 3));
+    assert!(input.before(&mut surface, &history_key(), 3, &[]));
     assert_eq!(vec![delivery], deliveries);
     assert!(!changed);
 }

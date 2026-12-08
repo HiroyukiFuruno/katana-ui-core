@@ -1,5 +1,5 @@
 use crate::egui::text_surface::OrderedKeyboardInput;
-use crate::text_surface::{TextSurface, TextSurfaceHistoryOperation};
+use crate::text_surface::{TextSurface, TextSurfaceEvent, TextSurfaceHistoryOperation};
 
 pub(super) struct OrderedHistoryInput<'a> {
     pub(super) port: &'a mut dyn super::super::KucOrderedHistoryPort,
@@ -16,6 +16,7 @@ impl OrderedKeyboardInput for OrderedHistoryInput<'_> {
         surface: &mut TextSurface,
         event: &egui::Event,
         event_index: usize,
+        preceding_events: &[TextSurfaceEvent],
     ) -> bool {
         let Some(operation) = history_operation(event) else {
             return false;
@@ -25,8 +26,16 @@ impl OrderedKeyboardInput for OrderedHistoryInput<'_> {
             return true;
         }
         self.deliveries.push(delivery);
+        let selection = super::super::host_root::OrderedHistorySelection::capture(
+            self.selection_root,
+            self.selection_visible,
+            surface,
+        );
         let request = super::super::KucOrderedHistoryRequest::new(operation, delivery);
-        let Ok(Some(mut response)) = self.port.resolve(request) else {
+        let Ok(Some(mut response)) =
+            self.port
+                .resolve_at_boundary(request, preceding_events, selection.as_ref())
+        else {
             return true;
         };
         let Ok((presentation, selection)) = response.take_once() else {
@@ -55,7 +64,7 @@ impl OrderedKeyboardInput for OrderedHistoryInput<'_> {
         true
     }
 
-    fn after(&mut self, _: &TextSurface, _: &[crate::text_surface::TextSurfaceEvent]) {}
+    fn after(&mut self, _: &TextSurface, _: &[TextSurfaceEvent]) {}
 }
 
 fn history_operation(event: &egui::Event) -> Option<TextSurfaceHistoryOperation> {

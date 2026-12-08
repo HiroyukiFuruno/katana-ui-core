@@ -38,12 +38,24 @@ fn render_node_to_temp(
     palette: UiTreeCanvasPalette,
 ) -> Canvas {
     let temp_height = partial_node_temp_height(node, node_height, area.height);
+    let scale = canvas.scale_factor();
+    let phase = partial_canvas_phase(canvas, area, source_y);
+    /* WHY: 画素合わせで下端の罫線が移動しても、切り出し前の一時領域で欠けないようにする。 */
+    let border_guard = usize::from(
+        node.kind() == katana_ui_core::render_model::UiNodeKind::Grid
+            && scale >= 2.0
+            && scale.fract() == 0.0
+            && (phase * f64::from(scale))
+                .round()
+                .rem_euclid(f64::from(scale))
+                != 0.0,
+    );
     let mut temp = Canvas::new_scaled_with_logical_phase(
         area.width,
-        temp_height,
-        canvas.scale_factor(),
+        temp_height.saturating_add(border_guard),
+        scale,
         canvas.logical_phase_x().saturating_add(area.x),
-        partial_canvas_phase(canvas, area, source_y),
+        phase,
         palette.background,
     );
     let mut temp_y = 0;

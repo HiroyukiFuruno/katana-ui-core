@@ -200,6 +200,7 @@ impl TextSurface {
     }
 
     fn apply_focus(&mut self, focused: bool) -> TextSurfaceActionOutcome {
+        let was_focused = self.state.text_area.focused;
         let target = self.props.text_area.state_id().clone();
         let action = if focused {
             UiAction::focus(target)
@@ -208,7 +209,8 @@ impl TextSurface {
         };
         let result = ComponentAction::apply_action(&mut self.props.text_area, &action);
         self.state.text_area = self.props.text_area.state().clone();
-        self.caret_affinity = None;
+        let same_focus = was_focused == self.state.text_area.focused;
+        self.caret_affinity = self.caret_affinity.filter(|_| same_focus);
         TextSurfaceActionOutcome {
             handled: result.handled,
             events: result

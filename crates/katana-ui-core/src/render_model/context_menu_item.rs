@@ -11,6 +11,12 @@ pub enum UiContextMenuItemKind {
     Divider,
 }
 
+impl UiContextMenuItemKind {
+    pub(crate) const fn is_selectable(self) -> bool {
+        !matches!(self, Self::Divider | Self::Section)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiContextMenuDividerTone {
     Neutral,

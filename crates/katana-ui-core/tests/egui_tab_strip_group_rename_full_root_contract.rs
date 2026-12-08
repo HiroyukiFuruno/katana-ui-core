@@ -1697,3 +1697,81 @@ fn discarded_pass_does_not_forward_old_rename_to_replacement_target() {
     );
     assert!(names.lock().unwrap().is_empty());
 }
+
+#[test]
+fn repeated_same_rename_projection_delivers_one_start_after_visible_frame() {
+    let starts = Arc::new(Mutex::new(Vec::new()));
+    let names = Arc::new(Mutex::new(Vec::new()));
+    let make_port = || RecordingPort {
+        starts: Arc::clone(&starts),
+        names: Arc::clone(&names),
+    };
+    let mut root = EguiTextCommandSurfaceRootFactory::new()
+        .retain_with_lease(
+            katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease::new(
+                token(1),
+                |_| Ok(None),
+            )
+            .with_tab_strip(
+                TabStripProjectionLease::new(projection(1, true)).with_proposal_port(make_port()),
+            ),
+        )
+        .unwrap();
+    let context = egui::Context::default();
+
+    frame(&context, &mut root, Vec::new());
+    for revision in 2..=9 {
+        root.synchronize_with_lease(
+            katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease::new(
+                token(revision),
+                |_| Ok(None),
+            )
+            .with_tab_strip(
+                TabStripProjectionLease::new(projection(revision, true))
+                    .with_proposal_port(make_port()),
+            ),
+        )
+        .unwrap();
+        frame(&context, &mut root, Vec::new());
+    }
+
+    assert_eq!(
+        starts.lock().unwrap().as_slice(),
+        [(
+            TabStripGroupTarget::from_opaque_bytes(b"rename-group"),
+            TabStripCorrelation::from_opaque_bytes(b"rename-correlation"),
+        )]
+    );
+    assert!(names.lock().unwrap().is_empty());
+}
+
+#[test]
+fn withdrawn_rename_request_does_not_deliver_its_pending_start() {
+    let starts = Arc::new(Mutex::new(Vec::new()));
+    let lease = |revision, requested| {
+        katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease::new(
+            token(revision),
+            |_| Ok(None),
+        )
+        .with_tab_strip(
+            TabStripProjectionLease::new(projection(revision, requested)).with_proposal_port(
+                RecordingPort {
+                    starts: Arc::clone(&starts),
+                    ..Default::default()
+                },
+            ),
+        )
+    };
+    let context = egui::Context::default();
+    let mut root = EguiTextCommandSurfaceRootFactory::new()
+        .retain_with_lease(lease(1, true))
+        .unwrap();
+    frame(&context, &mut root, Vec::new());
+    frame(&context, &mut root, Vec::new());
+    assert!(starts.lock().unwrap().is_empty());
+    root.synchronize_with_lease(lease(2, false)).unwrap();
+    for _ in 0..3 {
+        frame(&context, &mut root, Vec::new());
+    }
+    assert!(starts.lock().unwrap().is_empty());
+}

@@ -59,7 +59,6 @@ impl TabStripRetainedState {
         *current = path;
         if let (Some(draft), Some((label, placeholder))) = (rename, rename_presentation) {
             **draft = super::super::TabStripRenameDraft::new(&label, &placeholder);
-            self.pending_rename_start = None;
             self.pending_rename_changes = None;
         }
     }

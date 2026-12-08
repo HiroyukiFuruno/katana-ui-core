@@ -8,6 +8,7 @@ pub(crate) trait OrderedKeyboardInput {
         surface: &mut TextSurface,
         event: &egui::Event,
         event_index: usize,
+        preceding_events: &[TextSurfaceEvent],
     ) -> bool;
     fn after(&mut self, surface: &TextSurface, events: &[TextSurfaceEvent]);
 }
@@ -24,8 +25,9 @@ pub(super) fn apply_keyboard(
     input_policy: &EguiTextSurfaceInputPolicy,
     mut ordered: Option<&mut dyn OrderedKeyboardInput>,
     refresh: &mut dyn FnMut(&TextSurface) -> Option<TextSurfaceLayout>,
+    mut events: Vec<TextSurfaceEvent>,
 ) -> Vec<TextSurfaceEvent> {
-    let mut events = Vec::new();
+    let mut segment_start = 0;
     let mut current_layout = None;
     let mut consumed = Vec::new();
     for (index, event) in ui
@@ -39,9 +41,10 @@ pub(super) fn apply_keyboard(
             .map(|_| surface.state().text_area.value.clone());
         if ordered
             .as_deref_mut()
-            .is_some_and(|handler| handler.before(surface, &event, index))
+            .is_some_and(|handler| handler.before(surface, &event, index, &events[segment_start..]))
         {
             consumed.push(index);
+            segment_start = events.len();
         } else if !input_policy.suppresses_event(&event) {
             let produced = input_event(surface, current_layout.as_ref().unwrap_or(layout), event);
             if let Some(handler) = ordered.as_deref_mut() {

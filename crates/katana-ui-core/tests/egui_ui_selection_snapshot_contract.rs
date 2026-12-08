@@ -1,16 +1,17 @@
 #![cfg(feature = "egui")]
 
-use katana_ui_core::atom::TextArea;
+use katana_ui_core::atom::{TextArea, TextAreaEvent};
 use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceHostProjectionLease,
     EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfaceHostRootFrame,
-    EguiTextCommandSurfacePresentation, EguiTextCommandSurfaceRootFactory,
+    EguiTextCommandSurfacePresentation, EguiTextCommandSurfaceRootFactory, KucOrderedHistoryPort,
+    KucOrderedHistoryPortError, KucOrderedHistoryRequest, KucOrderedHistoryResponse,
     KucRootEventBatchContext, KucUiSelectionAvailability, KucUiSelectionPhase,
-    KucUiSelectionRestoreError, TextCommandSurfaceStyle,
+    KucUiSelectionRestoreError, KucUiSelectionSnapshot, TextCommandSurfaceStyle,
 };
 use katana_ui_core::text_surface::{
     TextSurface, TextSurfaceEvent, TextSurfaceFocusRequest, TextSurfaceFocusRequestToken,
-    TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
+    TextSurfaceHistoryOperation, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -115,6 +116,22 @@ fn restore_rejects_a_snapshot_invalidated_by_a_late_discard() {
 }
 
 fn fixture(text: &str, caret: usize) -> (EguiTextCommandSurfaceHostRoot, Events) {
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let lease = selection_lease(text, caret, 1, Rc::clone(&events));
+    (
+        EguiTextCommandSurfaceRootFactory::new()
+            .retain_with_lease(lease)
+            .expect("root"),
+        events,
+    )
+}
+
+fn selection_lease(
+    text: &str,
+    caret: usize,
+    revision: u64,
+    events: Events,
+) -> EguiTextCommandSurfaceHostProjectionLease {
     let surface = TextSurface::new(TextSurfaceProps::new(
         TextArea::new("snapshot-contract").value(text),
         Vec::new(),
@@ -128,7 +145,7 @@ fn fixture(text: &str, caret: usize) -> (EguiTextCommandSurfaceHostRoot, Events)
         true,
     ));
     let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
-        1,
+        revision,
         b"snapshot-root",
         EguiTextCommandSurfacePresentation {
             text_state_id: None,
@@ -141,21 +158,14 @@ fn fixture(text: &str, caret: usize) -> (EguiTextCommandSurfaceHostRoot, Events)
         TextCommandSurfaceStyle::standard().expect("style"),
     )
     .expect("token");
-    let events = Rc::new(RefCell::new(Vec::new()));
-    let sink = Rc::clone(&events);
-    let lease = EguiTextCommandSurfaceHostProjectionLease::new(
+    EguiTextCommandSurfaceHostProjectionLease::new(
         token,
         move |context: KucRootEventBatchContext| {
-            sink.borrow_mut()
+            events
+                .borrow_mut()
                 .extend(context.text_events().iter().cloned());
             Ok(None)
         },
-    );
-    (
-        EguiTextCommandSurfaceRootFactory::new()
-            .retain_with_lease(lease)
-            .expect("root"),
-        events,
     )
 }
 
@@ -177,7 +187,25 @@ fn frame(
                 .to_vec()
         })
         .unwrap_or_default();
+    frame_with_events(context, root, events)
+}
+
+fn frame_with_events(
+    context: &egui::Context,
+    root: &mut EguiTextCommandSurfaceHostRoot,
+    events: Vec<egui::Event>,
+) -> EguiTextCommandSurfaceHostRootFrame {
+    input_frame(context, root, events, false)
+}
+
+fn input_frame(
+    context: &egui::Context,
+    root: &mut EguiTextCommandSurfaceHostRoot,
+    events: Vec<egui::Event>,
+    discard: bool,
+) -> EguiTextCommandSurfaceHostRootFrame {
     let mut result = None;
+    let mut passes = 0;
     let mut output = context.run_ui(
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -189,10 +217,195 @@ fn frame(
         },
         |ui| {
             result = Some(root.show(ui).expect("show"));
+            passes += 1;
+            if discard && ui.ctx().current_pass_index() == 0 {
+                ui.ctx()
+                    .request_discard("discard after ordered history input");
+            }
         },
     );
+    if discard {
+        assert_eq!(passes, 2);
+    }
     output.textures_delta.clear();
     result.expect("frame")
+}
+
+struct BoundaryHistoryPort {
+    response: Option<KucOrderedHistoryResponse>,
+    deliveries: Rc<RefCell<Vec<BoundaryDelivery>>>,
+}
+
+struct BoundaryDelivery {
+    operation: TextSurfaceHistoryOperation,
+    events: Vec<TextSurfaceEvent>,
+    selection: KucUiSelectionSnapshot,
+}
+
+impl KucOrderedHistoryPort for BoundaryHistoryPort {
+    fn resolve(
+        &mut self,
+        _: KucOrderedHistoryRequest,
+    ) -> Result<Option<KucOrderedHistoryResponse>, KucOrderedHistoryPortError> {
+        Err(KucOrderedHistoryPortError::StaleRequest)
+    }
+
+    fn resolve_at_boundary(
+        &mut self,
+        request: KucOrderedHistoryRequest,
+        preceding_events: &[TextSurfaceEvent],
+        selection: Option<&KucUiSelectionSnapshot>,
+    ) -> Result<Option<KucOrderedHistoryResponse>, KucOrderedHistoryPortError> {
+        assert_eq!(request.delivery().event_index(), 1);
+        self.deliveries.borrow_mut().push(BoundaryDelivery {
+            operation: request.operation(),
+            events: preceding_events.to_vec(),
+            selection: selection
+                .expect("editable selection at history boundary")
+                .clone(),
+        });
+        Ok(self.response.take())
+    }
+}
+
+#[test]
+fn ordered_history_receives_the_same_input_edit_before_undo_or_redo() {
+    for (operation, shift) in [
+        (TextSurfaceHistoryOperation::Undo, false),
+        (TextSurfaceHistoryOperation::Redo, true),
+    ] {
+        for prefix in ["b", "β"] {
+            for discard in [false, true] {
+                assert_ordered_history_input(operation, shift, prefix, discard);
+            }
+        }
+    }
+}
+
+fn assert_ordered_history_input(
+    operation: TextSurfaceHistoryOperation,
+    shift: bool,
+    prefix: &str,
+    discard: bool,
+) {
+    let context = egui::Context::default();
+    let (mut root, routed) = fixture("restored", 0);
+    for _ in 0..3 {
+        frame(&context, &mut root, None);
+    }
+    let restored_selection = root
+        .ui_selection_before_input()
+        .snapshot()
+        .expect("initial selection")
+        .clone();
+    let surface = TextSurface::new(TextSurfaceProps::new(
+        TextArea::new("snapshot-contract").value("restored"),
+        Vec::new(),
+        TextSurfaceViewport::new(0, 0, 640, 360),
+    ));
+    let response = KucOrderedHistoryResponse::new(
+        TextSurfacePresentation::from_props(surface.props()),
+        restored_selection.restore_request(),
+    );
+    let deliveries = Rc::new(RefCell::new(Vec::new()));
+    let lease = selection_lease("base", 4, 2, Rc::clone(&routed));
+    root.synchronize_with_lease(
+        lease.with_ordered_history_port(Box::new(BoundaryHistoryPort {
+            response: Some(response),
+            deliveries: Rc::clone(&deliveries),
+        })),
+    )
+    .expect("history lease");
+    input_frame(
+        &context,
+        &mut root,
+        vec![
+            egui::Event::Text(prefix.into()),
+            egui::Event::Key {
+                key: egui::Key::Z,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers {
+                    command: true,
+                    shift,
+                    ..egui::Modifiers::NONE
+                },
+            },
+            egui::Event::Text("!".into()),
+        ],
+        discard,
+    );
+    let deliveries = deliveries.borrow();
+    assert_eq!(deliveries.len(), 1);
+    let delivery = &deliveries[0];
+    assert_eq!(delivery.operation, operation);
+    assert_ne!(delivery.selection, restored_selection);
+    assert!(
+        delivery
+            .events
+            .contains(&TextSurfaceEvent::TextArea(TextAreaEvent::Change(format!(
+                "base{prefix}"
+            ))))
+    );
+    let cursor = 4 + prefix.len();
+    assert!(
+        delivery
+            .events
+            .contains(&TextSurfaceEvent::SelectionChanged {
+                selection_start: cursor,
+                selection_end: cursor
+            })
+    );
+    assert_eq!(
+        routed.borrow().iter().rev().find_map(|event| match event {
+            TextSurfaceEvent::TextArea(TextAreaEvent::Change(value)) => Some(value.as_str()),
+            _ => None,
+        }),
+        Some("!restored"),
+    );
+}
+
+#[test]
+fn pointer_selection_restore_survives_the_next_frame_without_input() {
+    let context = egui::Context::default();
+    let (mut root, events) = fixture("日本語⭐️abc", 0);
+    for _ in 0..3 {
+        frame(&context, &mut root, None);
+    }
+    let start = egui::pos2(4.0, 12.0);
+    let end = egui::pos2(160.0, 12.0);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame_with_events(
+        &context,
+        &mut root,
+        vec![egui::Event::PointerMoved(start), button(start, true)],
+    );
+    frame_with_events(&context, &mut root, vec![egui::Event::PointerMoved(end)]);
+    let selected = frame_with_events(&context, &mut root, vec![button(end, false)]);
+    let saved = selected
+        .ui_selection_after_input()
+        .snapshot()
+        .expect("pointer selection snapshot");
+    assert_eq!(last_selection(&events), Some((0, "日本語⭐️abc".len())));
+
+    let changed = frame(&context, &mut root, Some(egui::Key::Home));
+    assert_ne!(changed.ui_selection_after_input().snapshot(), Some(saved));
+    let request = saved.restore_request();
+    root.restore_ui_selection_once(&request).expect("restore");
+    assert_eq!(root.ui_selection_before_input().snapshot(), Some(saved));
+
+    let idle = frame(&context, &mut root, None);
+    assert_eq!(idle.ui_selection_after_input().snapshot(), Some(saved));
+    assert_eq!(
+        root.restore_ui_selection_once(&request),
+        Err(KucUiSelectionRestoreError::DuplicateRequest)
+    );
 }
 
 fn last_selection(events: &Events) -> Option<(usize, usize)> {
