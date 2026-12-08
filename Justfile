@@ -114,6 +114,7 @@ kuc-guardrails-documentation:
     python3 scripts/assert-kuc-guardrails.py
     python3 scripts/test_kuc_guardrails.py
     python3 scripts/release/check-scoped-validation.py --documentation
+    python3 scripts/hooks/docs_scope.py validate --staged
 
 kuc-guardrails-receipt:
     python3 scripts/hooks/pre_commit_scope.py --assert receipt
@@ -122,6 +123,7 @@ kuc-guardrails-receipt:
 
 # 既存のkatana-ui-core全量guardrail suiteを実行する。
 kuc-guardrails-full: consumer-app-contract
+    python3 scripts/hooks/test_docs_scope.py
     python3 scripts/test_cargo_guard.py
     python3 scripts/hooks/test_full_guard_receipt.py
     python3 scripts/test_coverage_xvfb.py

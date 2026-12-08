@@ -67,19 +67,21 @@ def staged_receipt_is_accepted() -> bool:
 
 def scope() -> str:
     """indexとworktreeが厳密に一致しなければfullを返す。"""
-    if not is_canonical_release_repository() or not has_only_staged_changes():
+    if not has_only_staged_changes():
         return "full"
     try:
         staged = output("git", "diff", "--cached", "--name-only")
     except subprocess.CalledProcessError:
         return "full"
-    if staged == "ci/local-verification.json" and staged_receipt_is_accepted():
+    if staged == "ci/local-verification.json" and is_canonical_release_repository() and staged_receipt_is_accepted():
         return "receipt"
     try:
         classified = output("python3", "scripts/release/validation_scope.py", "--staged")
     except subprocess.CalledProcessError:
         return "full"
-    return classified if classified in {"automation", "documentation"} else "full"
+    if classified == "documentation":
+        return "documentation"
+    return "automation" if classified == "automation" and is_canonical_release_repository() else "full"
 
 
 def main() -> int:
