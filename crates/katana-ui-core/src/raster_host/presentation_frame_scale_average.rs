@@ -169,6 +169,7 @@ fn canvas_from_pixels(width: usize, height: usize, pixels: Vec<u32>) -> Canvas {
         pending_text_selection_separator: String::new(),
         pending_text_selection_separator_is_auto: false,
         physical_y_offset: 0,
+        grid_parent_clip_bottom: None,
     }
 }
 

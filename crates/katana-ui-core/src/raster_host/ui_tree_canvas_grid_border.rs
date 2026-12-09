@@ -101,11 +101,14 @@ impl UiTreeGridBorderRenderer {
             GridEdge::Bottom => draw_horizontal(
                 canvas,
                 bounds.x,
-                bounds
-                    .y
-                    .saturating_add(i64::try_from(bounds.height).unwrap_or(i64::MAX))
-                    .saturating_sub(1)
-                    .saturating_sub(inset),
+                adjust_bottom_y(
+                    canvas,
+                    bounds
+                        .y
+                        .saturating_add(i64::try_from(bounds.height).unwrap_or(i64::MAX))
+                        .saturating_sub(1),
+                )
+                .saturating_sub(inset),
                 bounds.width,
                 style,
                 color,
@@ -132,6 +135,13 @@ impl UiTreeGridBorderRenderer {
             ),
         }
     }
+}
+
+fn adjust_bottom_y(canvas: &Canvas, y: i64) -> i64 {
+    usize::try_from(y)
+        .ok()
+        .and_then(|value| i64::try_from(canvas.grid_bottom_border_y(value)).ok())
+        .unwrap_or(y)
 }
 
 #[derive(Clone, Copy)]

@@ -94,6 +94,19 @@ def test_active_guidance_and_missing_docs_are_checked() -> None:
         skill.write_text("katana-ui-core単独のrelease", encoding="utf-8")
         result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
         assert result.returncode == 0, result.stdout + result.stderr
+        skill.write_text(
+            "公式サイト: https://katana-series.katana-projects.org/series/ui-core/",
+            encoding="utf-8",
+        )
+        result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        skill.write_text(
+            "公式サイト: https://katana-series.katana-projects.org/series/ui-core/; "
+            "katana-document-viewer is forbidden",
+            encoding="utf-8",
+        )
+        result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0, result.stdout + result.stderr
         document = root / "README.md"
         document.rename(root / "README.unavailable")
         result = subprocess.run(["bash", str(root / "scripts" / GUARD.name)], cwd=root, text=True, capture_output=True)
