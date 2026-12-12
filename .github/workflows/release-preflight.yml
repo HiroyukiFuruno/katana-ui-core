@@ -350,7 +350,17 @@ jobs:
         with:
           toolchain: stable
       - name: Build release native producer and verifier
-        run: cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
+        shell: bash
+        env:
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+          KUC_RESOURCE_ADMISSION_ATTEMPTS: ${{ runner.os == 'macOS' && '6' || '1' }}
+        run: |
+          shell_path="$BASH"
+          if [[ "$RUNNER_OS" == Windows ]]; then shell_path="$(cygpath -w "$shell_path")"; fi
+          build_jobs=2
+          if [[ "$RUNNER_OS" == macOS ]]; then build_jobs=1; fi
+          "$PYTHON" scripts/maintenance/cargo_guard.py try-run -- "$shell_path" scripts/maintenance/run-resource-command.sh . "$build_jobs" \
+            cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
       - name: Create source-bound native candidate artifact
         shell: bash
         env:

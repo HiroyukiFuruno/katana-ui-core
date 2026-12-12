@@ -47,7 +47,7 @@ fmt-check:
 
 # Check workspace type safety
 check-types:
-    {{CARGO}} check --workspace --locked
+    {{CARGO_GUARD}} try-run -- bash scripts/maintenance/run-resource-command.sh "{{REPO_ROOT}}" "{{JOBS}}" {{CARGO_TOOL}} check --workspace --locked
 
 # Verify native evidence contracts; synthetic input here does not attest OS origin.
 native-ime-contract:
@@ -125,6 +125,7 @@ kuc-guardrails-receipt:
 kuc-guardrails-full: consumer-app-contract
     python3 scripts/hooks/test_docs_scope.py
     python3 scripts/test_cargo_guard.py
+    python3 scripts/test_resource_admission.py
     python3 scripts/hooks/test_full_guard_receipt.py
     python3 scripts/test_coverage_xvfb.py
     python3 scripts/test_core_public_api_neutral.py
@@ -244,15 +245,15 @@ coverage-adapter-supplement test_target test_filter: fmt-check ast-lint
 
 # Run the Linux/Xvfb coverage implementation directly
 coverage-linux:
-    {{CARGO_GUARD}} run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
+    {{CARGO_GUARD}} try-run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
 
 # Run the Linux/Xvfb iteration path without discarding unchanged coverage build artifacts.
 coverage-linux-iterate:
-    {{CARGO_GUARD}} run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
+    {{CARGO_GUARD}} try-run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
 
 # Supplement an unchanged full-workspace profile with one focused adapter test target on Linux.
 coverage-linux-adapter-supplement test_target test_filter:
-    {{CARGO_GUARD}} run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
+    {{CARGO_GUARD}} try-run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh
 
 # Run strict Linux/Xvfb coverage from macOS or Windows without opening a window
 coverage-container:
@@ -267,8 +268,7 @@ coverage-container-adapter-supplement:
     just _coverage-container-run 1
 
 _coverage-container-run reuse:
-    docker build --tag "{{COVERAGE_IMAGE}}" --file scripts/coverage/Dockerfile scripts/coverage
-    {{CARGO_GUARD}} run -- bash scripts/coverage/run-container.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"
+    {{CARGO_GUARD}} try-run -- bash scripts/coverage/build-and-run.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"
 
 # 実操作契約を走らせる前に静的な失敗を解消する。
 egui-adapter-lint:
@@ -412,7 +412,7 @@ storybook-native-window-probe:
 
 # Drive native window acceptance scenarios for pages still blocked from release readiness.
 storybook-native-window-matrix:
-    python3 scripts/storybook_native_window_probe.py --matrix --output-dir target/manual-ui-probe/native-matrix-release
+    {{CARGO_GUARD}} try-run -- bash scripts/maintenance/run-native-matrix.sh "{{REPO_ROOT}}" "{{JOBS}}"
 
 # Check manual acceptance smoke commands for pages still waiting on user confirmation.
 storybook-manual-acceptance-smoke:

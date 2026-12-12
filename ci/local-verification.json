@@ -1,8 +1,8 @@
 {
-  "actual_head_sha": "a086d84fa261997d08327fa9a6945fbf126cd933",
-  "configuration_digest": "7e2b961e7b5d8101a61836ca1fd4ee9307a25f1199f4505850a7b5afcf123ab7",
-  "created_at": "2026-12-09T05:26:09Z",
-  "documentation_digest": "fa1020a259642fc253042d9333493e70637ac50a51af4bbf0c43e6a52a220482",
+  "actual_head_sha": "1b8e5298cea770c1546813d5fe738114fb294ec2",
+  "configuration_digest": "d16b0a658886f1140c5ceaf8af69349308d6da87fb812a65864527944cdbe775",
+  "created_at": "2026-12-13T03:04:27Z",
+  "documentation_digest": "2af624c84651d6919bbb6db742d3daf5bdcb24be2ae1fb0bf758992f5122bb38",
   "documentation_results": [
     {
       "command": [
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-09T05:26:07Z",
+      "finished_at": "2026-12-13T03:04:25Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-09T05:26:04Z"
+      "started_at": "2026-12-13T03:04:20Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-09T05:26:08Z",
+      "finished_at": "2026-12-13T03:04:25Z",
       "name": "release-readiness",
-      "started_at": "2026-12-09T05:26:07Z"
+      "started_at": "2026-12-13T03:04:25Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-09T05:26:08Z",
+      "finished_at": "2026-12-13T03:04:25Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-09T05:26:08Z"
+      "started_at": "2026-12-13T03:04:25Z"
     }
   ],
   "documentation_targets": [
@@ -40,12 +40,12 @@
     "release-readiness",
     "root-plan-task-drift"
   ],
-  "environment_digest": "4ebf53787341bca8853c2a61ea82621b2e4aef054cbfa25e5c3295c15a696bb6",
-  "input_digest": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
-  "input_digest_after": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
-  "input_digest_before": "08c65b87b35b7dc6fc04fb905689de88a6190ebe3197ec62f853e29659e9996a",
+  "environment_digest": "31a81d9b8fc3b8082c36b1201691d40d6b5b5361dedd3b099c6355b3b5cc852a",
+  "input_digest": "b475ac3d8b8a1078244677f4d868787f06339455fcd7841c860d98eb082473b6",
+  "input_digest_after": "b475ac3d8b8a1078244677f4d868787f06339455fcd7841c860d98eb082473b6",
+  "input_digest_before": "b475ac3d8b8a1078244677f4d868787f06339455fcd7841c860d98eb082473b6",
   "local_context": {
-    "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
     "cargo_configuration": [],
     "cargo_profile_dev_debug": null,
     "cargo_profile_dev_debug_assertions": null,
@@ -63,7 +63,7 @@
       "RUSTC_WRAPPER": null
     },
     "environment_values": {
-      "CARGO_BUILD_JOBS": null,
+      "CARGO_BUILD_JOBS": "2",
       "CARGO_BUILD_TARGET": null,
       "CARGO_ENCODED_RUSTFLAGS": null,
       "CARGO_HOME": null,
@@ -77,7 +77,7 @@
       "path": "/Users/hiroyuki_furuno/.pyenv/versions/3.14.3/bin/python3.14",
       "sha256": "3fe7502c6c2a11bad6e0558a38717c87fa86e09ef7dcdc258a8d7971e82892d2"
     },
-    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
     "tools": {
       "cargo": {
         "path": "/Users/hiroyuki_furuno/.cargo/bin/rustup",
@@ -106,12 +106,12 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-09T05:26:04Z",
+      "finished_at": "2026-12-13T03:04:20Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-09T05:10:44Z"
+      "started_at": "2026-12-13T02:59:40Z"
     }
   ],
-  "product_digest": "91c1f7cab5cf52ffc1438857cfd8b176e2d5a564b3348c4b7bf26e5646e671ba",
+  "product_digest": "5f7b316a489bcdd81441d3c6a94523e8015415bbe5d78c25de529f0c27d46049",
   "schema_version": 4,
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
@@ -156,23 +156,23 @@
     ".github/workflows/coverage-performance-probe.yml": "d95205c159455dc7db3cae2eba44fcd257f9da07fed760d7c0cbe8c68c90df5b",
     ".github/workflows/metadata-attestation-admission.yml": "7c2ec6818b0f47fad90a1cb093d4f33bac75b6d930c822fe300d48fa6dea8db8",
     ".github/workflows/native-ime-contract.yml": "5b87c2decb6f26372a4c4fc6c01a79f9d73a2b7df321208dc811777cf1b7a246",
-    ".github/workflows/release-preflight.yml": "4cd699531cf60767e22ad87ea522ea6a333e66cf57cfa424754522bf2a336dcc",
+    ".github/workflows/release-preflight.yml": "f83635a813edce9b35632cb594a30834d04f7bec1f27134ca523e6345d192b27",
     ".github/workflows/release-publish-retry.yml": "600b3d85779454eeeb497252bb62fe9068237eb27f4bfd03c1dcce4ef745a247",
     ".github/workflows/release.yml": "f1cddffb4ef70c54471be6d50524130eb374edd298314820789ca1474426918d",
-    ".github/workflows/test-and-build.yml": "f5104b70172ab8842fedb42f8a644e3d238958a50183e9e0a7750214dcdd337f",
+    ".github/workflows/test-and-build.yml": "c36bb4314cda328bc2d7b6c14e9edbe059cd7d4389b9b03f6bb32916a381202e",
     ".gitignore": "440a266fb1dbfbca8169dc327a881c00a1c32167776c5389f15cc2aedc4630c4",
     ".markdownlint.json": "51a6fa5030885d86cf50064eac9e2e8d799a2acdde4907405e815a705072563a",
     ".serena/.gitignore": "21d5dcb497df8b257d94919bdadcfe75b75d085d0f7b77ac2d8a813a9ca6e758",
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "8aa3989143fa7ce152b3be6d8b704c220c82e141e966051dfa6018d418f27da1",
+    "CHANGELOG.md": "7417acc503f1341b8ab22fcb5660e79aa5ffa7ebbe43dad797643464fbcc4835",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "7cdf876e51f376ae9146787ab4a9a5f0a4a949ca1ce669acc69e917084dc56d7",
-    "Cargo.toml": "794544d538ae1cb8190cf76f51abe13af4206c5991672feebc843a918a3d2f93",
-    "Justfile": "1390a9c2013cbaccacc223fa17ffd4272803ec496e4257d40827b789aa2e55ed",
+    "Cargo.lock": "969d988fb51ef638b023c748611830a263d459d54f0c0ba821af4e54f03110c6",
+    "Cargo.toml": "557ce6b6213f60024fa2b17f4410b674e0f68f241613a04445cb8ce0af7f4395",
+    "Justfile": "ca06fdb2cb88936957042be86f379416cd2a3b303540569c58a412a3a9128a76",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
     "README.md": "6a2fd160ab804c23156ba5a98fcde3922356f5bfc3253bc4641a2face38e27cb",
     "assets/kuc-icon.png": "d851fad85de2e3ab95176091d4c44a1af963804a41033f05191b44b9eb891912",
@@ -3100,6 +3100,7 @@
     "docs/tab-strip-host-proposals.md": "5a5ae362768520510fffdd0c54dd4b4c872c255879c044db2a42eec16d40626b",
     "docs/ui-selection-snapshots.md": "f385f0dd860327c7a78a1aaf231dbcf504cf08094d36c011f3e264eac2357963",
     "docs/ui-separation-plan.md": "e5c35cd6ec0e85f303205d1e01dd3fb78012116ef3b01ba522da7e4a16c2b2de",
+    "docs/verification-resource-admission.md": "13f5ef88947f27234b64a131e92cc82f2f060fdf7f94a0a868ad48568337a653",
     "docs/widget-extraction-policy.md": "9df461e0aa28efedca1bc03d4c056df4d636bbca2fb647b60a5f23116a52b430",
     "docs/work/issues-114-120.md": "d9219ecbd74547aaa9b416c4de0bf60621bbc65fcc0af64a14eaa3f973e78492",
     "docs/work/issues-124-126.md": "020009127e2a8e6b9f11dbbee99dc81c7f6ecc9e9152e946e52404c79d4bad1b",
@@ -3824,7 +3825,7 @@
     "scripts/assert-core-dependency-boundary.sh": "f994f70a66cbde1e73dbfcc518d4a12a266eac5ea351362098a2adbc9c05a212",
     "scripts/assert-core-public-api-neutral.sh": "9ffdbfd505df51a75aa69f9f30b3f10f39baf29995d50a8f67466a5da13f9b5b",
     "scripts/assert-kuc-guardrails.py": "df41801a308f0ca065117ca53e591da93f7354f63bdc8ecb30adef57cf6d0937",
-    "scripts/assert-kuc-release-readiness.py": "c053692f94166c6346fbcfc33da64e9ef8d729fdf85bcfe6cb9d7e5e00d64dac",
+    "scripts/assert-kuc-release-readiness.py": "1ffe94d80980fd27548b3ceeab590dbc2b0ca3277bd3457df8fcb9a39c2ce78b",
     "scripts/assert-kuc-state-ownership.py": "507af9172948f2ea053501f115914d24f60a99ca7aed61f366cdbfc713476677",
     "scripts/assert-menu-button-contract.sh": "caa90544b01c4095e3e34b8cc66cfde5d667688e07d36ce0e1ce0da4f9e114ec",
     "scripts/assert-overlay-lifecycle.sh": "2618b62f6df7d7be87e610f2236bd82788512c4cb63f3947461281032dd2e5b2",
@@ -3840,10 +3841,11 @@
     "scripts/ci/install-ffmpeg.sh": "c34e306d1109c2c95dc4eaedb7e529ff1dd1a3811bd3eab150629ed29416bc3b",
     "scripts/ci/install-headless-display.sh": "55435f7426ba59c0c7abe0a88140621ad873a4040700a058264e940548f5074a",
     "scripts/coverage/Dockerfile": "f339c357dfafd43f06471b0a0c71ff38ab34873648393286ff7d0367b9bf28a1",
+    "scripts/coverage/build-and-run.sh": "75c9d55dd850cb58fbfe191825e1e391e9ae7cef292bea2cf521944c849424d0",
     "scripts/coverage/image-runtime-id.py": "fe67f729e8c7ee8a8637417847acbabbd8e8753670b40e14a3383b8c51e7f6f2",
     "scripts/coverage/measure-strict-coverage.py": "8209c198f141f7b83429c50016a59ab64c39430dd27662a1020edc58ae236f24",
     "scripts/coverage/prepare-ci-storage.sh": "cab0fddcc7dce26bf4462d075545ab294697f631f7dbf745f55e63054f17d0af",
-    "scripts/coverage/run-container.sh": "7429bd6e1481a74b06e70238517d2cef4874f523421a00ccbe823e08509ab623",
+    "scripts/coverage/run-container.sh": "d20796a8ba0d298c8a478eec8ed35b8f6f37dd800621306d06971e338532e131",
     "scripts/coverage/run-in-container.sh": "f51dbd18476102df8879069da4dd61d8fc65487a3ea644e8e76dfcc4a42ff5d0",
     "scripts/coverage/run-test-binaries.py": "8e5cbd03402c4d768aac3cb36c163e51e7dcdd1de71dbb4b67eaa2914313b848",
     "scripts/coverage/test_volumes_docker.py": "307d1f2ac85218b4ce81fed076114b3a089c6856474e9674806c39fb70cd9f4b",
@@ -3859,8 +3861,11 @@
     "scripts/kuc_guardrails.py": "f5f4be238e3de8d314daf2a80d2e186505c9bceb3cdca7970649af0e893ddcb6",
     "scripts/kuc_openspec_guardrails.py": "3d9401d2820d7f46b8fb34dc16d4df767d50af40d966ac7b3d37607f3e7d0fb0",
     "scripts/kuc_workspace_tab_guardrails.py": "59433b6fe7a9d512584f674ca7f7bdf1e1effe3e1cdf5c9c4cb724ab4bc927c1",
-    "scripts/maintenance/cargo_guard.py": "93c14b5fb5ec89f0c0fe88d529674467af395127fc986a941520e6261f14189a",
-    "scripts/maintenance/target_lease.py": "08ff15d9a04b82e7b363ede0f227e7445036919f4edcec9bc62a4e9df39aa69b",
+    "scripts/maintenance/cargo_guard.py": "6982013fd284131316397d35d0050658903559961d93c1027ac013ee760bcd19",
+    "scripts/maintenance/resource_admission.py": "2ada7b682b6923ac58783a674b6ccc3ce2119ba0aa56acc0f51b498afad01f7c",
+    "scripts/maintenance/run-native-matrix.sh": "a4cccbc2e5356b761b8b1d4d7b222f34fad383e1fe76209f37ad08667c4d1c33",
+    "scripts/maintenance/run-resource-command.sh": "6e8395f93f9e83d6430a800ae37807b9d4d2dc6d86161895d5a0373a89eaa3a1",
+    "scripts/maintenance/target_lease.py": "dd6835ff96977671658c9cf5307aac8d0e04c5fac79b19bc0b4baaa5280e9a74",
     "scripts/next-storybook-page-change.py": "3f72d336b0307562ab7f375ce218b466a75bdf84d309c4f09bcdc01346f7c18f",
     "scripts/openspec": "6dec956c5d09da91fdf1958b34da1f7a33cb111122d6154081a4a8dc4314df6f",
     "scripts/release/assert-crate-not-published.sh": "16f88942df16e1be35e5f5be222cdb9ab6808dd1ddf0aa2ffc797f1130b7370a",
@@ -3889,7 +3894,7 @@
     "scripts/release/verify-release-target.py": "071a740b2cea59939fc583712aa958952484c77826dda5451dc7a7627a1a6c45",
     "scripts/release/verify-reusable-release-evidence.py": "ceeed7a137fc85a2221f15b59c5cf04bf4809c34f025ecc0b95129b8e07d0169",
     "scripts/release/verify-version.sh": "41ad58934a7bb03227ee777e637c94138b5dd184a75ec9947e9c68ede28b8218",
-    "scripts/run-strict-coverage.sh": "d880d0296592872dbe52781e93f0e9c62a26ded1e0499e02659daebf08276185",
+    "scripts/run-strict-coverage.sh": "a59c694f143727667910da84fc52d6917504dde86a9e69920531497503983765",
     "scripts/storybook-headless-smoke.sh": "0094659bec4bd46f25b1b735d99e3647207501d189d6aa9a6cc37df1c79b5b9c",
     "scripts/storybook-interaction-smoke.sh": "606fd6facd6736b7f5247b718fca8c1b168e65eddb295998e249785a9e93f249",
     "scripts/storybook-requirement-gate.sh": "93100c324c67b596e5961cc0259a67a69b55599305c6b50efc4121bddb4a8148",
@@ -3930,11 +3935,11 @@
     "scripts/test_assert_storybook_page_layout.py": "6f63ed978555ae276b2fb98c7a2ee41cc6139ab2e741df7c63b7d3aa92078eb4",
     "scripts/test_assert_strict_coverage_lcov.py": "e61ac241ee3fa2f26d7300ebd601c97e5063c30613cb7c827ec3d74ef0f71737",
     "scripts/test_assert_v070_recovery.py": "78f1e5b45ca3284b154fcbed9eda1ae89aebf069f3986ac236408b3bbf22d9d2",
-    "scripts/test_cargo_guard.py": "baf9ac131a2b79bd445c04b5b5e138505a7b0b8a6c360e87a593e59f5b893119",
+    "scripts/test_cargo_guard.py": "0e81dded3ea70b2703cc03f0b22ad4b67d36ecadf260676cddf6041aaa16662b",
     "scripts/test_ci_head_reuse.py": "2855fec8ab71d3c9ad541508d3f6fd255de5a12ae7446e006b4b3373b448b64f",
     "scripts/test_ci_verification_state.py": "ce3ec8ce7dbcd9353d6d445595f403a4028396d9af58c7ca538d99a9bf087e23",
     "scripts/test_core_public_api_neutral.py": "7240e7e12435266ff9e629dcc734dfb3077f928f80a65ac65ef86be99bd42776",
-    "scripts/test_coverage_ci_storage.py": "39fa26be028571ce2ba270dd566f5328b90ec8268dd773716300a370f056e6de",
+    "scripts/test_coverage_ci_storage.py": "487ddc700d548e3eb609780be52b103f6bebd2eb2261e04037684121e9d7f0ec",
     "scripts/test_coverage_xvfb.py": "c36b9469cdc4f1b82bbc1fe9cdf2279436ae35f20fc735c9e41f30d1cedd9443",
     "scripts/test_hook_policy.py": "f60a5064021f4ed9b1c1ae6718fbfc9cef34c8493710ebc691634a7742fff1b5",
     "scripts/test_kuc_guardrails.py": "54cd70dd7e01fbe1b35064ed4b6808030e093e6b4ad2a372c51ffef2f818ac21",
@@ -3945,7 +3950,7 @@
     "scripts/test_native_ime_contract_ci.py": "f0c9e1d29a1a5bff5ea3428d545b16ebf3dda57a5801b8822426ac09a93a8baa",
     "scripts/test_next_storybook_page_change.py": "3f7d872e2e4afe3fa783492168be0776907c21c598591f23d17b79e6d26680ff",
     "scripts/test_package_native_ime_tools.py": "b1352203ec04529a035fe9e7db600521e3488be1c12d9b7f31c1a298b0aadeae",
-    "scripts/test_pr_ci_full_gate.py": "7ddb2ecc708c2f61a4530277020ab6ed57c4ffc7bb97a528bdd182c3671795cb",
+    "scripts/test_pr_ci_full_gate.py": "5f823cb130ba4a30ac2fe8a82f03ab7191eb81ccc8b713a9ce9bfa5bad5871cb",
     "scripts/test_publication_admission.py": "8cb915abf0fc9a221a1d831f23cae66dfc16d9ca35adf96b0bb0092d21cfe895",
     "scripts/test_receipt_refresh.py": "b2a584de98258559ba89a49fe8440ac9f27ce39d75fa33a100bbda8ebb2ce79d",
     "scripts/test_receipt_refresh_subprocess.py": "fa982a493f80db91f063d135d84ed52b46cf4ce5bc76f2d830a1c23074a5873b",
@@ -3953,6 +3958,7 @@
     "scripts/test_release_cleanup.py": "29b00147f6fea9cc8ddaa6b81e118802dfaf6d30536ce3f7f501bf3f9c8c1ebe",
     "scripts/test_release_readiness_routing.py": "8ce47b8e6b1454a27cc318f2b90d65108132ea93ad3ae054e66d34bab68b7302",
     "scripts/test_release_validation_scope.py": "90fa8d7adb4f715de4d49d0fdfabc854e4163e63dbc479c0704aceb49e041fb4",
+    "scripts/test_resource_admission.py": "fb16c1a451467d43278368d93094528c2ba1e9d68f140bdd8ab82f8ad382741c",
     "scripts/test_review_admission_wait.py": "34467e719df4346e8871cd1d671d9110efd69d547f47549ff4896b24ab61ceae",
     "scripts/test_scope_receipt.py": "c461d8b59434991557b8b084390efde59d6d593219a22225ae057f0810dac8dc",
     "scripts/test_scoped_ci_contract.py": "d7e08618a1b31d53976f05d248c9ccbdbedbce05ffa85178880aae3f411f2a89",
@@ -3992,6 +3998,6 @@
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
   "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "5baf4a27152faebda4474896c5de3a0041154183e01b96d962579f23833daf92",
+  "workflow_source_audit_fingerprint": "738eeecc5553ef65bae72db1746e7903adac2e7e3f7fdbce591f608473dee97c",
   "worktree_clean": true
 }
