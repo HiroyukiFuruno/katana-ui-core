@@ -424,12 +424,16 @@ if ((coverage_test_threads < coverage_parallel_binaries)); then
   coverage_parallel_binaries=1
 fi
 coverage_threads_per_binary="$((coverage_test_threads / coverage_parallel_binaries))"
-coverage_available_kib="$(df -Pk "${coverage_storage_dir}" | awk 'NR == 2 { print $4 }')"
 coverage_required_kib="$((coverage_min_free_gib * 1024 * 1024))"
-if ((coverage_available_kib < coverage_required_kib)); then
-  echo "strict coverage requires at least ${coverage_min_free_gib} GiB free after cleanup" >&2
-  exit 1
-fi
+check_coverage_capacity() {
+  local phase="$1"
+  local available_kib
+  available_kib="$(df -Pk "${coverage_storage_dir}" | awk 'NR == 2 { print $4 }')"
+  if [[ ! "${available_kib}" =~ ^[0-9]+$ ]] || ((available_kib < coverage_required_kib)); then
+    echo "strict coverage requires at least ${coverage_min_free_gib} GiB free before phase ${phase}" >&2
+    return 75
+  fi
+}
 ensure_coverage_target_cache_dir
 invalidate_coverage_profile
 export CARGO_TARGET_DIR="${coverage_target_dir}"
@@ -449,6 +453,7 @@ case "${coverage_cleanup_mode}" in
     ;;
 esac
 restore_coverage_target_owner_marker_after_cleanup
+check_coverage_capacity instrumented-build
 mkdir -p "${coverage_diagnostics_dir}"
 echo "coverage mode: ${coverage_mode}; scope: full; parallel binaries: ${coverage_parallel_binaries}; test threads per binary: ${coverage_threads_per_binary}"
 coverage_test_started_at="${SECONDS}"
@@ -497,7 +502,9 @@ else
     --output-path "${coverage_report_path}" \
     --ignore-filename-regex '(^|/)(tests/|[^/]+_tests/|tests\.rs$|[^/]+_tests\.rs$)'
 fi
+check_coverage_capacity summary-report
 python3 scripts/assert-strict-coverage-json.py --validate-profile "${coverage_report_path}"
+check_coverage_capacity lcov-report
 run_coverage_report "lcov" \
   "${coverage_packages[@]}" \
   --lcov \

@@ -30,7 +30,7 @@ impl Raster {
             &PlatformTextMetricsRequest::from_text(label, style.label_font.clone(), scale),
         )?;
         let mut request = request;
-        request.line_height_px = measured.line_height_px / scale.max(1.0);
+        request.line_height_px = measured.line_height_px;
         let raster = adapter.text_rasterizer.rasterize(&request)?;
         let width = (raster.width as f32 / scale).ceil() + style.button_padding_px as f32 * 2.0;
         let height = (raster.height as f32 / scale)

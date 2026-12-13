@@ -107,12 +107,14 @@ fn gutter_raster_uses_the_same_logical_extent_for_reservation_and_paint() {
         20.0,
     );
     let mut rasterizer = PlatformTextRasterizer::new(PlatformTextRasterConfig::default());
+    let mut logical_heights = Vec::new();
     for scale in [1.0, 1.5, 2.0] {
         let metrics: SharedTextMetrics = Rc::new(RefCell::new(PlatformTextMetricsFrame::default()));
         let raster =
             rasterize_gutter_label(&mut rasterizer, "128 日本語 ⭐️", &style, scale, &metrics)
                 .expect("gutter label should rasterize");
         let (width, height) = LogicalRasterExtent::size(&raster, scale);
+        logical_heights.push(height);
         let reservation = UiRect::new(0, 0, width.saturating_add(12), height);
         let bounds = gutter_label_bounds(reservation, &raster, scale);
         let text_viewport = UiRect::new(reservation.width as i32, 0, 240, reservation.height);
@@ -124,4 +126,5 @@ fn gutter_raster_uses_the_same_logical_extent_for_reservation_and_paint() {
             "gutter label must not overlap the text viewport at scale {scale}"
         );
     }
+    assert!(logical_heights.windows(2).all(|pair| pair[0] == pair[1]));
 }

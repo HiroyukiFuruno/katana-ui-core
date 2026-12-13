@@ -6,7 +6,7 @@ use std::cell::RefCell;
 
 pub struct UiTreeCanvasRenderer {
     pub(super) palette: UiTreeCanvasPalette,
-    pub(super) text: TextRenderer,
+    pub(in crate::raster_host) text: TextRenderer,
     pub(in crate::raster_host) document_text: TextRenderer,
     pub(in crate::raster_host) export_text: TextRenderer,
     pub(in crate::raster_host) code_text: TextRenderer,

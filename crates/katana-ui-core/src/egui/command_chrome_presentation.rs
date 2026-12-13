@@ -96,7 +96,7 @@ impl EguiCommandChromeAdapter {
             &PlatformTextMetricsRequest::from_text(label, style.font.clone(), scale),
         )?;
         let mut request = request;
-        request.line_height_px = measured.line_height_px / scale.max(1.0);
+        request.line_height_px = measured.line_height_px;
         let raster = self.text_rasterizer.rasterize(&request)?;
         let pixels = raster.rgba_pixels.iter().flatten().copied().collect();
         Ok(RenderedRaster::new(
@@ -167,4 +167,42 @@ fn split_secondary_width(action: &CommandChromeAction) -> u32 {
     )
     .then_some(SPLIT_SECONDARY_WIDTH_PX)
     .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::command_chrome_types::CommandChromeRasterStyle;
+    use super::EguiCommandChromeAdapter;
+    use crate::molecule::RgbaColor;
+    use crate::svg_raster::UiSvgRasterConfig;
+    use crate::text_raster::PlatformTextRasterConfig;
+    use crate::theme::{FontFamily, FontToken};
+
+    fn label_height(scale: f32) -> u32 {
+        let mut adapter = EguiCommandChromeAdapter::new(
+            PlatformTextRasterConfig::default(),
+            UiSvgRasterConfig::default(),
+        );
+        let style = CommandChromeRasterStyle {
+            font: FontToken {
+                name: "command-chrome-scale-test".to_owned(),
+                family: FontFamily::Proportional,
+                size: 16.0,
+                weight: 400,
+            },
+            text_color_rgba: [240, 240, 240, 255],
+            icon_color: RgbaColor::new(240, 240, 240, 255),
+            line_height_px: 24.0,
+            icon_size_px: 16,
+        };
+        adapter
+            .raster_label("scale 2", &style, scale)
+            .expect("command label raster should succeed")
+            .height
+    }
+
+    #[test]
+    fn command_label_keeps_logical_line_height_at_hidpi_scale() {
+        assert_eq!(label_height(1.0), label_height(2.0));
+    }
 }

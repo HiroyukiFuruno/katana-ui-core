@@ -5,8 +5,6 @@ use std::rc::Rc;
 
 const ROOT_EVENT_FRAME_WIDTH: f32 = 800.0;
 const ROOT_EVENT_FRAME_HEIGHT: f32 = 600.0;
-const ROOT_EVENT_INPUT_X: f32 = 100.0;
-const ROOT_EVENT_INPUT_Y: f32 = 580.0;
 
 mod router_context {
     use super::*;

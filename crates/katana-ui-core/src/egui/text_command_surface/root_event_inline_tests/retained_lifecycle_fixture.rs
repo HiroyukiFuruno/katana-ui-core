@@ -1,7 +1,7 @@
 use super::retained_lifecycle_presentation::LifecyclePresentation;
 use super::{
     CommandChromeSearchEvent, KucOpaqueHostEffectBatch, KucRootEventBatchContext,
-    ROOT_EVENT_FRAME_HEIGHT, ROOT_EVENT_FRAME_WIDTH, ROOT_EVENT_INPUT_X, ROOT_EVENT_INPUT_Y,
+    ROOT_EVENT_FRAME_HEIGHT, ROOT_EVENT_FRAME_WIDTH,
 };
 use crate::egui::text_command_surface::{
     EguiTextCommandSurfaceCommandFamilyProjection, EguiTextCommandSurfaceHostProjectionEncoder,
@@ -56,9 +56,11 @@ impl RetainedSearchFixture {
             },
         );
         let root = EguiTextCommandSurfaceRootFactory::new().retain_with_lease(lease)?;
+        let context = egui::Context::default();
+        context.enable_accesskit();
         Ok(Self {
             root,
-            context: egui::Context::default(),
+            context,
             router_seen_query,
             host_mutations,
         })
@@ -66,27 +68,46 @@ impl RetainedSearchFixture {
     pub(super) fn query_frame(
         &mut self,
     ) -> Result<EguiTextCommandSurfaceHostRootFrame, Box<dyn std::error::Error>> {
-        let _ = self.render_frame(Vec::new());
-        self.render_frame(vec![
+        let (_, initial_output) = self.render_frame(Vec::new())?;
+        let bounds = initial_output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .and_then(|update| {
+                update.nodes.iter().find_map(|(_, node)| {
+                    (node.role() == egui::accesskit::Role::TextInput
+                        && node.label() == Some("検索語"))
+                    .then(|| node.bounds())
+                })
+            })
+            .flatten()
+            .ok_or("initial search query bounds missing")?;
+        let input_point = egui::pos2(
+            ((bounds.x0 + bounds.x1) / 2.0) as f32,
+            ((bounds.y0 + bounds.y1) / 2.0) as f32,
+        );
+        let (frame, _) = self.render_frame(vec![
             egui::Event::PointerButton {
-                pos: egui::pos2(ROOT_EVENT_INPUT_X, ROOT_EVENT_INPUT_Y),
+                pos: input_point,
                 button: egui::PointerButton::Primary,
                 pressed: true,
                 modifiers: egui::Modifiers::default(),
             },
             egui::Event::PointerButton {
-                pos: egui::pos2(ROOT_EVENT_INPUT_X, ROOT_EVENT_INPUT_Y),
+                pos: input_point,
                 button: egui::PointerButton::Primary,
                 pressed: false,
                 modifiers: egui::Modifiers::default(),
             },
             egui::Event::Text(String::from("⭐️")),
-        ])
+        ])?;
+        Ok(frame)
     }
     fn render_frame(
         &mut self,
         events: Vec<egui::Event>,
-    ) -> Result<EguiTextCommandSurfaceHostRootFrame, Box<dyn std::error::Error>> {
+    ) -> Result<(EguiTextCommandSurfaceHostRootFrame, egui::FullOutput), Box<dyn std::error::Error>>
+    {
         let mut frame = None;
         let mut output = self.context.run_ui(
             egui::RawInput {
@@ -104,6 +125,9 @@ impl RetainedSearchFixture {
             },
         );
         output.textures_delta.clear();
-        Ok(frame.ok_or_else(|| "root frame missing".to_owned())??)
+        Ok((
+            frame.ok_or_else(|| "root frame missing".to_owned())??,
+            output,
+        ))
     }
 }

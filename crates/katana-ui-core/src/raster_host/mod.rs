@@ -94,6 +94,8 @@ mod canvas_text_selection_regression_tests;
 #[cfg(test)]
 mod ui_tree_canvas_grid_regression_tests;
 #[cfg(test)]
+mod ui_tree_canvas_grid_text_regression_tests;
+#[cfg(test)]
 mod ui_tree_canvas_hit_tests;
 #[cfg(test)]
 mod ui_tree_canvas_image_cache_regression_tests;

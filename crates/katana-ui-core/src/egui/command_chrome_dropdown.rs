@@ -1,3 +1,4 @@
+use super::EguiCommandChromeAdapter;
 use super::command_chrome_dropdown_render::{
     DropdownAreaContext, RenderedDropdownItem, render_dropdown_area, render_dropdown_items,
 };
@@ -6,7 +7,6 @@ use super::command_chrome_types::{
     CommandChromePaintStyle, CommandChromeRasterStyle, EguiCommandChromeDropdownFrame,
     EguiCommandChromeDropdownItemFrame, EguiCommandChromeError,
 };
-use super::{EguiCommandChromeAdapter, ui_rect};
 use crate::interaction::placement::{Rect, Size};
 use crate::molecule::command_chrome::{
     CommandChromeDropdown, CommandChromeDropdownLayout, CommandChromeOpenDropdown,
@@ -35,7 +35,7 @@ pub(super) fn dropdown_layout(
     Ok((
         CommandChromeDropdownLayout::new(
             placement_rect(trigger_bounds),
-            placement_rect(ui_rect(ui.ctx().content_rect())),
+            content_viewport_rect(ui),
             size,
         ),
         rendered,
@@ -119,6 +119,21 @@ fn dropdown_size(items: &[RenderedDropdownItem]) -> Size {
 
 fn placement_rect(bounds: UiRect) -> Rect {
     Rect::new(bounds.x, bounds.y, bounds.width, bounds.height)
+}
+
+fn content_viewport_rect(ui: &egui::Ui) -> Rect {
+    let content = ui.ctx().content_rect();
+    /* WHY: 小数の境界を同じ整数矩形へ内向きに丸め、dropdown が root の外へ出ないようにする。 */
+    let min_x = content.min.x.ceil() as i32;
+    let min_y = content.min.y.ceil() as i32;
+    let max_x = content.max.x.floor() as i32;
+    let max_y = content.max.y.floor() as i32;
+    Rect::new(
+        min_x,
+        min_y,
+        max_x.saturating_sub(min_x).max(0) as u32,
+        max_y.saturating_sub(min_y).max(0) as u32,
+    )
 }
 
 fn ui_rect_from_placement(bounds: Rect) -> UiRect {

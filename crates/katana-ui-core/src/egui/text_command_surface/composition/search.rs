@@ -27,14 +27,16 @@ impl EguiTextCommandSurfaceAdapter {
             .then_some(surface.search.as_mut())
             .flatten()
             .map(|search| {
+                let available_width = ui.max_rect().width();
                 self.show_in(ui, search_rect, |child, adapter| {
-                    adapter.show_search_strip(
+                    adapter.show_search_strip_with_width(
                         child,
                         search,
                         &style.chrome_raster,
                         &style.chrome_paint,
                         &style.search,
                         document_text_input_focused,
+                        available_width,
                     )
                 })
             })

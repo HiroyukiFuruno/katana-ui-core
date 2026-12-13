@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
+### Fixed
+
+- Grid セルの折り返し描画と clip を修正し、フォントロール・折り返し方式・描画に一致する行数計測を追加した。 (#225, #226)
+- テキストの行間と基準線の計測を実際のフォントと描画位置に合わせた。 (#224)
+- hover 描画領域を自然な行高・通常の hit 判定・後続要素の配置から独立して指定できるようにした。 (#223)
+
+### Changed
+
+- `GridCellAppearance` に `font_role` と `wrap_mode` を追加した。Rust の構造体リテラルでこの型を構築している利用者は、新フィールドを指定するか `..Default::default()` を追加する必要がある。
+- clean coverage の一時 target を実行ごとに分離し、証跡保存後の回収と容量確認を行う。 (#219)
+- 依存ライブラリを最新の安定版に更新した。
+
 ## [0.7.12] - 2026-12-13
 
 ### Changed

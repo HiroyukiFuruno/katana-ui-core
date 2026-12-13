@@ -45,6 +45,44 @@ fn outside_pointer_respects_enabled_item_exclusions_and_pressed_state() {
     ));
 }
 
+#[test]
+fn content_viewport_rounds_fractional_bounds_inward() {
+    let context = egui::Context::default();
+    let mut output = None;
+    let mut frame_output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_max(
+                egui::pos2(-0.25, -0.5),
+                egui::pos2(100.25, 50.5),
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| output = Some(content_viewport_rect(ui)),
+    );
+    frame_output.textures_delta.clear();
+    assert_eq!(
+        output.expect("egui must execute the viewport calculation"),
+        Rect::new(0, 0, 100, 50)
+    );
+
+    let mut output = None;
+    let mut frame_output = context.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_max(
+                egui::pos2(10.25, 20.5),
+                egui::pos2(110.75, 70.75),
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| output = Some(content_viewport_rect(ui)),
+    );
+    frame_output.textures_delta.clear();
+    assert_eq!(
+        output.expect("egui must execute the viewport calculation"),
+        Rect::new(11, 21, 99, 49)
+    );
+}
+
 fn item(bounds: UiRect, disabled: bool) -> EguiCommandChromeDropdownItemFrame {
     EguiCommandChromeDropdownItemFrame {
         item_id: "item".to_string(),

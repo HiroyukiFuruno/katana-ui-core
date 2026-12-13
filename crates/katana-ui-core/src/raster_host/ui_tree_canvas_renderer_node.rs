@@ -114,9 +114,7 @@ impl UiTreeCanvasRenderer {
                 UiTreeControlRenderer::draw_loading(canvas, &self.text, node, x, y, palette)
             }
             UiNodeKind::ProgressBar => UiTreeProgressRenderer::draw(canvas, node, x, y, palette),
-            UiNodeKind::Grid => {
-                UiTreeGridRenderer::draw(canvas, &self.text, node, x, y, area, palette)
-            }
+            UiNodeKind::Grid => UiTreeGridRenderer::draw(canvas, self, node, x, y, area, palette),
             _ => return false,
         }
         true

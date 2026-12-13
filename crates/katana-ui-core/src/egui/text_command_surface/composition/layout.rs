@@ -3,7 +3,6 @@ use super::{
     EguiTextCommandSurface, EguiTextCommandSurfaceAdapter, EguiTextCommandSurfaceError,
     TextCommandSurfaceStyle,
 };
-const SEARCH_INPUT_FRAME_HEIGHT_PX: u32 = 4;
 const SOURCE_ADDRESS_HEIGHT_PX: f32 = 36.0;
 const STATUS_BAR_HEIGHT_PX: f32 = 28.0;
 const DIAGNOSTICS_LIST_HEIGHT_PX: f32 = 166.0;
@@ -66,6 +65,7 @@ impl EguiTextCommandSurfaceAdapter {
             })
             .transpose()?
             .unwrap_or(0.0);
+        let search_height = self.measure_search_height(ui, surface, style, search_visible)?;
         Ok(Heights {
             tab_strip: if presence.tab_strip {
                 super::super::tab_strip_retained::TAB_STRIP_HEIGHT_PX
@@ -78,15 +78,7 @@ impl EguiTextCommandSurfaceAdapter {
                 0.0
             },
             toolbar,
-            search: if search_visible {
-                style
-                    .search
-                    .input_height_px
-                    .saturating_add(SEARCH_INPUT_FRAME_HEIGHT_PX)
-                    .max(1) as f32
-            } else {
-                0.0
-            },
+            search: search_height,
             status: if presence.status_bar {
                 STATUS_BAR_HEIGHT_PX
             } else {
@@ -98,6 +90,27 @@ impl EguiTextCommandSurfaceAdapter {
                 0.0
             },
         })
+    }
+
+    fn measure_search_height(
+        &mut self,
+        ui: &egui::Ui,
+        surface: &EguiTextCommandSurface,
+        style: &TextCommandSurfaceStyle,
+        visible: bool,
+    ) -> Result<f32, EguiTextCommandSurfaceError> {
+        let Some(search_strip) = visible.then_some(surface.search.as_ref()).flatten() else {
+            return Ok(0.0);
+        };
+        let metrics = self.chrome.measure_search_layout(
+            ui,
+            search_strip,
+            &style.chrome_raster,
+            &style.search,
+            ui.max_rect().width(),
+        )?;
+        Ok(metrics.row_height as f32 * metrics.rows as f32
+            + metrics.row_gap as f32 * metrics.rows.saturating_sub(1) as f32)
     }
 }
 impl CompositionLayout {
