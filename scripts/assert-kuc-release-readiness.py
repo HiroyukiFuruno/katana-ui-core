@@ -739,11 +739,11 @@ def justfile_test_scope_failures(root: Path = ROOT) -> list[str]:
         'coverage: fmt-check ast-lint\n    {{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"\n    just coverage-container',
         "coverage-iterate: fmt-check ast-lint\n    just coverage-container-iterate",
         "coverage-adapter-supplement test_target test_filter: fmt-check ast-lint\n    KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} just coverage-container-adapter-supplement",
-        '{{CARGO_GUARD}} run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
-        '{{CARGO_GUARD}} run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
-        '{{CARGO_GUARD}} run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
+        '{{CARGO_GUARD}} try-run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
+        '{{CARGO_GUARD}} try-run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
+        '{{CARGO_GUARD}} try-run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh',
         "_coverage-container-run reuse:",
-        'bash scripts/coverage/run-container.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"',
+        'bash scripts/coverage/build-and-run.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"',
         "check: fmt-check ast-lint check-types lint unit-test",
         "python3 scripts/assert-strict-coverage-json.py --self-test",
         "python3 scripts/assert-strict-coverage-lcov.py --self-test",
@@ -858,7 +858,7 @@ def justfile_test_scope_failures(root: Path = ROOT) -> list[str]:
         "python3 scripts/coverage/run-test-binaries.py",
         '--max-parallel-binaries "${coverage_parallel_binaries}"',
         '--test-threads "${coverage_threads_per_binary}"',
-        'coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-2}"',
+        'coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-80}"',
         'df -Pk "${coverage_storage_dir}"',
         "run_cargo llvm-cov report --quiet",
         "run_cargo_raw llvm-cov report --show-missing-lines",
@@ -1978,19 +1978,19 @@ def write_justfile_test_scope_self_test_file(
         "    KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} just coverage-container-adapter-supplement\n"
         "\n"
         "coverage-linux:\n"
-        '    {{CARGO_GUARD}} run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
+        '    {{CARGO_GUARD}} try-run -- env CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
         "\n"
         "coverage-linux-iterate:\n"
-        '    {{CARGO_GUARD}} run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
+        '    {{CARGO_GUARD}} try-run -- env KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
         "\n"
         "coverage-linux-adapter-supplement test_target test_filter:\n"
-        '    {{CARGO_GUARD}} run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
+        '    {{CARGO_GUARD}} try-run -- env KUC_COVERAGE_SUPPLEMENT_TARGET={{quote(test_target)}} KUC_COVERAGE_SUPPLEMENT_FILTER={{quote(test_filter)}} KUC_COVERAGE_REUSE=1 CARGO="{{CARGO_TOOL}}" bash scripts/run-strict-coverage.sh\n'
         "\n"
         "coverage-container-adapter-supplement:\n"
         "    just _coverage-container-run 1\n"
         "\n"
         "_coverage-container-run reuse:\n"
-        '    bash scripts/coverage/run-container.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"\n'
+        '    {{CARGO_GUARD}} try-run -- bash scripts/coverage/build-and-run.sh "{{COVERAGE_IMAGE}}" "{{REPO_ROOT}}" "{{COVERAGE_BUILD_JOBS}}" "{{COVERAGE_TEST_THREADS}}" "{{reuse}}"\n'
         "\n"
         "cargo-test:\n"
         "    {{CARGO}} test {{KUC_WORKSPACE_PACKAGES}} --all-targets --locked\n"
@@ -2157,7 +2157,7 @@ def write_justfile_test_scope_self_test_file(
         "python3 scripts/coverage/run-test-binaries.py \\\n"
         '  --max-parallel-binaries "${coverage_parallel_binaries}" \\\n'
         '  --test-threads "${coverage_threads_per_binary}"\n'
-        'coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-2}"\n'
+        'coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-80}"\n'
         'df -Pk "${coverage_storage_dir}"\n'
         "run_coverage_report \"summary-json\" \\\n"
         '  "${coverage_packages[@]}" --json --summary-only \\\n'

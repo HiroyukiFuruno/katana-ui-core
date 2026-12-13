@@ -6,6 +6,17 @@ if [[ "$(uname -s)" != "Linux" ]]; then
   exit 1
 fi
 
+coverage_storage_dir="${CARGO_TARGET_DIR:-target}"
+mkdir -p "${coverage_storage_dir}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-80}"
+if [[ ! "${coverage_min_free_gib}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "KUC_COVERAGE_MIN_FREE_GIB must be a positive integer" >&2
+  exit 1
+fi
+python3 scripts/maintenance/resource_admission.py --path "${coverage_storage_dir}" \
+  --jobs "${CARGO_BUILD_JOBS}" --minimum-free-gib "${coverage_min_free_gib}"
+
 if ! command -v Xvfb >/dev/null; then
   echo "Xvfb is required for strict native-window coverage" >&2
   exit 1
@@ -83,7 +94,6 @@ export KUC_STORYBOOK_MOUSE_TRACE="${CARGO_TARGET_DIR:-target}/kuc-storybook-mous
 # workspaceは0、外部依存はCargo.tomlのpackage overrideで2を維持する。
 export CARGO_PROFILE_TEST_OPT_LEVEL=0
 
-coverage_storage_dir="${CARGO_TARGET_DIR:-target}"
 coverage_target_dir="${coverage_storage_dir}/llvm-cov-target"
 coverage_reuse="${KUC_COVERAGE_REUSE:-0}"
 coverage_test_threads="${COVERAGE_TEST_THREADS:-8}"
@@ -414,11 +424,6 @@ if ((coverage_test_threads < coverage_parallel_binaries)); then
   coverage_parallel_binaries=1
 fi
 coverage_threads_per_binary="$((coverage_test_threads / coverage_parallel_binaries))"
-coverage_min_free_gib="${KUC_COVERAGE_MIN_FREE_GIB:-2}"
-if [[ ! "${coverage_min_free_gib}" =~ ^[1-9][0-9]*$ ]]; then
-  echo "KUC_COVERAGE_MIN_FREE_GIB must be a positive integer" >&2
-  exit 1
-fi
 coverage_available_kib="$(df -Pk "${coverage_storage_dir}" | awk 'NR == 2 { print $4 }')"
 coverage_required_kib="$((coverage_min_free_gib * 1024 * 1024))"
 if ((coverage_available_kib < coverage_required_kib)); then

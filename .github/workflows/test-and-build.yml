@@ -108,6 +108,54 @@ jobs:
           test "$scope" = automation || test "$scope" = documentation || test "$scope" = release-metadata || test "$scope" = full
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
+  windows-tool-smoke:
+    name: Windows tool smoke
+    needs: validation-scope
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft && startsWith(github.head_ref, 'release/v') && needs.validation-scope.outputs.scope == 'full'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+      - name: Configure Git Bash
+        shell: pwsh
+        run: |
+          $gitBash = Join-Path $env:ProgramFiles 'Git\bin'
+          if (!(Test-Path (Join-Path $gitBash 'bash.exe'))) { throw 'Git Bash is not installed' }
+          $gitBash | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install just without unzip
+        run: cargo install just --locked --jobs 2
+      - name: Verify guarded Git Bash and job budget
+        shell: bash
+        env:
+          PYTHON: python
+          KUC_BUILD_MIN_FREE_GIB: 1
+        run: |
+          python scripts/maintenance/cargo_guard.py try-run -- bash scripts/maintenance/run-resource-command.sh . 1 \
+            python -c 'import os; assert os.environ["CARGO_BUILD_JOBS"] == "1"'
+          shell_path="$(cygpath -w "$BASH")"
+          python scripts/maintenance/cargo_guard.py try-run -- "$shell_path" scripts/maintenance/run-resource-command.sh . 1 \
+            python -c 'import os; assert os.environ["CARGO_BUILD_JOBS"] == "1"'
+          just --list > /dev/null
+
+  macos-resource-smoke:
+    name: macOS resource smoke
+    needs: validation-scope
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft && startsWith(github.head_ref, 'release/v') && needs.validation-scope.outputs.scope == 'full'
+    runs-on: macos-latest
+    env:
+      JOBS: 1
+      KUC_RESOURCE_ADMISSION_ATTEMPTS: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+      - run: just check-types
+      - run: python3 scripts/maintenance/cargo_guard.py try-run -- bash scripts/maintenance/run-resource-command.sh . 1 cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
+
   test:
     name: Test and Build
     needs: validation-scope
@@ -116,10 +164,21 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      JOBS: ${{ matrix.os == 'macos-latest' && '1' || '2' }}
+      KUC_RESOURCE_ADMISSION_ATTEMPTS: ${{ matrix.os == 'macos-latest' && '6' || '1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Configure Git Bash on Windows
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $gitBash = Join-Path $env:ProgramFiles 'Git\bin'
+          if (!(Test-Path (Join-Path $gitBash 'bash.exe'))) { throw 'Git Bash is not installed' }
+          $gitBash | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Verify release candidate admission
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v')
@@ -170,8 +229,12 @@ jobs:
         run: choco install ffmpeg --yes --no-progress
 
       - name: Install just
-        if: steps.reuse.outputs.reuse != 'true'
+        if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
         uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+
+      - name: Install just on Windows
+        if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'windows-latest'
+        run: cargo install just --locked --jobs 2
 
       - name: Install ast-lint
         if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'

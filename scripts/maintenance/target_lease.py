@@ -35,8 +35,8 @@ def lease_path(target):
 
 
 class TargetLease:
-    def __init__(self, root, command, lock, cleanup):
-        self.path = lease_path(target_directory(root, command))
+    def __init__(self, root, command, lock, cleanup, target=None):
+        self.path = lease_path(target if target is not None else target_directory(root, command))
         self.lock = lock
         self.cleanup = cleanup
         self.handle = None

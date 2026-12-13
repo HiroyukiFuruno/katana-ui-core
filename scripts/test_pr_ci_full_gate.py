@@ -142,6 +142,39 @@ class FullPrCiGateTest(unittest.TestCase):
         self.assertIn("target/debug/katana-ui-core-native-ime-evidence.exe", packaging)
         self.assertIn("target/debug/kuc-native-ime-verify.exe", packaging)
 
+    def test_windows_tools_use_git_bash_and_do_not_require_unzip(self) -> None:
+        ci = working_tree(".github/workflows/test-and-build.yml")
+        preflight = working_tree(".github/workflows/release-preflight.yml")
+        smoke = ci.split("  windows-tool-smoke:\n", 1)[1].split("\n  test:\n", 1)[0]
+        self.assertIn("github.event.pull_request.draft", smoke)
+        self.assertIn("needs.validation-scope.outputs.scope == 'full'", smoke)
+        self.assertIn("runs-on: windows-latest", smoke)
+        self.assertIn("cargo install just --locked --jobs 2", smoke)
+        self.assertIn('try-run -- bash scripts/maintenance/run-resource-command.sh', smoke)
+        self.assertIn('try-run -- "$shell_path"', smoke)
+        setup = ci.split("      - name: Configure Git Bash on Windows\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("$env:GITHUB_PATH", setup)
+        self.assertIn("Git\\bin", setup)
+        install = ci.split("      - name: Install just on Windows\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("matrix.os == 'windows-latest'", install)
+        self.assertIn("cargo install just --locked --jobs 2", install)
+        native = preflight.split("      - name: Build release native producer and verifier\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn('shell_path="$BASH"', native)
+        self.assertIn('cygpath -w "$shell_path"', native)
+        self.assertIn('try-run -- "$shell_path"', native)
+
+    def test_macos_resource_budget_is_used_by_both_release_builds(self) -> None:
+        ci = working_tree(".github/workflows/test-and-build.yml")
+        preflight = working_tree(".github/workflows/release-preflight.yml")
+        smoke = ci.split("  macos-resource-smoke:\n", 1)[1].split("\n  test:\n", 1)[0]
+        self.assertIn("github.event.pull_request.draft", smoke)
+        self.assertIn("JOBS: 1", smoke)
+        self.assertIn("just check-types", smoke)
+        self.assertIn("run-resource-command.sh . 1 cargo build --release", smoke)
+        self.assertIn("JOBS: ${{ matrix.os == 'macos-latest' && '1' || '2' }}", ci)
+        self.assertIn('if [[ "$RUNNER_OS" == macOS ]]; then build_jobs=1; fi', preflight)
+        self.assertIn('run-resource-command.sh . "$build_jobs"', preflight)
+
     def test_all_required_workflows_start_for_every_pr_path(self) -> None:
         for path in REQUIRED_WORKFLOWS:
             with self.subTest(path=path):

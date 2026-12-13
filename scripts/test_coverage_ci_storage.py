@@ -24,6 +24,22 @@ ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class CoverageCiStorageTests(unittest.TestCase):
+    def test_native_coverage_uses_the_admitted_build_job_count(self) -> None:
+        source = STRICT_COVERAGE.read_text()
+        assignment = 'export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"'
+        self.assertLess(source.index(assignment), source.index("resource_admission.py"))
+        self.assertIn('--jobs "${CARGO_BUILD_JOBS}"', source)
+        for requested, expected in ((None, "2"), ("8", "8")):
+            environment = dict(os.environ)
+            environment.pop("CARGO_BUILD_JOBS", None)
+            if requested is not None:
+                environment["CARGO_BUILD_JOBS"] = requested
+            result = subprocess.run(
+                ["bash", "-c", assignment + "; printenv CARGO_BUILD_JOBS"],
+                env=environment, text=True, capture_output=True, check=True,
+            )
+            self.assertEqual(result.stdout.strip(), expected)
+
     def test_full_gate_admission_binds_scoped_checkout_to_pr_head(self) -> None:
         source_sha = "a" * 40
         synthetic_merge_sha = "b" * 40

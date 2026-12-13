@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.12] - 2026-12-13
+
+### Changed
+
+- 全量検査の開始前に資源不足と重い検査の競合を検出する。 (#222)
+- 依存ライブラリを最新の安定版に更新する。
+
 ## [0.7.11] - 2026-12-09
 
 ### Fixed
