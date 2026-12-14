@@ -1,10 +1,84 @@
-use super::{Canvas, UiTreeCanvasRenderer, UiTreeRenderArea};
+use super::{
+    Canvas, UiTreeCanvasRenderer, UiTreeRenderArea, UiTreeStorybookHost, UiTreeSurfaceHost,
+};
 use crate::render_model::{
-    UiGridCell, UiGridCellAppearance, UiGridProps, UiGridViewport, UiNode, UiNodeKind, UiRect,
+    UiGridCell, UiGridCellAppearance, UiGridProps, UiGridViewport, UiGridWrapMode, UiNode,
+    UiNodeKind, UiRect,
 };
 use crate::theme::ThemeSnapshot;
 
 const BACKGROUND: u32 = 0xFEFEFE;
+
+#[test]
+fn public_hosts_measure_the_lines_they_paint() {
+    let storybook = UiTreeStorybookHost::new(ThemeSnapshot::light());
+    let surface = UiTreeSurfaceHost::new(ThemeSnapshot::light());
+    for (text, width, wrap, mode) in [
+        ("MMMMMMMM", 35, true, UiGridWrapMode::Word),
+        ("MMMMMMMM", 36, true, UiGridWrapMode::Grapheme),
+        ("abc\r\nXYZ", 90, false, UiGridWrapMode::Word),
+        ("漢字かなABC", 45, true, UiGridWrapMode::Grapheme),
+    ] {
+        let appearance = UiGridCellAppearance {
+            wrap_text: wrap,
+            wrap_mode: mode,
+            ..Default::default()
+        };
+        let count = surface.grid_cell_line_count(text, &appearance, width);
+        assert_eq!(
+            count,
+            storybook.grid_cell_line_count(text, &appearance, width)
+        );
+        let height = 200;
+        let root = measurement_grid(text, width as u32, height, appearance);
+        let area = UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width,
+            height: height as usize,
+            scroll_y: 0.0,
+        };
+        let mut first = Canvas::new(width, height as usize, BACKGROUND);
+        let mut second = Canvas::new(width, height as usize, BACKGROUND);
+        surface.render(&mut first, &root, area);
+        storybook.render(&mut second, &root, area);
+        assert_eq!(first.pixels(), second.pixels());
+        for line in 0..count {
+            let painted = (line * 21..(line + 1) * 21)
+                .any(|y| (0..width).any(|x| pixel_at(&first, x, y) != BACKGROUND));
+            assert!(painted, "missing line {line} for {text:?} at width {width}");
+        }
+        assert!(
+            (count * 21..height as usize)
+                .all(|y| (0..width).all(|x| pixel_at(&first, x, y) == BACKGROUND))
+        );
+    }
+}
+
+fn measurement_grid(
+    text: &str,
+    width: u32,
+    height: u32,
+    appearance: UiGridCellAppearance,
+) -> UiNode {
+    let rect = UiRect::new(0, 0, width, height);
+    UiNode::new(UiNodeKind::Grid, "grid").grid(UiGridProps {
+        viewport: UiGridViewport {
+            width,
+            height,
+            ..Default::default()
+        },
+        show_grid_lines: false,
+        cells: vec![UiGridCell {
+            bounds: rect,
+            clipped_bounds: rect,
+            text: text.to_owned(),
+            appearance,
+            ..Default::default()
+        }],
+        ..Default::default()
+    })
+}
 
 #[test]
 fn grid_wrap_paints_second_line_inside_cell_and_keeps_unwrapped_single_line() {
