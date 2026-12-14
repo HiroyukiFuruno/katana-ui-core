@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-14
+
+### Added
+
+- Expose grid cell line measurement through raster surface and storybook hosts.
+
 ## [0.8.0] - 2026-12-14
 
 ### Fixed

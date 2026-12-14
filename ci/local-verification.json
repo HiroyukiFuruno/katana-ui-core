@@ -1,7 +1,7 @@
 {
-  "actual_head_sha": "b80f37f006dd1db3d22c05103b00e6800f459fcc",
+  "actual_head_sha": "9eb2782d34b97ffcb900f4df5a4e1a5c96c262dd",
   "configuration_digest": "c361da8c89b0088dfbb18bff2c289874efa8916403fcd25e531ade557cc95b85",
-  "created_at": "2026-12-14T03:35:07Z",
+  "created_at": "2026-12-14T10:19:29Z",
   "documentation_digest": "2af624c84651d6919bbb6db742d3daf5bdcb24be2ae1fb0bf758992f5122bb38",
   "documentation_results": [
     {
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-14T03:35:05Z",
+      "finished_at": "2026-12-14T10:19:28Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-14T03:35:00Z"
+      "started_at": "2026-12-14T10:19:24Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-14T03:35:06Z",
+      "finished_at": "2026-12-14T10:19:28Z",
       "name": "release-readiness",
-      "started_at": "2026-12-14T03:35:05Z"
+      "started_at": "2026-12-14T10:19:28Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-14T03:35:06Z",
+      "finished_at": "2026-12-14T10:19:28Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-14T03:35:06Z"
+      "started_at": "2026-12-14T10:19:28Z"
     }
   ],
   "documentation_targets": [
@@ -41,9 +41,9 @@
     "root-plan-task-drift"
   ],
   "environment_digest": "305bc62254d868b0464cb9b553db9e41f518b9db71edb9dce14ac1fc873a3338",
-  "input_digest": "8ff0700b40c75fad79a7ce880025e97b855e6e04393d752ae3c7d9f338b86244",
-  "input_digest_after": "8ff0700b40c75fad79a7ce880025e97b855e6e04393d752ae3c7d9f338b86244",
-  "input_digest_before": "8ff0700b40c75fad79a7ce880025e97b855e6e04393d752ae3c7d9f338b86244",
+  "input_digest": "435eb1f05c1979bca4621441d628a755a70429f61c19112fbfb8abfd0c81f152",
+  "input_digest_after": "435eb1f05c1979bca4621441d628a755a70429f61c19112fbfb8abfd0c81f152",
+  "input_digest_before": "435eb1f05c1979bca4621441d628a755a70429f61c19112fbfb8abfd0c81f152",
   "local_context": {
     "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
     "cargo_configuration": [],
@@ -106,12 +106,12 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-14T03:35:00Z",
+      "finished_at": "2026-12-14T10:19:24Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-14T03:28:26Z"
+      "started_at": "2026-12-14T10:07:49Z"
     }
   ],
-  "product_digest": "fc2b784a1d8cee21934016915e93534ea5316de35e8bf8bdec696068cbd1aa1f",
+  "product_digest": "16fdab5d3d50e2e8f3304c131033b5aa2b863bd7f0aa1cc652366a8b2927a25d",
   "schema_version": 4,
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
@@ -166,12 +166,12 @@
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "ba264ea515b383889d0a66ac5156ba4a5fff23c765e53d174cc717ab35043142",
+    "CHANGELOG.md": "e6423694dfabdb81f793f87a2d7c23fd2aa9c596cbfda9887cf014f91195e8df",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "83aca5b571c47f9cb6388ecb2417df734a6cf5bd0be90673c78deb934aca01ef",
-    "Cargo.toml": "e331013c4c14e237ac7ae471db8f428c2cf3ce65a1da7341ddbb23b70f9d193c",
+    "Cargo.lock": "d474fe4521034a56abe7095e9c5b1e2b86e3466e6af992e914924aa9927123bc",
+    "Cargo.toml": "486c0295d28c9ccb0327e1f7fb01259e09019018d3302652601e5fa74408a4da",
     "Justfile": "c640bd115319d6dc0ced3146b5e83d829c742a9f976fca3c359baa1f9e666030",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
     "README.md": "6a2fd160ab804c23156ba5a98fcde3922356f5bfc3253bc4641a2face38e27cb",
@@ -2524,7 +2524,7 @@
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_lines.rs": "e6a17563daf87f7ca162aa90276ea3e8ca1527e3f3c4e43dd9a05303842370f3",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_regression_tests.rs": "544d1d0b6748127086c82e636c471e745b079fdab41f975f87ff906f47f3fc9a",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_text.rs": "b9cf1828ccb25e17ecb8d26889701330120215609634543f56649b93219676df",
-    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_text_regression_tests.rs": "06b651938f497bbc46c7c8bc6a79d8d571f05577b98dd283f24aa97a7008679d",
+    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_grid_text_regression_tests.rs": "6caee0a468c0bd64411e3c1c6845ae451cd8570c7ac758ddebc23e9634b263bb",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_hit.rs": "3d0d982e788d382c7ce5a99c23ab8b34d20144694da354bdacc7d753580e31f9",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_hit_action_methods.rs": "04fac67c69d5d5ba01c353adf8ccf5844f66ab5091348c2c52a5037464e2f7cc",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_hit_api.rs": "367984337f8119ffe06d10ae0bb1b47e3ef0e831d794fb9ea337ac709b7e4abe",
@@ -2659,9 +2659,9 @@
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_tree_tests.rs": "5e62aa7743b2e80a35c5d1784e447abcedf948732dd9a3a5589f24f67a389c6a",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_types.rs": "6daad4405fb06ccd29b4d80a5ab7130d5dc7de1fdaad717324aaa5eea1a7128c",
     "crates/katana-ui-core/src/raster_host/ui_tree_interaction_surface.rs": "f23f7065c93ba59be9a845bb7103aa1de267d3c5fc9e31664879d4ef6c45c1f3",
-    "crates/katana-ui-core/src/raster_host/ui_tree_storybook_host.rs": "d12648192f645545bcbcbf9568f2181c178ccec8df1ca37b3575a30de39daf47",
+    "crates/katana-ui-core/src/raster_host/ui_tree_storybook_host.rs": "8c6ba36980aed248aba202b8f9f919679dbabe7058e6ef8aee7b8c16e3d64ff1",
     "crates/katana-ui-core/src/raster_host/ui_tree_storybook_host_tests.rs": "4afcf3790e40654e608fd9fb76bcfd0e8a6c0f918cbadb7da93e5b5e6b3a2857",
-    "crates/katana-ui-core/src/raster_host/ui_tree_surface_host.rs": "2612d83e843402c5e80389cebfd455ed5367e32cb2ede4bdc151615842e6980c",
+    "crates/katana-ui-core/src/raster_host/ui_tree_surface_host.rs": "283836130c3d866747ef1cf874b94754c25e3b8945d797b2c42e9990a899b2cf",
     "crates/katana-ui-core/src/raster_host/ui_tree_surface_host_document_typography_tests.rs": "47edcca63025948aedbc1ddf8c5a08ff071d5f403046f717cbf7b601973af3a5",
     "crates/katana-ui-core/src/raster_host/ui_tree_surface_host_fractional_hit_tests.rs": "77184076b2497565352151e58c3b8d93644922b3b2fbc7a5deea787254460b19",
     "crates/katana-ui-core/src/raster_host/ui_tree_surface_host_higher_heading_typography_tests.rs": "493dac037b22f1aaad5fd0b3a51f02c75be5fcd036747f133ce44fadf1122d0d",
@@ -2968,6 +2968,7 @@
     "crates/katana-ui-core/tests/generic_rust_app_contract.rs": "3f03330761898fdf724fd2be2c74decf9e0bcbb864294813a5ce9f0ed5f50556",
     "crates/katana-ui-core/tests/generic_rust_app_contract/support.rs": "12bcd9338fd38f622d0b0b378bb14be3c1f0d61c096931ec35478f69aec8c1b2",
     "crates/katana-ui-core/tests/generic_rust_app_layout_contract.rs": "8266b39e9a3d21a85b20f5ba1b7caa454f8c68b99a7a57fb84fad34b25edd2e8",
+    "crates/katana-ui-core/tests/grid_host_measurement_contract.rs": "ca01f753c2cc37c7e3009588e87439a0ccbac9d329e997237c8da1342fb07a87",
     "crates/katana-ui-core/tests/host_action_plan_contract.rs": "9a48afe3b10e79ebe10391527f63e17909b84d88a9b046b0518dfd9b3eecef6c",
     "crates/katana-ui-core/tests/image_surface_contract.rs": "a422e69b2993c5d1ff66fd3ac7ed3b145a9ac655a666598aa6e30b1feb7ee524",
     "crates/katana-ui-core/tests/interaction_contract.rs": "2d0cc12e50be4d809ba1bdf987ff2edef38684aaecf6a836e22650311a76f841",
@@ -3126,6 +3127,7 @@
     "examples/kuc-consumer-app/src/queries.rs": "23d3309cbaa974f6b1ec578f4da77b6da95ade71b6752acd72c5fbbc8289eded",
     "examples/kuc-consumer-app/src/tests.rs": "bd708e361676635c6d57b9f387cfa9c6da7b5d154e01a7b70433c1123db0e40d",
     "examples/kuc-consumer-app/tests/generic_public_contract.rs": "8a8fa43abbc2ded0b161f5c45cb20de92c39a142ff15de99911e4642722e6140",
+    "issue-229-tasks.md": "3d1a94dc6b045bc1ee961dd05a6ccedeb7dcbea49545157e73275e733f98a708",
     "kal.json": "5a5c376f3b0079b68474cb86b5ed285883e034bd26851af508ce97bbb87c3cb0",
     "lefthook.yml": "1a297ea1502b6eb96904cfac7db63c0d98d924167a5e1a39ed9377f1716bf49f",
     "openspec/changes/00-add-scroll-area-contract/.openspec.yaml": "e1959c9173af29fd1c4a63f7eb8f5ec33193bdfa4ed1a9a2fbb6efea7e406ada",
@@ -4015,6 +4017,6 @@
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
   "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "187e603f5e52d0fa7f2e5cf8c0659f432e16c15c116dec2ec0b88c775d506dcc",
+  "workflow_source_audit_fingerprint": "e409b44523dec9d99562f8bb429f83ac18b5d9df877e223daa073712001b68a8",
   "worktree_clean": true
 }

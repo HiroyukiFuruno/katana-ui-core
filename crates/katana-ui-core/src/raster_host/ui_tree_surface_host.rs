@@ -4,7 +4,7 @@ use super::ui_tree_canvas_types::{
     UiTreeHostActionHit, UiTreeInteractionTarget, UiTreeNodeHit, UiTreeRenderArea,
 };
 use super::ui_tree_storybook_host::UiTreeStorybookHost;
-use katana_ui_core::render_model::{UiCursor, UiNode, UiNodeId};
+use katana_ui_core::render_model::{UiCursor, UiGridCellAppearance, UiNode, UiNodeId};
 use katana_ui_core::text_raster::{PlatformTextFaceSelection, PlatformTextRasterConfig};
 use katana_ui_core::theme::ThemeSnapshot;
 
@@ -62,6 +62,18 @@ impl UiTreeSurfaceHost {
                 document_typography,
             ),
         }
+    }
+
+    /// Measures cell text using the same settings as rendering, before clipping.
+    #[must_use]
+    pub fn grid_cell_line_count(
+        &self,
+        text: &str,
+        appearance: &UiGridCellAppearance,
+        outer_width: usize,
+    ) -> usize {
+        self.host
+            .grid_cell_line_count(text, appearance, outer_width)
     }
 
     pub fn render(&self, canvas: &mut Canvas, root: &UiNode, area: UiTreeRenderArea) {
