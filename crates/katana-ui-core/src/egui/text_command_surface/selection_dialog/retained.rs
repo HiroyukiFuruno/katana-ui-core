@@ -106,24 +106,27 @@ impl SelectionDialogRetainedState {
             (SelectionDialogProjection::Search(old), SelectionDialogProjection::Search(new))
                 if self.lease.open && lease.open && old.active_mode == new.active_mode =>
             {
-                let old_mode = old.modes.iter().find(|mode| mode.target == old.active_mode);
-                let new_mode = new.modes.iter().find(|mode| mode.target == new.active_mode);
-                match (old_mode, new_mode) {
-                    (Some(old_mode), Some(new_mode)) => {
-                        old_mode.query == new_mode.query
-                            && old_mode
-                                .history
-                                .iter()
-                                .map(|row| (&row.target, &row.label, row.disabled))
-                                .eq(new_mode
-                                    .history
-                                    .iter()
-                                    .map(|row| (&row.target, &row.label, row.disabled)))
-                            && self.lease.arrow_policy(&old.active_mode)
-                                == lease.arrow_policy(&new.active_mode)
-                    }
-                    _ => false,
-                }
+                let old_mode = old
+                    .modes
+                    .iter()
+                    .find(|mode| mode.target == old.active_mode)
+                    .ok_or(SelectionDialogProjectionError::MissingMode)?;
+                let new_mode = new
+                    .modes
+                    .iter()
+                    .find(|mode| mode.target == new.active_mode)
+                    .ok_or(SelectionDialogProjectionError::MissingMode)?;
+                old_mode.query == new_mode.query
+                    && old_mode
+                        .history
+                        .iter()
+                        .map(|row| (&row.target, &row.label, row.disabled))
+                        .eq(new_mode
+                            .history
+                            .iter()
+                            .map(|row| (&row.target, &row.label, row.disabled)))
+                    && self.lease.arrow_policy(&old.active_mode)
+                        == lease.arrow_policy(&new.active_mode)
             }
             _ => false,
         };

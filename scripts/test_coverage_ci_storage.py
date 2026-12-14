@@ -26,6 +26,12 @@ VOLUMES_SPEC = importlib.util.spec_from_file_location("coverage_volumes", VOLUME
 assert VOLUMES_SPEC and VOLUMES_SPEC.loader
 VOLUMES = importlib.util.module_from_spec(VOLUMES_SPEC)
 VOLUMES_SPEC.loader.exec_module(VOLUMES)
+RUNNER_STORAGE = REPO / "scripts/ci/reclaim-coverage-runner-storage.sh"
+ANDROID_RECLAIM = REPO / "scripts/ci/reclaim-github-runner-android-sdk.py"
+ANDROID_SPEC = importlib.util.spec_from_file_location("reclaim_android_sdk", ANDROID_RECLAIM)
+assert ANDROID_SPEC and ANDROID_SPEC.loader
+ANDROID = importlib.util.module_from_spec(ANDROID_SPEC)
+ANDROID_SPEC.loader.exec_module(ANDROID)
 ADMISSION_PATH = REPO / "scripts/release/assert-full-gate-admission.py"
 ADMISSION_SPEC = importlib.util.spec_from_file_location("assert_full_gate_admission", ADMISSION_PATH)
 assert ADMISSION_SPEC and ADMISSION_SPEC.loader
@@ -34,6 +40,119 @@ ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class CoverageCiStorageTests(unittest.TestCase):
+    def test_runner_storage_reclamation_only_prunes_regenerable_caches(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            calls = root / "calls"
+            docker = fake_bin / "docker"
+            docker.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(calls))}\n")
+            docker.chmod(0o755)
+            df = fake_bin / "df"
+            df.write_text("#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted'\necho '/dev 200000000 100000000 100000000 50% /'\n")
+            df.chmod(0o755)
+            fake_python = fake_bin / "python3"
+            fake_python.write_text(f"#!/bin/sh\nprintf 'python3 %s\\n' \"$*\" >> {shlex.quote(str(calls))}\n")
+            fake_python.chmod(0o755)
+            sudo = fake_bin / "sudo"
+            sudo.write_text(
+                f"#!/bin/sh\n"
+                f"if [ \"$1\" = -n ]; then exit 0; fi\n"
+                f"printf 'sudo %s\\n' \"$*\" >> {shlex.quote(str(calls))}\n",
+            )
+            sudo.chmod(0o755)
+            environment = dict(os.environ)
+            environment.update({
+                "PATH": f"{fake_bin}:{environment['PATH']}",
+                "GITHUB_ACTIONS": "true",
+                "RUNNER_ENVIRONMENT": "github-hosted",
+                "RUNNER_OS": "Linux",
+            })
+            result = subprocess.run(
+                ["bash", str(RUNNER_STORAGE), str(root)],
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            recorded = calls.read_text()
+            self.assertIn("reclaim-github-runner-android-sdk.py", recorded)
+            self.assertIn("builder prune --all --force", recorded)
+            self.assertIn("sudo apt-get clean", recorded)
+            self.assertIn("reclaimed_kib=", result.stdout)
+            self.assertIn("host_floor_gib=80", result.stdout)
+            self.assertIn("container_floor_gib=80", result.stdout)
+            self.assertIn("phase_headroom_gib=8", result.stdout)
+            environment["KUC_COVERAGE_MIN_FREE_GIB"] = "95"
+            insufficient = subprocess.run(
+                ["bash", str(RUNNER_STORAGE), str(root)],
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(insufficient.returncode, 75)
+            environment["KUC_COVERAGE_MIN_FREE_GIB"] = "80"
+            environment["KUC_COVERAGE_HOST_MIN_FREE_GIB"] = "95"
+            host_floor_insufficient = subprocess.run(
+                ["bash", str(RUNNER_STORAGE), str(root)],
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(host_floor_insufficient.returncode, 75)
+
+    def test_runner_storage_reclamation_is_not_a_local_cleanup_entrypoint(self) -> None:
+        result = subprocess.run(
+            ["bash", str(RUNNER_STORAGE), str(REPO / ".codex")],
+            env={**os.environ, "GITHUB_ACTIONS": "false"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("GitHub-hosted CI", result.stderr)
+
+    def test_runner_storage_reclamation_precedes_strict_coverage(self) -> None:
+        workflow = RELEASE_PREFLIGHT.read_text(encoding="utf-8")
+        reclaim = workflow.index("reclaim-coverage-runner-storage.sh")
+        strict = workflow.index("- name: Strict coverage check")
+        self.assertLess(reclaim, strict)
+
+    def test_android_sdk_fixture_is_reclaimed_only_when_workflow_does_not_use_android(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk = root / "android-sdk"
+            (sdk / "platforms").mkdir(parents=True)
+            (sdk / "platforms" / "placeholder.bin").write_bytes(b"regenerable")
+            def remove_fixture(command, **_kwargs):
+                shutil.rmtree(sdk)
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Linux"}):
+                result = ANDROID.reclaim(root, sdk, run_command=remove_fixture)
+            self.assertEqual(result, 0)
+            self.assertFalse(sdk.exists())
+
+    def test_android_sdk_fixture_is_preserved_when_workflow_references_android(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk = root / "android-sdk"
+            sdk.mkdir()
+            (sdk / "keep.bin").write_bytes(b"keep")
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            (workflows / "release-preflight.yml").write_text(
+                "jobs:\n  strict-coverage:\n    env:\n      ANDROID_HOME: /usr/local/lib/android\n  other:\n    run: true\n",
+            )
+            with patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Linux"}):
+                result = ANDROID.reclaim(root, sdk, run_command=subprocess.run)
+            self.assertEqual(result, 75)
+            self.assertTrue((sdk / "keep.bin").exists())
+
     def test_native_coverage_uses_the_admitted_build_job_count(self) -> None:
         source = STRICT_COVERAGE.read_text()
         assignment = 'export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"'
@@ -435,10 +554,79 @@ class CoverageCiStorageTests(unittest.TestCase):
     def test_capacity_floor_is_checked_before_each_coverage_phase(self) -> None:
         source = STRICT_COVERAGE.read_text(encoding="utf-8")
         self.assertIn("check_coverage_capacity()", source)
-        for phase in ("instrumented-build", "summary-report", "lcov-report"):
-            self.assertIn(f"check_coverage_capacity {phase}", source)
+        self.assertIn("check_coverage_capacity instrumented-build", source)
+        self.assertIn(
+            'coverage_report_min_free_gib="${KUC_COVERAGE_REPORT_MIN_FREE_GIB:-4}"',
+            source,
+        )
+        self.assertIn(
+            'check_coverage_capacity summary-report "${coverage_report_min_free_gib}"',
+            source,
+        )
+        self.assertIn(
+            'check_coverage_capacity lcov-report "${coverage_report_min_free_gib}"',
+            source,
+        )
+        self.assertIn("coverage_report_min_free_gib < 4", source)
+        self.assertIn("KUC_COVERAGE_REPORT_MIN_FREE_GIB", source)
         self.assertIn("KUC_COVERAGE_MIN_FREE_GIB", source)
         self.assertIn("return 75", source)
+
+    def test_strict_coverage_capacity_function_keeps_build_floor_and_report_reserve(self) -> None:
+        source = STRICT_COVERAGE.read_text(encoding="utf-8")
+        function_start = source.index("check_coverage_capacity() {")
+        function_end = source.index("\n}\n", function_start) + 3
+        function = source[function_start:function_end]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            (fake_bin / "df").write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' 'Filesystem 1024-blocks Used Available Capacity Mounted'\n"
+                "printf '%s\\n' '/dev 100000000 92000000 8000000 92% /'\n"
+            )
+            (fake_bin / "df").chmod(0o755)
+            fixture = root / "capacity.sh"
+            fixture.write_text(
+                "#!/usr/bin/env bash\nset -u\n"
+                "coverage_storage_dir=\"$1\"\n"
+                "coverage_min_free_gib=80\n"
+                f"{function}\n"
+                "set +e\n"
+                "check_coverage_capacity instrumented-build\n"
+                "build_status=$?\n"
+                "check_coverage_capacity summary-report 4\n"
+                "report_status=$?\n"
+                "check_coverage_capacity lcov-report 8\n"
+                "headroom_status=$?\n"
+                "printf '%s %s %s\\n' \"$build_status\" \"$report_status\" \"$headroom_status\"\n"
+            )
+            fixture.chmod(0o755)
+            result = subprocess.run(
+                [str(fixture), str(root)],
+                env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip().splitlines()[-1], "75 0 75")
+
+    def test_strict_coverage_report_reserve_rejects_invalid_values(self) -> None:
+        source = STRICT_COVERAGE.read_text(encoding="utf-8")
+        start = source.index('coverage_report_min_free_gib="${KUC_COVERAGE_REPORT_MIN_FREE_GIB:-4}"')
+        end = source.index("\nfi\n", start) + 4
+        validation = source[start:end]
+        result = subprocess.run(
+            ["bash", "-c", f"set -u\n{validation}"],
+            env={**os.environ, "KUC_COVERAGE_REPORT_MIN_FREE_GIB": "3"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("at least 4 GiB", result.stderr)
 
     def test_preserved_volume_is_durable_until_explicit_reclaim(self) -> None:
         source = (REPO / "scripts/coverage/volumes.py").read_text(encoding="utf-8")
@@ -579,7 +767,7 @@ class CoverageCiStorageTests(unittest.TestCase):
             docker = fake_bin / "docker"
             layer = "sha256:" + "1" * 64
             inspect = json.dumps([{"Architecture": "arm64", "Os": "linux", "RootFS": {"Type": "layers", "Layers": [layer]}, "Config": {"Cmd": ["bash"]}}])
-            docker.write_text("#!/bin/sh\n" + f"case \"$1 $2\" in\n  'image inspect') printf '%s' '{inspect}' ;;\n  'volume rm') exit 0 ;;\n  'volume ls') printf '%s\\n' \"${{KUC_TEST_VOLUME}}\" ;;\n  'system df') printf '%s' '[]' ;;\n  'ps -a') : ;;\n  'run --rm') exit \"${{KUC_TEST_RUN_STATUS:-137}}\" ;;\n  *) : ;;\nesac\n")
+            docker.write_text("#!/bin/sh\n" + f"case \"$1 $2\" in\n  'image inspect') printf '%s' '{inspect}' ;;\n  'volume rm') exit 0 ;;\n  'volume ls') printf '%s\\n' \"${{KUC_TEST_VOLUME}}\" ;;\n  'system df') printf '%s' '[]' ;;\n  'ps -a') : ;;\n  'run --rm')\n    for argument in \"$@\"; do\n      if [ \"$argument\" = 'KUC_COVERAGE_REPORT_MIN_FREE_GIB' ]; then\n        printf 'report_min_free_gib=%s\\n' \"${{KUC_COVERAGE_REPORT_MIN_FREE_GIB}}\" >> \"${{KUC_TEST_DOCKER_CALLS}}\"\n      fi\n    done\n    exit \"${{KUC_TEST_RUN_STATUS:-137}}\" ;;\n  *) : ;;\nesac\n")
             docker.chmod(0o755)
             evidence = root / "evidence"
             inherited_environment = {
@@ -597,11 +785,14 @@ class CoverageCiStorageTests(unittest.TestCase):
             env.update(
                 PATH=f"{fake_bin}:{os.environ['PATH']}",
                 KUC_TEST_VOLUME="kuc-coverage-target-test",
+                KUC_TEST_DOCKER_CALLS=str(root / "docker-calls"),
                 KUC_COVERAGE_LOG_DIR=str(evidence),
                 KUC_COVERAGE_MIN_FREE_GIB="1",
+                KUC_COVERAGE_REPORT_MIN_FREE_GIB="9",
             )
             result = subprocess.run(["bash", str(root / "scripts/coverage/run-container.sh"), "fixture", str(root), "1", "1", "0"], cwd=root, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 137, result.stderr)
+            self.assertIn("report_min_free_gib=9", (root / "docker-calls").read_text())
             env["KUC_TEST_RUN_STATUS"] = "0"
             missing = subprocess.run(["bash", str(root / "scripts/coverage/run-container.sh"), "fixture", str(root), "1", "1", "0"], cwd=root, env=env, capture_output=True, text=True)
             self.assertEqual(missing.returncode, 75, missing.stderr)

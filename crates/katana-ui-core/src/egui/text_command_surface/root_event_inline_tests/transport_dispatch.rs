@@ -120,6 +120,20 @@ impl StageFailingDispatcher {
 impl KucRootEventBatchDispatcher for StageFailingDispatcher {
     type Error = EguiTextCommandSurfaceRootEventChildClass;
 
+    fn dispatch_global_action_events(
+        &mut self,
+        _events: Vec<crate::egui::text_command_surface::KucGlobalActionEvent>,
+    ) -> Result<(), Self::Error> {
+        self.dispatch(EguiTextCommandSurfaceRootEventChildClass::GlobalAction)
+    }
+
+    fn dispatch_selection_dialog_events(
+        &mut self,
+        _events: Vec<crate::egui::text_command_surface::SelectionDialogEvent>,
+    ) -> Result<(), Self::Error> {
+        self.dispatch(EguiTextCommandSurfaceRootEventChildClass::SelectionDialog)
+    }
+
     fn dispatch_text_events(&mut self, _events: Vec<TextSurfaceEvent>) -> Result<(), Self::Error> {
         self.dispatch(EguiTextCommandSurfaceRootEventChildClass::Text)
     }

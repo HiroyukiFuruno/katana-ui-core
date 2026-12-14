@@ -112,7 +112,7 @@ impl SelectionDialogRetainedState {
                             target: item.target.clone(),
                         },
                     );
-                } else if item.selectable {
+                } else {
                     self.event(
                         events,
                         SelectionDialogOperation::FileSelected {

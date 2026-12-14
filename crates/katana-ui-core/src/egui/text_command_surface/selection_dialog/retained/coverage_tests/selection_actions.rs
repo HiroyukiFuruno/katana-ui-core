@@ -2,12 +2,10 @@ use super::super::super::model::{
     FileSelectionItem, KucDialogTarget, SearchResultMode, SearchResultRow,
     SelectionDialogOperation, SelectionDialogProjection,
 };
-use super::super::{SelectionDialogOutput, SelectionDialogRetainedState};
 use super::{controls, file_lease, search_lease};
-use crate::egui::text_command_surface::TextCommandSurfaceStyle;
-use crate::text_raster::{PlatformTextRasterConfig, PlatformTextRasterResources};
-
-const SCREEN_SIZE: egui::Vec2 = egui::vec2(800.0, 600.0);
+#[path = "selection_actions/support.rs"]
+mod support;
+use support::*;
 
 #[test]
 fn accessibility_selection_of_a_file_emits_file_selected_and_closes() {
@@ -34,6 +32,123 @@ fn accessibility_selection_of_a_file_emits_file_selected_and_closes() {
         [event] if matches!(&event.operation, SelectionDialogOperation::FileSelected { target: actual } if actual == &target)
     ));
     assert!(!state.is_open());
+}
+
+#[test]
+fn accessibility_select_control_commits_an_existing_file_selection() {
+    let target = KucDialogTarget::from_opaque_bytes(b"selected-file");
+    let lease = file_lease(
+        controls(),
+        vec![FileSelectionItem {
+            target: target.clone(),
+            label: "Selected file".into(),
+            depth: 0,
+            navigable: false,
+            selectable: true,
+            disabled: false,
+        }],
+    );
+    let (context, mut state, style) = dialog_state(lease);
+    state.selected = Some(target.clone());
+    let (initial, _) = frame(&context, &mut state, &style, Vec::new());
+    let node = accesskit_button(&initial, "Select");
+    let (_, dialog) = frame(&context, &mut state, &style, vec![accesskit_click(node)]);
+    assert!(matches!(
+        dialog.events.as_slice(),
+        [event] if matches!(&event.operation, SelectionDialogOperation::FileSelected { target: actual } if actual == &target)
+    ));
+    assert!(!state.is_open());
+}
+
+#[test]
+fn disabled_and_nonselectable_file_rows_do_not_emit_selection() {
+    let disabled = KucDialogTarget::from_opaque_bytes(b"disabled-file");
+    let nonselectable = KucDialogTarget::from_opaque_bytes(b"nonselectable-file");
+    let lease = file_lease(
+        controls(),
+        vec![
+            FileSelectionItem {
+                target: disabled.clone(),
+                label: "Disabled file".into(),
+                depth: 0,
+                navigable: false,
+                selectable: true,
+                disabled: true,
+            },
+            FileSelectionItem {
+                target: nonselectable.clone(),
+                label: "Folder row".into(),
+                depth: 0,
+                navigable: false,
+                selectable: false,
+                disabled: false,
+            },
+        ],
+    );
+    let (context, mut state, style) = dialog_state(lease);
+    let (initial, _) = frame(&context, &mut state, &style, Vec::new());
+    let disabled_node = accesskit_button(&initial, "Disabled file");
+    let (_, disabled_dialog) = frame(
+        &context,
+        &mut state,
+        &style,
+        vec![accesskit_click(disabled_node)],
+    );
+    assert!(disabled_dialog.events.is_empty());
+    assert!(state.is_open());
+
+    let (next, _) = frame(&context, &mut state, &style, Vec::new());
+    let folder_node = accesskit_button(&next, "Folder row");
+    let (_, folder_dialog) = frame(
+        &context,
+        &mut state,
+        &style,
+        vec![accesskit_click(folder_node)],
+    );
+    assert!(folder_dialog.events.is_empty());
+    assert!(state.is_open());
+}
+
+#[test]
+fn file_keyboard_navigation_wraps_from_first_to_last_row() {
+    let first = KucDialogTarget::from_opaque_bytes(b"first-file");
+    let last = KucDialogTarget::from_opaque_bytes(b"last-file");
+    let lease = file_lease(
+        controls(),
+        vec![
+            FileSelectionItem {
+                target: first.clone(),
+                label: "First".into(),
+                depth: 0,
+                navigable: false,
+                selectable: true,
+                disabled: false,
+            },
+            FileSelectionItem {
+                target: last.clone(),
+                label: "Last".into(),
+                depth: 0,
+                navigable: false,
+                selectable: true,
+                disabled: false,
+            },
+        ],
+    );
+    let (context, mut state, style) = dialog_state(lease);
+    let (_, _) = frame(
+        &context,
+        &mut state,
+        &style,
+        vec![key_press(egui::Key::ArrowDown)],
+    );
+    assert_eq!(state.selected, Some(first));
+    let (_, _) = frame(
+        &context,
+        &mut state,
+        &style,
+        vec![key_press(egui::Key::ArrowUp)],
+    );
+    assert_eq!(state.selected, Some(last));
 }
 
 #[test]
@@ -78,6 +193,37 @@ fn accessibility_selection_of_history_row_updates_query_and_emits_history_select
 }
 
 #[test]
+fn history_row_with_a_snippet_keeps_the_history_row_accessible() {
+    let mode_target = KucDialogTarget::from_opaque_bytes(b"snippet-mode");
+    let history_target = KucDialogTarget::from_opaque_bytes(b"snippet-history");
+    let lease = search_lease(
+        controls(),
+        SearchResultMode {
+            target: mode_target,
+            label: "All".into(),
+            query: String::new(),
+            include: None,
+            exclude: None,
+            options: Vec::new(),
+            history: vec![SearchResultRow {
+                target: history_target,
+                label: "Recent snippet".into(),
+                auxiliary_label: None,
+                snippet: Some("snippet text".into()),
+                highlights: vec![(0, 6)],
+                disabled: false,
+            }],
+            results: Vec::new(),
+            searched: false,
+        },
+    );
+    let (context, mut state, style) = dialog_state(lease);
+
+    let (initial, _) = frame(&context, &mut state, &style, Vec::new());
+    let _history_row = accesskit_button(&initial, "Recent snippet");
+}
+
+#[test]
 fn accessibility_selection_of_result_emits_result_selected_with_supplemental_content() {
     let mode_target = KucDialogTarget::from_opaque_bytes(b"mode");
     let result_target = KucDialogTarget::from_opaque_bytes(b"result");
@@ -113,71 +259,4 @@ fn accessibility_selection_of_result_emits_result_selected_with_supplemental_con
         [event] if matches!(&event.operation, SelectionDialogOperation::ResultSelected { mode, target } if mode == &mode_target && target == &result_target)
     ));
     assert_eq!(state.selected, Some(result_target));
-}
-
-fn dialog_state(
-    lease: super::super::super::model::SelectionDialogProjectionLease,
-) -> (
-    egui::Context,
-    SelectionDialogRetainedState,
-    TextCommandSurfaceStyle,
-) {
-    let context = egui::Context::default();
-    context.enable_accesskit();
-    let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
-    (
-        context,
-        SelectionDialogRetainedState::new(lease, &resources),
-        TextCommandSurfaceStyle::standard().expect("standard style"),
-    )
-}
-
-fn frame(
-    context: &egui::Context,
-    state: &mut SelectionDialogRetainedState,
-    style: &TextCommandSurfaceStyle,
-    events: Vec<egui::Event>,
-) -> (egui::FullOutput, SelectionDialogOutput) {
-    let mut dialog = None;
-    let mut output = context.run_ui(
-        egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN_SIZE)),
-            events,
-            ..egui::RawInput::default()
-        },
-        |ui| {
-            dialog = Some(state.show(ui.ctx(), style));
-        },
-    );
-    output.textures_delta.clear();
-    (
-        output,
-        dialog
-            .expect("dialog frame ran")
-            .expect("dialog rendering succeeds")
-            .expect("dialog remains visible for this frame"),
-    )
-}
-
-fn accesskit_button(output: &egui::FullOutput, label: &str) -> egui::accesskit::NodeId {
-    output
-        .platform_output
-        .accesskit_update
-        .as_ref()
-        .and_then(|update| {
-            update
-                .nodes
-                .iter()
-                .find_map(|(id, node)| (node.label() == Some(label)).then_some(*id))
-        })
-        .expect("dialog control has an accessibility node")
-}
-
-fn accesskit_click(node: egui::accesskit::NodeId) -> egui::Event {
-    egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
-        action: egui::accesskit::Action::Click,
-        target_tree: egui::accesskit::TreeId::ROOT,
-        target_node: node,
-        data: None,
-    })
 }

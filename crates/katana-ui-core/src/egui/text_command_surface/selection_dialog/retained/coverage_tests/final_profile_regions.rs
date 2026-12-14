@@ -73,6 +73,51 @@ fn selection_dialog_search_button_keeps_the_history_heading_and_emits_search() {
     ));
 }
 
+#[test]
+fn selection_dialog_mode_click_emits_mode_changed() {
+    let first = KucDialogTarget::from_opaque_bytes(b"first-mode");
+    let second = KucDialogTarget::from_opaque_bytes(b"second-mode");
+    let lease = search_lease(
+        controls(),
+        SearchResultMode {
+            target: first.clone(),
+            label: "All".into(),
+            query: String::new(),
+            include: None,
+            exclude: None,
+            options: Vec::new(),
+            history: Vec::new(),
+            results: Vec::new(),
+            searched: false,
+        },
+    );
+    let mut lease = lease;
+    if let super::super::super::model::SelectionDialogProjection::Search(search) =
+        &mut lease.projection
+    {
+        search.modes.push(SearchResultMode {
+            target: second.clone(),
+            label: "Files".into(),
+            query: String::new(),
+            include: None,
+            exclude: None,
+            options: Vec::new(),
+            history: Vec::new(),
+            results: Vec::new(),
+            searched: false,
+        });
+    }
+    let (context, mut state, style) = dialog_state(lease);
+    let (initial, _) = frame(&context, &mut state, &style, Vec::new());
+    let mode = accesskit_node(&initial, "Files");
+    let (_, dialog) = frame(&context, &mut state, &style, vec![accesskit_click(mode)]);
+
+    assert!(matches!(
+        dialog.events.as_slice(),
+        [event] if matches!(&event.operation, SelectionDialogOperation::ModeChanged { mode: actual } if actual == &second)
+    ));
+}
+
 fn history_row() -> SearchResultRow {
     SearchResultRow {
         target: KucDialogTarget::from_opaque_bytes(b"history"),

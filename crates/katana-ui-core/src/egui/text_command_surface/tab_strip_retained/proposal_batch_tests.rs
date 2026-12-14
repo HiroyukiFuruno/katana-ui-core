@@ -1,8 +1,32 @@
 use super::*;
 use crate::egui::text_command_surface::tab_strip_proposal_port::TabStripProposalBatch;
-use std::cell::Cell;
+use crate::egui::text_command_surface::{TabStripSwatchDescriptor, TabStripSwatchTarget};
+use std::cell::{Cell, RefCell};
 
 struct BatchCounter(Rc<Cell<usize>>);
+
+struct ProposalRecorder(Rc<RefCell<Vec<TabStripProposal>>>);
+impl TabStripProposalPort for ProposalRecorder {
+    fn accepts_proposal_batches(&self) -> bool {
+        true
+    }
+
+    fn forward_proposal(
+        &mut self,
+        proposal: TabStripProposal,
+    ) -> Result<(), TabStripProposalPortError> {
+        self.0.borrow_mut().push(proposal);
+        Ok(())
+    }
+
+    fn forward_proposal_batch(
+        &mut self,
+        batch: TabStripProposalBatch,
+    ) -> Result<(), TabStripProposalPortError> {
+        self.0.borrow_mut().extend(batch.into_proposals());
+        Ok(())
+    }
+}
 impl TabStripProposalPort for BatchCounter {
     fn accepts_proposal_batches(&self) -> bool {
         true
@@ -111,4 +135,37 @@ fn proposal_batch_rejects_stale_correlation_and_non_popup_operations() {
         .flush_proposal_batch()
         .expect("valid batch forwards");
     assert_eq!(calls.get(), 1);
+}
+
+#[test]
+fn proposal_batch_accepts_a_projected_group_swatch() {
+    let correlation = TabStripCorrelation::from_opaque_bytes(b"recolor");
+    let group_target = TabStripGroupTarget::from_opaque_bytes(b"group");
+    let swatch = TabStripSwatchTarget::from_opaque_bytes(b"swatch");
+    let projection =
+        TabStripProjection::new(1, correlation.clone()).group(group(&group_target, true).swatch(
+            TabStripSwatchDescriptor::new(swatch.clone(), RgbaColor::new(1, 2, 3, 255)),
+        ));
+    let mut retained = state(projection);
+    let proposals = Rc::new(RefCell::new(Vec::new()));
+    let port = TabStripProposalPortHandle::new(ProposalRecorder(proposals.clone()));
+    retained.pending_proposal_batch = Some(pending_batch(
+        correlation,
+        port,
+        pass_commit::TabStripPassCommit::committed(),
+        TabStripProposalOperation::RecolorGroup {
+            group: group_target.clone(),
+            swatch: swatch.clone(),
+        },
+    ));
+    retained
+        .flush_proposal_batch()
+        .expect("projected swatch forwards");
+    let mut proposals = proposals.borrow_mut();
+    assert_eq!(proposals.len(), 1);
+    assert!(matches!(
+        proposals.pop().expect("one proposal").into_operation(),
+        TabStripProposalOperation::RecolorGroup { group, swatch: actual }
+            if group == group_target && actual == swatch
+    ));
 }

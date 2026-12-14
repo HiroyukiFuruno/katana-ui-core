@@ -147,6 +147,7 @@ docker run --rm \
   --env COVERAGE_TEST_THREADS="${coverage_test_threads}" \
   --env KUC_COVERAGE_REUSE="${coverage_reuse}" \
   --env KUC_COVERAGE_MIN_FREE_GIB \
+  --env KUC_COVERAGE_REPORT_MIN_FREE_GIB \
   --env KUC_COVERAGE_BIND_TARGET="${coverage_bind_target}" \
   --env KUC_COVERAGE_LOG_DIR="${coverage_container_log_dir}" \
   --env KUC_COVERAGE_RUNTIME=container \

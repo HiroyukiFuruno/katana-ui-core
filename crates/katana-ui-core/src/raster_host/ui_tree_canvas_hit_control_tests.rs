@@ -5,6 +5,27 @@ use crate::test_assert::KucTestExpect;
 use katana_ui_core::render_model::UiTextProps;
 
 #[test]
+fn progress_action_hit_uses_its_visible_control_bounds() {
+    let root = UiNode::new(UiNodeKind::ProgressBar, "progress")
+        .host_action(UiHostActionSpec::command("progress.activate", "Activate"));
+    let hits = UiTreeHostActionHitCollector::collect(
+        &root,
+        UiTreeRenderArea {
+            x: 3,
+            y: 5,
+            width: 220,
+            height: 120,
+            scroll_y: 0.0,
+        },
+    );
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].action.action_id, "progress.activate");
+    assert_eq!((hits[0].rect.x, hits[0].rect.y), (3, 5));
+    assert!(hits[0].rect.width > 0 && hits[0].rect.height > 0);
+}
+
+#[test]
 fn collects_accordion_header_action_rect_with_kuc_cursor() {
     let root = UiNode::from(Accordion::new("Show details").child(Text::new("body")));
 

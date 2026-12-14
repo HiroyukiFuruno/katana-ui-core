@@ -123,6 +123,25 @@ fn fallback_group_paths_find_direct_and_nested_opaque_targets() {
 }
 
 #[test]
+fn group_path_and_target_helper_returns_the_matching_group_from_one_traversal() {
+    let projection = projection_for_path_tests();
+    let target = projection.groups[0].groups[0].target.copy_for_route();
+
+    let (path, group) =
+        group_path_and_group_for_target(&projection, &target).expect("nested group");
+    assert_eq!(path, "root-group-0-group-0");
+    assert_eq!(group.target, target);
+
+    let mut fallback = projection;
+    fallback.root_items.clear();
+    let fallback_target = fallback.groups[0].target.copy_for_route();
+    let (path, group) =
+        group_path_and_group_for_target(&fallback, &fallback_target).expect("fallback group");
+    assert_eq!(path, "root-group-0");
+    assert_eq!(group.target, fallback_target);
+}
+
+#[test]
 fn group_path_helper_rejects_stale_root_indices_and_unknown_nested_targets() {
     let mut malformed = projection_for_path_tests();
     malformed.root_items = vec![TabStripRootItem::Group(usize::MAX)];
