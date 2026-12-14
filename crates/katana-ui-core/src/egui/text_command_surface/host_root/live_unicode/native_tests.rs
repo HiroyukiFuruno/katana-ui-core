@@ -100,6 +100,10 @@ fn frame(
 }
 
 fn root() -> EguiTextCommandSurfaceHostRoot {
+    root_with_identity(b"native-unit-target")
+}
+
+fn root_with_identity(identity: &[u8]) -> EguiTextCommandSurfaceHostRoot {
     let text = TextSurface::new(TextSurfaceProps::new(
         crate::atom::TextArea::new("native-unit-text").value("日本語 ⭐️ / ☆"),
         Vec::<UiTextSpan>::new(),
@@ -120,7 +124,7 @@ fn root() -> EguiTextCommandSurfaceHostRoot {
     };
     let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
         1,
-        b"native-unit-target".to_vec(),
+        identity.to_vec(),
         presentation,
         TextCommandSurfaceStyle::standard().expect("style"),
     )
@@ -209,4 +213,28 @@ fn assert_corrupted_private_metadata_is_rejected(
 fn native_observations_reject_corrupted_private_metadata() {
     let (primary, control, receipt) = valid_native_observations();
     assert_corrupted_private_metadata_is_rejected(primary, &control, &receipt);
+
+    let (primary, mut control, receipt) = valid_native_observations();
+    control.hit_test.byte_end = usize::MAX;
+    assert!(matches!(
+        primary.native_observations(&control, &receipt, (0, "日本語".len())),
+        Err(crate::egui::text_command_surface::KucUnicodeColorGlyphEvidenceError::RootTrace(
+            message
+        )) if message == "UTF-8 observation range exceeds the native format"
+    ));
+
+    let (primary, control, _) = valid_native_observations();
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut other_root = root_with_identity(b"native-unit-other");
+    let other_frame = frame(&context, &mut other_root);
+    let mismatched_receipt = other_frame
+        .forward_events_once(&mut Forwarder)
+        .expect("other root forwarding");
+    assert!(matches!(
+        primary.native_observations(&control, &mismatched_receipt, (0, "日本語".len())),
+        Err(crate::egui::text_command_surface::KucUnicodeColorGlyphEvidenceError::RootTrace(
+            message
+        )) if message == "Unicode forwarding receipt binding mismatch"
+    ));
 }

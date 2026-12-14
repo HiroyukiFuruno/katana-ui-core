@@ -1,6 +1,7 @@
 #[test]
 fn transport_fails_closed_at_each_child_dispatch_stage() {
     let stages = [
+        EguiTextCommandSurfaceRootEventChildClass::GlobalAction,
         EguiTextCommandSurfaceRootEventChildClass::Text,
         EguiTextCommandSurfaceRootEventChildClass::Toolbar,
         EguiTextCommandSurfaceRootEventChildClass::Floating,
@@ -8,6 +9,7 @@ fn transport_fails_closed_at_each_child_dispatch_stage() {
         EguiTextCommandSurfaceRootEventChildClass::ContextMenu,
         EguiTextCommandSurfaceRootEventChildClass::StatusBar,
         EguiTextCommandSurfaceRootEventChildClass::DiagnosticsList,
+        EguiTextCommandSurfaceRootEventChildClass::SelectionDialog,
     ];
 
     for (index, fail_at) in stages.into_iter().enumerate() {

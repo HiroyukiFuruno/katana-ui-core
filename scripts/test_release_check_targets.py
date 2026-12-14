@@ -32,6 +32,7 @@ def noncoverage_commands(output: str) -> list[str]:
         line
         for line in output.splitlines()
         if "scripts/coverage/prepare-ci-storage.sh" not in line
+        and "scripts/coverage/volumes.py remove-unused" not in line
         and line != "just coverage-container"
     ]
 

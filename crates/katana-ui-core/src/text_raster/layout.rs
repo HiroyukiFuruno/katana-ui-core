@@ -10,10 +10,12 @@ use cosmic_text::{
 };
 
 mod attributes;
+mod face_metrics;
 mod metrics;
 mod raster;
 
 use attributes::{attrs_for_span, normalized_runs};
+use face_metrics::collect_face_line_heights;
 use metrics::collect_grapheme_advances;
 use raster::{collect_grapheme_bounds, collect_pixels, raster_extent};
 
@@ -83,18 +85,19 @@ impl TextLayoutRasterizer {
             Shaping::Advanced,
             raster_alignment(request),
         );
-        let max_ascent = buffer
+        buffer
             .line_layout(0)
             .and_then(|lines| lines.first())
-            .map(|line| line.max_ascent)
             .ok_or(PlatformTextRasterError::EmptyText)?;
-        let line_top = buffer
-            .layout_runs()
-            .next()
-            .map(|run| run.line_top)
-            .ok_or(PlatformTextRasterError::EmptyText)?;
+        let line_y = {
+            let run = buffer
+                .layout_runs()
+                .next()
+                .ok_or(PlatformTextRasterError::EmptyText)?;
+            run.line_y
+        };
         Ok(PlatformTextLineMetrics {
-            baseline_from_raster_origin_px: (line_top + max_ascent) / scale,
+            baseline_from_raster_origin_px: line_y / scale,
             line_box_height_px: request.normalized_line_height(),
         })
     }
@@ -108,6 +111,8 @@ impl TextLayoutRasterizer {
         validate_metrics_request(request)?;
         let scale = request.normalized_scale_factor();
         let font_size_px = request.font.size.max(MIN_FONT_SIZE_PX);
+        let requested_line_height = font_size_px * scale;
+        let font_db = font_system.db().clone();
         let metrics = Metrics::new(font_size_px * scale, font_size_px * scale);
         let mut buffer = Buffer::new(font_system, metrics);
         let mut buffer = buffer.borrow_with(font_system);
@@ -126,25 +131,29 @@ impl TextLayoutRasterizer {
                 )
                 .map(|attrs| (span.text.as_str(), attrs))
             })
-            .collect::<Result<Vec<_>, _>>();
-        let rich_text = rich_text?;
+            .collect::<Result<Vec<_>, _>>()?;
         buffer.set_rich_text(
             rich_text,
             &Attrs::new(),
             Shaping::Advanced,
             Some(Align::Left),
         );
-        let (ascent, descent, line_height) = first_line_metrics(&mut buffer)?;
-        let advance_px = buffer.layout_runs().map(|run| run.line_w).sum();
-        let grapheme_advances = collect_grapheme_advances(&mut buffer, &request.text);
+        let (ascent, descent, baseline, glyph_metrics, advance_px, grapheme_advances) =
+            collect_measurement(&mut buffer, &request.text)?;
+        let font_line_height = collect_face_line_heights(&font_db, glyph_metrics)?
+            .into_iter()
+            .fold(0.0_f32, f32::max);
+        let line_height = requested_line_height
+            .max(ascent + descent)
+            .max(font_line_height);
         Ok(PlatformTextMetrics {
             text: request.text.clone(),
             font_size_px,
             scale_factor: scale,
-            ascent_px: ascent,
-            descent_px: descent,
-            baseline_px: ascent,
-            line_height_px: line_height,
+            ascent_px: ascent / scale,
+            descent_px: descent / scale,
+            baseline_px: baseline / scale,
+            line_height_px: line_height / scale,
             advance_px,
             grapheme_advances,
         })
@@ -203,6 +212,46 @@ impl TextLayoutRasterizer {
     }
 }
 
+type Measurement = (
+    f32,
+    f32,
+    f32,
+    Vec<(cosmic_text::fontdb::ID, f32)>,
+    f32,
+    Vec<crate::text_raster::model::PlatformTextGraphemeAdvance>,
+);
+
+fn collect_measurement(
+    buffer: &mut BorrowedWithFontSystem<'_, Buffer>,
+    text: &str,
+) -> Result<Measurement, PlatformTextRasterError> {
+    let line = buffer
+        .line_layout(0)
+        .and_then(|lines| lines.first())
+        .ok_or(PlatformTextRasterError::EmptyText)?;
+    let (ascent, descent) = (line.max_ascent, line.max_descent);
+    let run = buffer
+        .layout_runs()
+        .next()
+        .ok_or(PlatformTextRasterError::EmptyText)?;
+    let baseline = run.line_y;
+    let glyph_metrics = run
+        .glyphs
+        .iter()
+        .map(|glyph| (glyph.font_id, glyph.font_size))
+        .collect();
+    let advance_px = buffer.layout_runs().map(|run| run.line_w).sum();
+    let grapheme_advances = collect_grapheme_advances(buffer, text);
+    Ok((
+        ascent,
+        descent,
+        baseline,
+        glyph_metrics,
+        advance_px,
+        grapheme_advances,
+    ))
+}
+
 fn validate_line_metrics_request(
     request: &PlatformTextRasterRequest,
 ) -> Result<(), PlatformTextRasterError> {
@@ -225,22 +274,6 @@ fn validate_metrics_request(
         return Err(PlatformTextRasterError::NonFiniteLayoutExtent);
     }
     Ok(())
-}
-
-fn first_line_metrics(
-    buffer: &mut BorrowedWithFontSystem<'_, Buffer>,
-) -> Result<(f32, f32, f32), PlatformTextRasterError> {
-    buffer
-        .line_layout(0)
-        .and_then(|lines| lines.first())
-        .map(|line| {
-            (
-                line.max_ascent,
-                line.max_descent,
-                line.max_ascent + line.max_descent,
-            )
-        })
-        .ok_or(PlatformTextRasterError::EmptyText)
 }
 
 fn raster_alignment(request: &PlatformTextRasterRequest) -> Option<Align> {

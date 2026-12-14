@@ -52,12 +52,32 @@ impl Harness {
         style: &TextCommandSurfaceStyle,
         events: Vec<egui::Event>,
     ) -> Result<(egui::FullOutput, EguiTextCommandSurfaceOutput), Box<dyn std::error::Error>> {
+        Self::run_frame_with_size(
+            context,
+            adapter,
+            surface,
+            style,
+            events,
+            FRAME_WIDTH,
+            FRAME_HEIGHT,
+        )
+    }
+
+    pub(crate) fn run_frame_with_size(
+        context: &egui::Context,
+        adapter: &mut EguiTextCommandSurfaceAdapter,
+        surface: &mut EguiTextCommandSurface,
+        style: &TextCommandSurfaceStyle,
+        events: Vec<egui::Event>,
+        width: f32,
+        height: f32,
+    ) -> Result<(egui::FullOutput, EguiTextCommandSurfaceOutput), Box<dyn std::error::Error>> {
         let mut output = None;
         let mut full = context.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(FRAME_WIDTH, FRAME_HEIGHT),
+                    egui::vec2(width, height),
                 )),
                 events,
                 ..egui::RawInput::default()

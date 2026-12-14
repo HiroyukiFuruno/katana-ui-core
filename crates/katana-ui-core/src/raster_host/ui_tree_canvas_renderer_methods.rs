@@ -657,13 +657,6 @@ mod tests {
     fn accordion_renderer_covers_document_label_baseline_override() {
         let theme = ThemeSnapshot::dark();
         let palette = UiTreeCanvasPalette::from_theme(&theme);
-        let area = UiTreeRenderArea {
-            x: 0,
-            y: 0,
-            width: 240,
-            height: 160,
-            scroll_y: 0.0,
-        };
         let low_baseline = UiTreeDocumentTypography::new()
             .with_body_baseline(UiTreeTextRoleBaselineTypography::new(24.0, 40.0, 8.0));
         let high_baseline = UiTreeDocumentTypography::new()
@@ -674,35 +667,50 @@ mod tests {
             UiTreeCanvasRenderer::with_document_typography(theme.clone(), high_baseline);
 
         for role in ["html-accordion", "html-accordion-preview"] {
-            let accordion = UiNode::new(UiNodeKind::Accordion, "Document").text(UiTextProps {
-                role: role.to_string(),
-                ..UiTextProps::default()
-            });
-            let mut low_canvas = Canvas::new(240, 80, palette.background);
-            let mut low_y = 0;
-            low_renderer.draw_accordion(&mut low_canvas, &accordion, 0, &mut low_y, area, palette);
-            assert!(low_canvas.non_background_pixels(palette.background) > 0);
-            let baseline_low_top = first_non_background_row(&low_canvas, palette.background);
-
-            let mut high_canvas = Canvas::new(240, 80, palette.background);
-            let mut high_y = 0;
-            high_renderer.draw_accordion(
-                &mut high_canvas,
-                &accordion,
-                0,
-                &mut high_y,
-                area,
+            assert_document_accordion_baseline_override(
+                &low_renderer,
+                &high_renderer,
                 palette,
+                role,
             );
-            assert!(high_canvas.non_background_pixels(palette.background) > 0);
-            let baseline_high_top = first_non_background_row(&high_canvas, palette.background);
-
-            assert_ne!(
-                baseline_high_top, baseline_low_top,
-                "public baseline override should move {role} label rendering position",
-            );
-            assert!(baseline_high_top > baseline_low_top);
         }
+    }
+
+    fn assert_document_accordion_baseline_override(
+        low_renderer: &UiTreeCanvasRenderer,
+        high_renderer: &UiTreeCanvasRenderer,
+        palette: UiTreeCanvasPalette,
+        role: &str,
+    ) {
+        let accordion = UiNode::new(UiNodeKind::Accordion, "Document").text(UiTextProps {
+            role: role.to_string(),
+            ..UiTextProps::default()
+        });
+        /* WHY: 非ゼロの描画原点で上端クリップに基準線差分を隠させない。 */
+        let area = UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: 240,
+            height: 160,
+            scroll_y: 0.0,
+        };
+        let mut low_canvas = Canvas::new(240, 120, palette.background);
+        let mut low_y = 32;
+        low_renderer.draw_accordion(&mut low_canvas, &accordion, 0, &mut low_y, area, palette);
+        assert!(low_canvas.non_background_pixels(palette.background) > 0);
+        let baseline_low_top = first_non_background_row(&low_canvas, palette.background);
+
+        let mut high_canvas = Canvas::new(240, 120, palette.background);
+        let mut high_y = 32;
+        high_renderer.draw_accordion(&mut high_canvas, &accordion, 0, &mut high_y, area, palette);
+        assert!(high_canvas.non_background_pixels(palette.background) > 0);
+        let baseline_high_top = first_non_background_row(&high_canvas, palette.background);
+
+        assert_ne!(
+            baseline_high_top, baseline_low_top,
+            "public baseline override should move {role} label rendering position",
+        );
+        assert!(baseline_high_top > baseline_low_top);
     }
 
     fn first_non_background_row(canvas: &Canvas, background: u32) -> usize {

@@ -127,41 +127,50 @@ pub(super) fn group_path_for_target(
     projection: &TabStripProjection,
     target: &super::super::tab_strip_projection_lease::TabStripGroupTarget,
 ) -> Option<String> {
+    group_path_and_group_for_target(projection, target).map(|(path, _)| path)
+}
+
+pub(super) fn group_path_and_group_for_target<'a>(
+    projection: &'a TabStripProjection,
+    target: &super::super::tab_strip_projection_lease::TabStripGroupTarget,
+) -> Option<(String, &'a TabStripGroupDescriptor)> {
     let mut group_occurrence = 0;
     for item in &projection.root_items {
         if let super::super::tab_strip_projection_lease::TabStripRootItem::Group(index) = item {
             let prefix = format!("root-group-{group_occurrence}");
             if let Some(group) = projection.groups.get(*index)
-                && let Some(path) = group_path_for_group(group, target, &prefix)
+                && let Some(found) = group_path_and_group_for_group(group, target, &prefix)
             {
-                return Some(path);
+                return Some(found);
             }
             group_occurrence += 1;
         }
     }
     if projection.root_items.is_empty() {
         for (index, group) in projection.groups.iter().enumerate() {
-            if let Some(path) = group_path_for_group(group, target, &format!("root-group-{index}"))
+            if let Some(found) =
+                group_path_and_group_for_group(group, target, &format!("root-group-{index}"))
             {
-                return Some(path);
+                return Some(found);
             }
         }
     }
     None
 }
 
-fn group_path_for_group(
-    group: &TabStripGroupDescriptor,
+fn group_path_and_group_for_group<'a>(
+    group: &'a TabStripGroupDescriptor,
     target: &super::super::tab_strip_projection_lease::TabStripGroupTarget,
     prefix: &str,
-) -> Option<String> {
+) -> Option<(String, &'a TabStripGroupDescriptor)> {
     if &group.target == target {
-        return Some(prefix.to_owned());
+        return Some((prefix.to_owned(), group));
     }
     for (index, child) in group.groups.iter().enumerate() {
-        if let Some(path) = group_path_for_group(child, target, &format!("{prefix}-group-{index}"))
+        if let Some(found) =
+            group_path_and_group_for_group(child, target, &format!("{prefix}-group-{index}"))
         {
-            return Some(path);
+            return Some(found);
         }
     }
     None

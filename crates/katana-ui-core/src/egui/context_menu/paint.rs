@@ -200,7 +200,7 @@ fn raster_label(
         ),
         font: style.font.clone(),
         fallback_color_rgba: style.text_color_rgba,
-        line_height_px: measured.line_height_px / scale_factor.max(1.0),
+        line_height_px: measured.line_height_px,
         max_width_px: None,
         scale_factor,
     })?;

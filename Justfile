@@ -231,7 +231,6 @@ test: unit-test
 
 # Run coverage as a release confidence gate
 coverage: fmt-check ast-lint
-    {{CARGO_GUARD}} clean -- bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"
     just coverage-container
 
 # Rerun the full strict suite while reusing unchanged coverage build artifacts during iteration.
@@ -257,6 +256,8 @@ coverage-linux-adapter-supplement test_target test_filter:
 
 # Run strict Linux/Xvfb coverage from macOS or Windows without opening a window
 coverage-container:
+    {{CARGO_GUARD}} clean -- python3 scripts/coverage/volumes.py remove-unused
+    KUC_COVERAGE_EPHEMERAL_CLEANUP=1 bash scripts/coverage/prepare-ci-storage.sh "{{REPO_ROOT}}"
     just _coverage-container-run 0
 
 # Run the containerized iteration path while keeping the final clean gate separate.

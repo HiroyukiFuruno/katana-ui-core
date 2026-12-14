@@ -59,3 +59,18 @@ fn component_actions_route_pin_and_unpin_for_the_targeted_tab() {
     assert_eq!("tab_unpin", unpinned.callback_log[0].action);
     assert!(!bar.options().tabs[0].pinned);
 }
+
+#[test]
+fn component_actions_ignore_foreign_and_unsupported_actions() {
+    let mut bar = WorkspaceTabBar::new("workspace").tab(WorkspaceTab::new("first", "First"));
+    let before = bar.state.interaction(bar.options.tabs.len());
+    let foreign = UiAction::tab_select(crate::render_model::UiStateId::new("foreign"), "first");
+    let ignored = ComponentAction::apply_action(&mut bar, &foreign);
+    assert!(!ignored.handled);
+    assert_eq!(before, bar.state.interaction(bar.options.tabs.len()));
+
+    let unsupported = UiAction::press(bar.state.state_id.clone());
+    let ignored = ComponentAction::apply_action(&mut bar, &unsupported);
+    assert!(!ignored.handled);
+    assert_eq!(before, bar.state.interaction(bar.options.tabs.len()));
+}

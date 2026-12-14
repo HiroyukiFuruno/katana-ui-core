@@ -62,6 +62,20 @@ fn run_frame_rejects_serial_overflow_before_rendering() {
 }
 
 #[test]
+fn run_frame_without_ime_commit_returns_the_rendered_frame_without_observations() {
+    let mut session =
+        KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())
+            .expect("platform emoji font must be installed for the root contract");
+
+    let frame = session
+        .run_frame(input())
+        .expect("a frame without IME input should render");
+    assert!(frame.observations.is_none());
+    assert_eq!(frame.width, SURFACE_WIDTH as u32);
+    assert_eq!(frame.height, SURFACE_HEIGHT as u32);
+}
+
+#[test]
 fn run_frame_propagates_a_zero_sized_input_as_a_root_error() {
     let mut session =
         KucNativeUnicodeEvidenceSession::new(KucUnicodeColorGlyphEvidenceOptions::default())

@@ -448,6 +448,13 @@ mod tests {
     }
 
     #[test]
+    fn left_arrow_collapses_reversed_selection_to_its_start() {
+        let (_, layout) = fixture();
+        let selection = UiTextSelectionRange::new(3, 1);
+        assert_eq!(target_grapheme(&layout, selection, egui::Key::ArrowLeft), 1);
+    }
+
+    #[test]
     fn directional_targets_cover_horizontal_vertical_line_edges_and_fallback() {
         let (mut surface, layout) = fixture();
         let selection = UiTextSelectionRange::caret(1);

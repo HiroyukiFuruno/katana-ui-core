@@ -1,5 +1,6 @@
 use super::canvas::Canvas;
 use super::text::TextRenderer;
+use super::ui_tree_canvas::UiTreeCanvasRenderer;
 use super::ui_tree_canvas_grid_border::{UiTreeGridBorderRenderer, parse_color};
 use super::ui_tree_canvas_palette::UiTreeCanvasPalette;
 use super::ui_tree_canvas_types::UiTreeRenderArea;
@@ -9,16 +10,18 @@ use katana_ui_core::render_model::{UiGridCell, UiNode, UiRect};
 mod grid_lines;
 
 use grid_lines::GridLines;
+const GRID_LINE_HEIGHT_RATIO: f32 = 1.45;
 
-const CELL_TEXT_INSET_PX: usize = 3;
-const DEFAULT_TEXT_SIZE_PX: f32 = 14.0;
+#[path = "ui_tree_canvas_grid_text.rs"]
+mod grid_text;
+use grid_text::CELL_TEXT_INSET_PX;
 
 pub(super) struct UiTreeGridRenderer;
 
 impl UiTreeGridRenderer {
     pub(super) fn draw(
         canvas: &mut Canvas,
-        text: &TextRenderer,
+        renderer: &UiTreeCanvasRenderer,
         node: &UiNode,
         x: usize,
         y: &mut usize,
@@ -43,6 +46,7 @@ impl UiTreeGridRenderer {
         viewport.clip(canvas, |canvas| {
             for (cell, clipped) in cells.clone() {
                 Self::fill_cell(canvas, cell, clipped, palette);
+                let text = renderer.grid_text_renderer(&cell.appearance.font_role);
                 Self::draw_cell_text(canvas, text, cell, clipped, viewport.x, viewport.y, palette);
             }
         });
@@ -100,21 +104,27 @@ impl UiTreeGridRenderer {
                 clipped.width,
                 clipped.height,
                 &mut |canvas| {
-                    let text_size = if cell.appearance.font_size_px == 0 {
-                        DEFAULT_TEXT_SIZE_PX
-                    } else {
-                        f32::from(cell.appearance.font_size_px)
-                    };
+                    let text_size = grid_text::font_size(&cell.appearance);
                     let text_color =
                         parse_color(cell.appearance.text_color.as_deref()).unwrap_or(palette.text);
-                    text.draw(
-                        canvas,
-                        &cell.text,
-                        bounds.x.saturating_add(CELL_TEXT_INSET_PX),
-                        bounds.y.saturating_add(CELL_TEXT_INSET_PX),
-                        text_size,
-                        text_color,
-                    );
+                    for (index, line) in
+                        grid_text::lines(text, &cell.text, &cell.appearance, bounds.width)
+                            .iter()
+                            .enumerate()
+                    {
+                        text.draw(
+                            canvas,
+                            line,
+                            bounds.x.saturating_add(CELL_TEXT_INSET_PX),
+                            bounds.y.saturating_add(CELL_TEXT_INSET_PX).saturating_add(
+                                index.saturating_mul(
+                                    (text_size * GRID_LINE_HEIGHT_RATIO).ceil() as usize
+                                ),
+                            ),
+                            text_size,
+                            text_color,
+                        );
+                    }
                 },
             );
         }
@@ -137,6 +147,41 @@ impl UiTreeGridRenderer {
                 palette.muted_border,
             );
         });
+    }
+}
+
+impl UiTreeCanvasRenderer {
+    fn grid_text_renderer(&self, role: &str) -> &TextRenderer {
+        match role {
+            "document-body" => &self.document_text,
+            "document-export-body" => &self.export_text,
+            "code" | "document-code" => &self.code_text,
+            _ => &self.text,
+        }
+    }
+
+    /// Measures the lines rendered for the cell's outer width, before viewport clipping.
+    #[must_use]
+    pub fn grid_cell_line_count(
+        &self,
+        text: &str,
+        appearance: &katana_ui_core::render_model::UiGridCellAppearance,
+        width: usize,
+    ) -> usize {
+        if !appearance.wrap_text {
+            return text
+                .replace("\r\n", "\n")
+                .replace('\r', "\n")
+                .split('\n')
+                .count();
+        }
+        grid_text::lines(
+            self.grid_text_renderer(&appearance.font_role),
+            text,
+            appearance,
+            width,
+        )
+        .len()
     }
 }
 

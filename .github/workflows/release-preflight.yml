@@ -267,6 +267,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: bash scripts/release/resolve-release-version.sh "$EVENT_NAME" "" "$HEAD_REF"
 
+      - name: Reclaim regenerable runner storage
+        run: bash scripts/ci/reclaim-coverage-runner-storage.sh "${GITHUB_WORKSPACE}"
+
       - name: Strict coverage check
         id: release_check
         env:

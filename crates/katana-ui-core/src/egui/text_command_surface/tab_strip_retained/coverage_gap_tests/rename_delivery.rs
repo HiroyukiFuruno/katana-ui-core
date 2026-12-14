@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn rename_route_rejects_an_unknown_path() {
+    let correlation = TabStripCorrelation::from_opaque_bytes(b"missing-route");
+    let mut retained = state(TabStripProjection::new(1, correlation));
+
+    assert!(matches!(
+        retained.forward_rename_route("unknown-group", TabStripText::new("new name")),
+        Err(TabStripRetainedError::MissingRoute)
+    ));
+}
+
+#[test]
 fn rename_delivery_propagates_rejected_start_and_change_for_valid_group() {
     let target = TabStripGroupTarget::from_opaque_bytes(b"target");
     let correlation = TabStripCorrelation::from_opaque_bytes(b"correlation");
@@ -75,6 +86,75 @@ fn rename_delivery_rejects_stale_correlation_and_unroutable_group_target() {
         .flush_rename_changes()
         .expect("unroutable change is ignored");
     assert_eq!(seen.borrow().proposals, 0);
+}
+
+#[test]
+fn discarded_rename_start_clears_the_consumed_target() {
+    let target = TabStripGroupTarget::from_opaque_bytes(b"discarded-start");
+    let correlation = TabStripCorrelation::from_opaque_bytes(b"discarded-correlation");
+    let mut state =
+        state(TabStripProjection::new(1, correlation.clone()).group(group(&target, true)));
+    let port = TabStripProposalPortHandle::new(Port(Rc::new(RefCell::new(Seen::default()))));
+    state.inline_rename_consumed.push(target.clone());
+    let context = egui::Context::default();
+    context.options_mut(|options| options.max_passes = NonZeroUsize::new(2).expect("passes"));
+    let mut first = true;
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        if first {
+            first = false;
+            let commit = pass_commit::TabStripPassCommit::committed();
+            commit.watch(ui.ctx());
+            state.pending_rename_start = Some(TabStripPendingRenameStart {
+                target: target.clone(),
+                correlation: correlation.clone(),
+                port: port.clone(),
+                commit,
+            });
+            state.flush_rename_start().expect("pending start");
+            ui.ctx().request_discard("rename start was replaced");
+        } else {
+            state.flush_rename_start().expect("discarded start");
+        }
+    });
+    output.textures_delta.clear();
+    assert!(!first);
+    assert!(state.inline_rename_consumed.is_empty());
+    assert!(state.pending_rename_start.is_none());
+}
+
+#[test]
+fn discarded_rename_change_restores_the_valid_popup_path() {
+    let target = TabStripGroupTarget::from_opaque_bytes(b"discarded-change");
+    let correlation = TabStripCorrelation::from_opaque_bytes(b"discarded-change-correlation");
+    let mut state =
+        state(TabStripProjection::new(1, correlation.clone()).group(group(&target, true)));
+    let port = TabStripProposalPortHandle::new(Port(Rc::new(RefCell::new(Seen::default()))));
+    let context = egui::Context::default();
+    context.options_mut(|options| options.max_passes = NonZeroUsize::new(2).expect("passes"));
+    let mut first = true;
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        if first {
+            first = false;
+            let commit = pass_commit::TabStripPassCommit::committed();
+            commit.watch(ui.ctx());
+            state.pending_rename_changes = Some(TabStripPendingRenameChanges {
+                target: target.clone(),
+                correlation: correlation.clone(),
+                port: port.clone(),
+                commit,
+                names: vec![TabStripText::new("changed")],
+                before: Some(popup()),
+            });
+            ui.ctx().request_discard("rename change was replaced");
+        } else {
+            state.flush_rename_changes().expect("discarded change");
+        }
+    });
+    output.textures_delta.clear();
+    assert!(!first);
+    assert!(
+        matches!(state.overlay, TabStripOverlayState::GroupPopup { ref path, .. } if path == "root-group-0")
+    );
 }
 
 #[test]

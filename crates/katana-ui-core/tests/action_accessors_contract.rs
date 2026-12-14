@@ -39,6 +39,8 @@ fn action_accessors_cover_scroll_split_pane_and_ungrouped_variants() {
             "tab_move_to_ungrouped",
         ),
         (UiAction::active(target.clone(), true), "active_start"),
+        (UiAction::set_open(target.clone(), true), "open"),
+        (UiAction::set_open(target.clone(), false), "close"),
     ];
 
     for (action, expected_name) in cases {
@@ -79,6 +81,10 @@ fn tab_action_names_preserve_boolean_and_optional_group_semantics() {
         (
             UiAction::tab_move_to_ungrouped(target.clone(), "preview"),
             "tab_move_to_ungrouped",
+        ),
+        (
+            UiAction::tab_restore_closed(target.clone()),
+            "tab_restore_closed",
         ),
         (UiAction::tab_close_all(target), "tab_close_all"),
     ];

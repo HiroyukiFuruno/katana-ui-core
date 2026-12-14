@@ -1,10 +1,17 @@
+use super::super::tab_strip_retained::TabStripRetainedState;
+use super::super::{
+    TabStripCorrelation, TabStripProjection, TabStripProjectionLease, TabStripTabDescriptor,
+    TabStripTabTarget, TabStripText,
+};
 use super::*;
 use crate::atom::TextArea;
 use crate::molecule::command_chrome::{
     CommandChromeSearchStrip, CommandChromeText, SearchControlStrings, SearchResultSummaryTemplate,
 };
 use crate::molecule::structured::SearchControlStrip;
+use crate::text_raster::{PlatformFontCatalog, PlatformTextRasterConfig};
 use crate::text_surface::{TextSurface, TextSurfaceProps, TextSurfaceViewport};
+use std::sync::Arc;
 
 #[test]
 fn ui_rect_rounds_position_and_size_while_clamping_negative_size() {
@@ -102,6 +109,101 @@ fn root_composition_propagates_a_real_search_surface_raster_failure() {
         result.expect("root composition result"),
         Err(EguiTextCommandSurfaceError::Chrome(_))
     ));
+}
+
+#[test]
+fn root_composition_propagates_a_real_search_query_raster_failure() {
+    const OVERSIZED_SEARCH_QUERY_LENGTH: usize = 2048;
+    let mut adapter = EguiTextCommandSurfaceAdapter::with_text_raster_config(
+        crate::text_raster::PlatformTextRasterConfig::default(),
+    )
+    .expect("default text raster configuration");
+    let props = TextSurfaceProps::new(
+        TextArea::new("oversized-search-query").value("本文"),
+        Vec::new(),
+        TextSurfaceViewport::new(0, 0, 320, 180),
+    );
+    let mut surface = EguiTextCommandSurface::new(TextSurface::new(props));
+    surface.search = Some(CommandChromeSearchStrip::new(
+        SearchControlStrip::new("Search").query("W".repeat(OVERSIZED_SEARCH_QUERY_LENGTH)),
+        search_strings(),
+    ));
+    let style = TextCommandSurfaceStyle::standard().expect("standard root style");
+    let context = egui::Context::default();
+    let mut result = None;
+
+    crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
+        result = Some(adapter.show(ui, &mut surface, &style));
+    });
+
+    assert!(matches!(
+        result.expect("root composition result"),
+        Err(EguiTextCommandSurfaceError::Chrome(_))
+    ));
+}
+
+#[test]
+fn root_composition_propagates_a_real_tab_strip_raster_failure() {
+    let mut tab_strip = oversized_tab_strip();
+    let mut adapter =
+        EguiTextCommandSurfaceAdapter::with_text_raster_config(PlatformTextRasterConfig::default())
+            .expect("adapter");
+    let mut surface = EguiTextCommandSurface::new(TextSurface::new(TextSurfaceProps::new(
+        TextArea::new("composition-tab-strip").value("body"),
+        Vec::new(),
+        TextSurfaceViewport::new(0, 0, 320, 180),
+    )));
+    let style = TextCommandSurfaceStyle::standard().expect("style");
+    let context = egui::Context::default();
+    let mut result = None;
+
+    crate::egui::run_ui_discard(
+        &context,
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(320.0, 180.0),
+            )),
+            ..egui::RawInput::default()
+        },
+        |ui| {
+            result = Some(adapter.show_with_tab_strip(
+                ui,
+                &mut surface,
+                &style,
+                Some(&mut tab_strip),
+                None,
+                None,
+                None,
+                None,
+            ));
+        },
+    );
+
+    assert!(matches!(
+        result.expect("root composition result"),
+        Err(EguiTextCommandSurfaceError::TabStrip { message })
+            if message.contains("raster")
+    ));
+}
+
+fn oversized_tab_strip() -> TabStripRetainedState {
+    const OVERSIZED_LABEL_LENGTH: usize = 2048;
+    let config = PlatformTextRasterConfig::default();
+    let projection = TabStripProjection::new(
+        1,
+        TabStripCorrelation::from_opaque_bytes(b"composition-tab"),
+    )
+    .tab(TabStripTabDescriptor::new(
+        TabStripTabTarget::from_opaque_bytes(b"oversized-tab"),
+        TabStripText::new("W".repeat(OVERSIZED_LABEL_LENGTH)),
+    ));
+    TabStripRetainedState::from_lease(
+        TabStripProjectionLease::new(projection),
+        Arc::new(PlatformFontCatalog::new(config.catalog_policy())),
+        config,
+    )
+    .expect("tab strip retained state")
 }
 
 fn search_strings() -> SearchControlStrings {

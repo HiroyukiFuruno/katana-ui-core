@@ -23,6 +23,21 @@ fn current_context_returns_empty_payloads_after_transport_consumption() {
 }
 
 #[test]
+fn command_and_context_detach_reject_after_transport_consumption() {
+    let batch = EguiTextCommandSurfaceRootEventBatch::new(full_payload(), String::new());
+    assert!(batch.transport.borrow_mut().take().is_some());
+
+    assert_eq!(
+        batch.detach_command_events(),
+        Err(EguiTextCommandSurfaceRootEventCommandDetachError::AlreadyConsumed)
+    );
+    assert_eq!(
+        batch.detach_context_menu_events(),
+        Err(EguiTextCommandSurfaceRootEventCommandDetachError::AlreadyConsumed)
+    );
+}
+
+#[test]
 fn dialog_context_preserves_the_typed_operation_until_transport_consumption() {
     use crate::egui::text_command_surface::{SelectionDialogEvent, SelectionDialogOperation};
 

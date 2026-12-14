@@ -12,6 +12,9 @@ use crate::egui::text_command_surface::{KucInteractionActionClass, KucInteractio
 
 #[path = "stage_interactions_clipboard.rs"]
 mod clipboard;
+#[cfg(test)]
+#[path = "stage_interactions_search_tests.rs"]
+mod search_tests;
 
 pub(super) use clipboard::apply_clipboard_stage;
 

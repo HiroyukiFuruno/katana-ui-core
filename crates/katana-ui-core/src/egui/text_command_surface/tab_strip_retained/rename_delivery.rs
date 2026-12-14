@@ -1,6 +1,6 @@
 use super::{
     TabStripOverlayState, TabStripRetainedError, TabStripRetainedState, TabStripText,
-    support::{group_for_path, group_path_for_target},
+    support::{group_for_path, group_path_and_group_for_target, group_path_for_target},
 };
 
 impl TabStripRetainedState {
@@ -185,8 +185,7 @@ fn valid_rename_path(
     if &projection.correlation != correlation {
         return None;
     }
-    let path = super::support::group_path_for_target(projection, target)?;
-    let group = super::support::group_for_path(projection, &path)?;
+    let (path, group) = group_path_and_group_for_target(projection, target)?;
     if group.capabilities.renamable
         && group
             .popup

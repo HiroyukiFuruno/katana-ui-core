@@ -20,18 +20,21 @@ if [[ "${actual_linux_emoji_sha256}" != "${pinned_linux_emoji_sha256}" ]]; then
   exit 1
 fi
 
-copy_failed_coverage_logs() {
+copy_coverage_logs() {
   local exit_status="$?"
   local coverage_file
   local run_dir
-  if [[ "${exit_status}" -eq 0 || -z "${coverage_log_dir}" ]]; then
+  if [[ -z "${coverage_log_dir}" ]]; then
     return "${exit_status}"
   fi
   mkdir -p "${coverage_log_dir}"
+  local copy_failed=0
   shopt -s nullglob
   for run_dir in /tmp/kuc-target/llvm-cov-target/kuc-test-run-*; do
     if [[ -d "${run_dir}/logs" ]]; then
-      cp -a "${run_dir}/logs" "${coverage_log_dir}/$(basename "${run_dir}")"
+      if ! cp -a "${run_dir}/logs" "${coverage_log_dir}/$(basename "${run_dir}")"; then
+        copy_failed=1
+      fi
     fi
   done
   for coverage_file in \
@@ -40,16 +43,25 @@ copy_failed_coverage_logs() {
     /tmp/kuc-target/kuc-workspace-coverage-profile-v3.sha256 \
     /tmp/kuc-target/kuc-workspace-coverage-profile-v3.sha256.strict-state; do
     if [[ -f "${coverage_file}" ]]; then
-      cp -a "${coverage_file}" "${coverage_log_dir}/"
+      if ! cp -a "${coverage_file}" "${coverage_log_dir}/"; then
+        copy_failed=1
+      fi
     fi
   done
-  {
-    printf 'coverage_exit_status=%s\n' "${exit_status}"
-    df -Pk /tmp/kuc-target || true
-  } >"${coverage_log_dir}/failure-metadata.txt"
+  if [[ "${copy_failed}" == "1" ]]; then
+    # The host wrapper keeps its owned volume when evidence could not be saved.
+    : >"${coverage_log_dir}/.kuc-preserve-target" || true
+    [[ "${exit_status}" -ne 0 ]] || exit_status=75
+  fi
+  if [[ "${exit_status}" -ne 0 ]]; then
+    {
+      printf 'coverage_exit_status=%s\n' "${exit_status}"
+      df -Pk /tmp/kuc-target || true
+    } >"${coverage_log_dir}/failure-metadata.txt"
+  fi
   return "${exit_status}"
 }
-trap copy_failed_coverage_logs EXIT
+trap copy_coverage_logs EXIT
 
 mkdir -p "${workspace}"
 tar \

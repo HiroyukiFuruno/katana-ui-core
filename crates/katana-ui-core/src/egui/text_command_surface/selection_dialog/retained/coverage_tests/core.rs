@@ -114,7 +114,7 @@ fn search_presentation_sync_updates_input_hint_and_invalid_theme_state() {
 }
 
 #[test]
-fn corrupted_internal_mode_cannot_preserve_a_history_draft_across_sync() {
+fn corrupted_internal_mode_is_rejected_without_changing_history() {
     let row = super::super::super::model::SearchResultRow {
         target: KucDialogTarget::from_opaque_bytes(b"history"),
         label: "old".into(),
@@ -136,8 +136,17 @@ fn corrupted_internal_mode_cannot_preserve_a_history_draft_across_sync() {
         draft: "draft".into(),
         index: 0,
     });
-    assert_eq!(state.synchronize(next), Ok(true));
-    assert!(state.history_traversal.is_none());
+    let selected = KucDialogTarget::from_opaque_bytes(b"selected");
+    state.selected = Some(selected.clone());
+    state.failure_reported = true;
+    assert_eq!(
+        state.synchronize(next),
+        Err(super::super::super::model::SelectionDialogProjectionError::MissingMode)
+    );
+    assert_eq!(state.lease.revision, 1);
+    assert_eq!(state.selected.as_ref(), Some(&selected));
+    assert!(state.failure_reported);
+    assert!(state.history_traversal.is_some());
 }
 
 #[test]

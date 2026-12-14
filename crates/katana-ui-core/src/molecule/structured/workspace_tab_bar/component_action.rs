@@ -177,6 +177,10 @@ impl WorkspaceTabBar {
 #[path = "component_action_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "component_action_private_tests.rs"]
+mod private_dispatch_tests;
+
 fn group_target(group_id: &Option<String>) -> WorkspaceTabGroupTarget {
     group_id
         .as_ref()

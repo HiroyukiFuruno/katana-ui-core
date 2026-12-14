@@ -46,7 +46,7 @@ pub use typed_grid::{
     UiGridBorderLineStyle, UiGridBorderSide, UiGridCell, UiGridCellAppearance, UiGridCellBorders,
     UiGridCellSpan, UiGridCoordinate, UiGridDataBar, UiGridHorizontalAlignment, UiGridIcon,
     UiGridIndexRange, UiGridProps, UiGridRating, UiGridSelection, UiGridValidationError,
-    UiGridVerticalAlignment, UiGridViewport, UiGridVisibleRange,
+    UiGridVerticalAlignment, UiGridViewport, UiGridVisibleRange, UiGridWrapMode,
 };
 pub use typed_icon::{UiIconProps, UiSvgPaintPolicy};
 pub use typed_modal::{

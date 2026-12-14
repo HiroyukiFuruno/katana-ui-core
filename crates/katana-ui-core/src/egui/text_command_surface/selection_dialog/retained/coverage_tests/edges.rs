@@ -23,6 +23,34 @@ fn empty_file_failure_message_is_rejected_by_real_paint() {
 }
 
 #[test]
+fn file_failure_emits_one_failed_event_when_paint_succeeds() {
+    let lease = SelectionDialogProjectionLease::new(
+        1,
+        "Files",
+        controls(),
+        SelectionDialogProjection::File(FileSelectionProjection {
+            items: Vec::new(),
+            failure: Some("permission denied".into()),
+        }),
+    )
+    .expect("valid file lease");
+    let resources = PlatformTextRasterResources::new(PlatformTextRasterConfig::default());
+    let mut state = SelectionDialogRetainedState::new(lease, &resources);
+    let style = TextCommandSurfaceStyle::standard().expect("standard style");
+    let (mut output, dialog) = context_with_input(egui::RawInput::default(), &mut state, &style);
+    output.textures_delta.clear();
+
+    assert!(matches!(
+        dialog.events.as_slice(),
+        [event] if matches!(&event.operation, super::super::super::model::SelectionDialogOperation::Failed { message } if message == "permission denied")
+    ));
+
+    let (mut output, second) = context_with_input(egui::RawInput::default(), &mut state, &style);
+    output.textures_delta.clear();
+    assert!(second.events.is_empty());
+}
+
+#[test]
 fn empty_search_controls_and_labels_propagate_real_paint_errors() {
     let mut search_control = controls();
     search_control.search.clear();

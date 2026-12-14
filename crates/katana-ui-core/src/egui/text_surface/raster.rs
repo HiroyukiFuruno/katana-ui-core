@@ -36,7 +36,7 @@ pub(super) fn rasterize_surface(
         spans: surface_spans(surface, style),
         font: style.font.clone(),
         fallback_color_rgba: style.fallback_color_rgba,
-        line_height_px: style.line_height_px / scale_factor.max(1.0),
+        line_height_px: style.line_height_px,
         max_width_px: Some(max_width_px.max(1.0)),
         scale_factor,
     };
@@ -63,7 +63,7 @@ pub(super) fn rasterize_placeholder(
         spans: UiTextSpan::emoji_marked_spans(placeholder, base_span_style(style)),
         font: style.font.clone(),
         fallback_color_rgba: style.fallback_color_rgba,
-        line_height_px: style.line_height_px / scale_factor.max(1.0),
+        line_height_px: style.line_height_px,
         max_width_px: Some(max_width_px.max(1.0)),
         scale_factor,
     };
@@ -96,7 +96,7 @@ pub(super) fn rasterize_gutter_label(
         spans: UiTextSpan::emoji_marked_spans(label, base_style),
         font: style.font.clone(),
         fallback_color_rgba: style.fallback_color_rgba,
-        line_height_px: style.line_height_px / scale_factor.max(1.0),
+        line_height_px: style.line_height_px,
         max_width_px: None,
         scale_factor,
     };

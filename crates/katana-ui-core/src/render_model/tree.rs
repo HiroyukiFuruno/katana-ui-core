@@ -9,6 +9,9 @@ pub struct UiNode {
     /// viewport と scroll clip は拡張後に適用し、子孫やインラインリンクの領域には継承しません。
     #[serde(default)]
     pub(crate) hit_outset_left: u16,
+    /// hover surface の塗りだけを拡張する高さ。layout・hit・scroll測定には影響しません。
+    #[serde(default)]
+    pub(crate) hover_paint_height: u16,
     pub(super) props: UiProps,
     pub(super) children: Vec<UiNode>,
 }
@@ -28,6 +31,7 @@ impl UiNode {
             id: UiNodeId::next_for(kind),
             kind,
             hit_outset_left: 0,
+            hover_paint_height: 0,
             props: UiProps::new(label, state_id),
             children: Vec::new(),
         }

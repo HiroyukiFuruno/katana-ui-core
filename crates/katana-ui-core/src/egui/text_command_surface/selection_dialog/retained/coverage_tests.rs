@@ -10,12 +10,16 @@ mod edges;
 mod errors;
 #[path = "coverage_tests/final_profile_regions.rs"]
 mod final_profile_regions;
+#[path = "coverage_tests/history_navigation.rs"]
+mod history_navigation;
 #[path = "coverage_tests/invalid_filter_decoration.rs"]
 mod invalid_filter_decoration;
 #[path = "coverage_tests/search_heading_errors.rs"]
 mod search_heading_errors;
 #[path = "coverage_tests/selection_actions.rs"]
 mod selection_actions;
+#[path = "coverage_tests/synchronization_edges.rs"]
+mod synchronization_edges;
 
 use super::super::super::types::TextCommandSurfaceStyle;
 use super::super::model::{

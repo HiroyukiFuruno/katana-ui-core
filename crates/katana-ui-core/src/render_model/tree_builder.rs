@@ -9,6 +9,13 @@ use super::{
 use crate::theme::ThemeSnapshot;
 
 impl UiNode {
+    /// hover surface の描画だけを指定高さまで拡張し、layout と hit 領域から独立させます。
+    #[must_use]
+    pub fn hover_paint_height(mut self, value: u16) -> Self {
+        self.hover_paint_height = value;
+        self
+    }
+
     /// 同一 node の hit 領域を左へ拡張し、描画原点から独立させます。
     #[must_use]
     pub fn hit_outset_left(mut self, value: u16) -> Self {

@@ -1210,6 +1210,67 @@ fn search_dialog_tab_enter_activates_history_instead_of_searching() {
 }
 
 #[test]
+fn search_dialog_snippet_history_row_is_displayed_and_selectable() {
+    let context = egui::Context::default();
+    let mut root = root();
+    let mut host = Host::default();
+    let mut search = mode(1);
+    search.history = vec![SearchResultRow {
+        target: target(7),
+        label: "履歴snippet".into(),
+        auxiliary_label: None,
+        snippet: Some("本文内の一致箇所".into()),
+        highlights: vec![(0, "本文".len())],
+        disabled: false,
+    }];
+    root.synchronize_selection_dialog(
+        SelectionDialogProjectionLease::new(
+            1,
+            "検索",
+            controls(),
+            SelectionDialogProjection::Search(SearchResultProjection {
+                modes: vec![search],
+                active_mode: target(1),
+            }),
+        )
+        .expect("lease"),
+    )
+    .expect("attach");
+    for _ in 0..3 {
+        frame(&context, &mut root, Vec::new(), &mut host);
+    }
+
+    let mut focused_history = false;
+    for _ in 0..12 {
+        let (_, output) = frame(&context, &mut root, key(egui::Key::Tab), &mut host);
+        focused_history = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .is_some_and(|update| {
+                update
+                    .nodes
+                    .iter()
+                    .any(|(id, node)| *id == update.focus && node.label() == Some("履歴snippet"))
+            });
+        if focused_history {
+            break;
+        }
+    }
+    assert!(focused_history, "Tab must focus the snippet history item");
+
+    let before = host.operations.len();
+    frame(&context, &mut root, key(egui::Key::Enter), &mut host);
+    assert_eq!(
+        &host.operations[before..],
+        &[SelectionDialogOperation::HistorySelected {
+            mode: target(1),
+            target: target(7),
+        }]
+    );
+}
+
+#[test]
 fn search_dialog_mode_switch_does_not_keep_stale_input_enter_focus() {
     let context = egui::Context::default();
     let mut root = root();

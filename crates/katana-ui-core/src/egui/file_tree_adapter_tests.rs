@@ -122,6 +122,44 @@ fn selection_replay_requires_a_distinct_enabled_pass() -> Result<(), String> {
 }
 
 #[test]
+fn selection_replay_drops_missing_rows_and_delivers_enabled_item() -> Result<(), String> {
+    let context = egui::Context::default();
+    let adapter =
+        EguiFileTreeAdapter::new("file-tree-replay-enabled").map_err(|error| error.to_string())?;
+    let options = EguiFileTreeOptions::new(vec![FileTreeItem::new("readme", "README.md")])
+        .context_menu_items(vec![
+            crate::egui::context_menu::ContextMenuPresentationItem::action("open", "Open"),
+        ]);
+    let snapshot = FileTreeSnapshot::from_options(&options, &FileTreeState::default());
+    let event = EguiFileTreeEvent::ContextMenuSelected(EguiFileTreeContextMenuSelection {
+        row_id: "readme".to_owned(),
+        item_id: "open".to_owned(),
+    });
+    let missing_row = EguiFileTreeEvent::ContextMenuSelected(EguiFileTreeContextMenuSelection {
+        row_id: "missing".to_owned(),
+        item_id: "open".to_owned(),
+    });
+    let mut passes = 0;
+    let mut delivered = Vec::new();
+    crate::egui::run_ui_discard(&context, egui::RawInput::default(), |ui| {
+        passes += 1;
+        if passes == 1 {
+            adapter.record_current_pass_events(
+                ui.ctx(),
+                &[missing_row.clone(), event.clone()],
+                &snapshot,
+            );
+            ui.ctx().request_discard("replay enabled item");
+        } else {
+            delivered = adapter.take_valid_replay_events(ui, &snapshot, &options);
+        }
+    });
+    assert_eq!(passes, 2);
+    assert_eq!(delivered, vec![event]);
+    Ok(())
+}
+
+#[test]
 fn command_without_an_open_row_cannot_emit_a_file_tree_selection() {
     let options = EguiFileTreeOptions::new(vec![FileTreeItem::new("readme", "README.md")]);
     let snapshot = FileTreeSnapshot::from_options(&options, &FileTreeState::default());

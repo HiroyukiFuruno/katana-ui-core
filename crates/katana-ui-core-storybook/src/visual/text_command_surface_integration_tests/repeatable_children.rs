@@ -6,7 +6,8 @@ use katana_ui_core::egui::text_command_surface::{
 };
 use katana_ui_core::molecule::command_chrome::CommandChromeFamilyId;
 use katana_ui_core::text_surface::TextSurfaceEvent;
-
+#[path = "narrow_search.rs"]
+mod narrow_search;
 const FRAME_BOUNDARY_OFFSET: f32 = 8.0;
 type ScenarioResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -16,12 +17,12 @@ fn inside_text_content_point(text_bounds: katana_ui_core::render_model::UiRect) 
         text_bounds.y as f32 + (text_bounds.height / 2).max(1) as f32,
     )
 }
-
 pub(crate) struct RepeatableChildrenScenario;
 
 impl RepeatableChildrenScenario {
     pub(crate) fn run() -> ScenarioResult {
         assert_initial_fact_contract()?;
+        narrow_search::assert_layout_is_inside_root()?;
         let context = egui::Context::default();
         context.enable_accesskit();
         let (mut adapter, mut surface, style) = surface_parts()?;
@@ -40,7 +41,6 @@ impl RepeatableChildrenScenario {
         assert_outside_click_closes_floating(&context, &mut adapter, &mut surface, &style)
     }
 }
-
 fn assert_initial_fact_contract() -> ScenarioResult {
     let first = harness::Harness::run_frame_for_fact(Vec::new())?;
     let second = harness::Harness::run_frame_for_fact(Vec::new())?;

@@ -27,6 +27,27 @@ impl EguiCommandChromeAdapter {
         search_style: &EguiCommandChromeSearchStyle,
         document_text_input_focused: bool,
     ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
+        self.show_search_strip_with_width(
+            ui,
+            strip,
+            raster_style,
+            paint_style,
+            search_style,
+            document_text_input_focused,
+            ui.available_width(),
+        )
+    }
+
+    pub(crate) fn show_search_strip_with_width(
+        &mut self,
+        ui: &mut egui::Ui,
+        strip: &mut CommandChromeSearchStrip,
+        raster_style: &super::command_chrome_types::CommandChromeRasterStyle,
+        paint_style: &super::command_chrome_types::CommandChromePaintStyle,
+        search_style: &EguiCommandChromeSearchStyle,
+        document_text_input_focused: bool,
+        available_width: f32,
+    ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
         let mut surfaces = self
             .search_surfaces
             .take()
@@ -39,6 +60,7 @@ impl EguiCommandChromeAdapter {
             paint_style,
             search_style,
             document_text_input_focused,
+            available_width,
             &mut surfaces,
         );
         self.search_surfaces = Some(surfaces);
@@ -53,6 +75,7 @@ impl EguiCommandChromeAdapter {
         paint_style: &super::command_chrome_types::CommandChromePaintStyle,
         search_style: &EguiCommandChromeSearchStyle,
         document_text_input_focused: bool,
+        available_width: f32,
         surfaces: &mut SearchSurfaceState,
     ) -> Result<EguiCommandChromeSearchOutput, EguiCommandChromeError> {
         let start = ui.cursor().min;
@@ -64,6 +87,7 @@ impl EguiCommandChromeAdapter {
             search_style,
             surfaces,
             input_state,
+            available_width,
         )?;
         self.finish_search_strip(
             ui,
@@ -85,12 +109,15 @@ impl EguiCommandChromeAdapter {
         search_style: &EguiCommandChromeSearchStyle,
         surfaces: &mut SearchSurfaceState,
         input_state: SearchInputState,
+        available_width: f32,
     ) -> Result<SearchStripRender, EguiCommandChromeError> {
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = search_style.gap_px as f32;
-            ui.with_layout(
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| -> Result<_, EguiCommandChromeError> {
+        ui.allocate_ui_with_layout(
+            egui::vec2(available_width, ui.available_height()),
+            egui::Layout::left_to_right(egui::Align::Min),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = search_style.gap_px as f32;
+                ui.spacing_mut().item_spacing.y = search_style.gap_px as f32;
+                ui.horizontal_wrapped(|ui| -> Result<_, EguiCommandChromeError> {
                     let query = show_input(
                         ui,
                         &mut self.text_surface_adapter,
@@ -114,10 +141,10 @@ impl EguiCommandChromeAdapter {
                     let (controls, events, control_paint_sources) =
                         show_controls(self, ui, strip, raster_style, search_style)?;
                     Ok((query, replace, controls, events, control_paint_sources))
-                },
-            )
-            .inner
-        })
+                })
+                .inner
+            },
+        )
         .inner
         .map(SearchStripRender::from_tuple)
     }

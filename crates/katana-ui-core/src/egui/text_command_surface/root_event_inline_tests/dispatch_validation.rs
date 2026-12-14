@@ -12,6 +12,14 @@ impl NavigationActionPort for NavigationRecorder {
     }
 }
 
+struct RejectingNavigation;
+
+impl NavigationActionPort for RejectingNavigation {
+    fn activate(&mut self, _target: NavigationTarget) -> Result<(), NavigationPortError> {
+        Err(NavigationPortError::Rejected)
+    }
+}
+
 struct ChildDispatchProbe {
     calls: usize,
 }
@@ -83,4 +91,29 @@ fn stale_navigation_submission_rejects_transport_before_any_child_dispatch() {
         )
     );
     assert_eq!(dispatcher.calls, 0);
+}
+
+#[test]
+fn rejected_navigation_submission_is_forwarded_as_a_typed_transport_error() {
+    let active = Rc::new(Cell::new(true));
+    let port = NavigationPort::new(&active, RejectingNavigation);
+    let submission = port.submit(NavigationTarget::new("rejected-root-navigation"));
+
+    let mut payload = RootEventPayload::empty();
+    payload.navigation_submissions.push(submission);
+    let transport = EguiTextCommandSurfaceRootEventTransport {
+        payload,
+        global_guard: None,
+        opaque_host_effect_batch: None,
+        source_address_submission_port: None,
+    };
+    let mut dispatcher = ChildDispatchProbe { calls: 0 };
+
+    assert_eq!(
+        transport.dispatch_once(&mut dispatcher),
+        Err(EguiTextCommandSurfaceRootEventBatchDispatchError::NavigationPort(
+            NavigationPortError::Rejected
+        ))
+    );
+    assert_eq!(dispatcher.calls, 5);
 }

@@ -86,6 +86,14 @@ pub struct UiGridRating {
     pub show_value: bool,
 }
 
+/// Strategy used when a grid cell enables text wrapping.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UiGridWrapMode {
+    #[default]
+    Word,
+    Grapheme,
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UiGridCellAppearance {
     pub font_family: String,
@@ -99,6 +107,12 @@ pub struct UiGridCellAppearance {
     pub horizontal_alignment: UiGridHorizontalAlignment,
     pub vertical_alignment: UiGridVerticalAlignment,
     pub wrap_text: bool,
+    #[serde(default)]
+    pub wrap_mode: UiGridWrapMode,
+    /// Selects the raster host's `document-body`, `document-export-body`,
+    /// `code`, or `document-code` font. Other values use the default UI font.
+    #[serde(default)]
+    pub font_role: String,
     pub data_bar: Option<UiGridDataBar>,
     pub icon: Option<UiGridIcon>,
     pub rating: Option<UiGridRating>,
@@ -244,10 +258,20 @@ mod tests {
             .as_object_mut()
             .kuc_expect("serialized grid cell appearance must be an object")
             .remove("borders");
+        legacy
+            .as_object_mut()
+            .kuc_expect("appearance object")
+            .remove("wrap_mode");
+        legacy
+            .as_object_mut()
+            .kuc_expect("appearance object")
+            .remove("font_role");
         let appearance: UiGridCellAppearance =
             serde_json::from_value(legacy).kuc_expect("legacy cell appearance must deserialize");
 
         assert_eq!(UiGridCellBorders::default(), appearance.borders);
+        assert_eq!(super::UiGridWrapMode::Word, appearance.wrap_mode);
+        assert!(appearance.font_role.is_empty());
     }
 
     #[test]

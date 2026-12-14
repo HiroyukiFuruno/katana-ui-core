@@ -36,11 +36,16 @@ pub(super) fn draw_hover_surface(
         } else {
             area.width.saturating_sub(x.saturating_sub(area.x))
         };
+        let child = node.children().first();
+        let hover_height = child.map_or(0, |child| usize::from(child.hover_paint_height));
+        let left = child
+            .filter(|_| hover_height > 0)
+            .map_or(0, |child| dimension_px(&child.props().common.margin.left));
         canvas.blend_rect(
-            x,
+            x.saturating_add(left),
             y,
-            width,
-            height.max(TEXT_HEIGHT),
+            width.saturating_sub(left),
+            height.max(TEXT_HEIGHT).max(hover_height),
             palette.hover_background,
             HOVER_SURFACE_ALPHA,
         );
@@ -320,6 +325,31 @@ mod tests {
 
         assert_ne!(palette.background, canvas.pixels()[6 * area.width + 8]);
         assert_eq!(palette.background, canvas.pixels()[6 * area.width + 32]);
+    }
+
+    #[test]
+    fn hover_paint_height_and_text_inset_do_not_change_flow_height() {
+        let palette = UiTreeCanvasPalette::from_theme(&ThemeSnapshot::dark());
+        let child = UiNode::new(UiNodeKind::Text, "heading")
+            .margin(crate::render_model::UiEdgeInsets {
+                left: UiDimension::px(12),
+                ..Default::default()
+            })
+            .hover_paint_height(43);
+        let node = UiNode::new(UiNodeKind::Stack, "")
+            .visual_role(UiVisualRole::HoverSurface)
+            .width(UiDimension::px(100))
+            .child(child);
+        let area = area();
+        let mut canvas = Canvas::new(area.width, area.height, palette.background);
+
+        draw_hover_surface(&mut canvas, &node, 8, 6, area, palette, 32);
+
+        assert_eq!(palette.background, canvas.pixels()[6 * area.width + 19]);
+        assert_ne!(palette.background, canvas.pixels()[6 * area.width + 20]);
+        assert_ne!(palette.background, canvas.pixels()[48 * area.width + 20]);
+        assert_eq!(palette.background, canvas.pixels()[49 * area.width + 20]);
+        assert_eq!(palette.background, canvas.pixels()[6 * area.width + 108]);
     }
 
     #[test]

@@ -23,3 +23,15 @@ fn ring_and_pie_render_determinate_and_indeterminate_radial_paths() {
         assert!(canvas.pixels().contains(&palette.code_background));
     }
 }
+
+#[test]
+fn unknown_progress_interaction_uses_the_linear_fallback_and_clamps_percent() {
+    let palette = UiTreeCanvasPalette::from_theme(&ThemeSnapshot::dark());
+    let node = radial("unknown", true, 200).tone(UiTone::Accent);
+    let (width, height) = progress_dimensions(&node);
+    let mut canvas = Canvas::new(width, height, palette.background);
+    let mut y = 0;
+    UiTreeProgressRenderer::draw(&mut canvas, &node, 0, &mut y, palette);
+    assert_eq!(height, y);
+    assert!(canvas.pixels().contains(&palette.visual.hover_border));
+}
