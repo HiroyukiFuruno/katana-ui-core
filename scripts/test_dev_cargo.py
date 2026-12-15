@@ -40,6 +40,14 @@ class DevCargoTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "POSIX signals")
     def test_interrupt_preserves_live_target(self):
         import signal
+        self.check_interruption(signal.SIGINT)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX signals")
+    def test_hangup_preserves_live_target(self):
+        import signal
+        self.check_interruption(signal.SIGHUP)
+
+    def check_interruption(self, number):
         import time
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -51,7 +59,7 @@ class DevCargoTests(unittest.TestCase):
 use std::{env, fs, path::Path, thread, time::Duration};
 extern "C" { fn signal(sig: i32, handler: usize) -> usize; }
 fn main() {
-    unsafe { signal(2, 1); }
+    unsafe { signal(2, 1); signal(1, 1); }
     let target = env::var("CARGO_TARGET_DIR").unwrap();
     fs::write("ready", &target).unwrap();
     for _ in 0..1000 {
@@ -74,14 +82,14 @@ fn main() {
                     time.sleep(0.02)
                 self.assertTrue((root / "ready").exists())
                 target = Path((root / "ready").read_text())
-                process.send_signal(signal.SIGINT)
+                process.send_signal(number)
                 with self.assertRaises(subprocess.TimeoutExpired):
                     process.wait(timeout=1)
                 self.assertTrue(target.is_dir())
             finally:
                 (root / "finish").touch()
                 status = process.wait(timeout=30)
-            self.assertEqual(130, status)
+            self.assertEqual(128 + number, status)
             self.assertEqual("kept", (root / "result").read_text())
             self.assertFalse(target.exists())
 
