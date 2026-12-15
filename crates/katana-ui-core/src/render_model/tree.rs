@@ -12,6 +12,8 @@ pub struct UiNode {
     /// hover surface の塗りだけを拡張する高さ。layout・hit・scroll測定には影響しません。
     #[serde(default)]
     pub(crate) hover_paint_height: u16,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) hover_surface_tracks_hit: bool,
     pub(super) props: UiProps,
     pub(super) children: Vec<UiNode>,
 }
@@ -32,6 +34,7 @@ impl UiNode {
             kind,
             hit_outset_left: 0,
             hover_paint_height: 0,
+            hover_surface_tracks_hit: false,
             props: UiProps::new(label, state_id),
             children: Vec::new(),
         }

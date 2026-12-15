@@ -62,6 +62,15 @@ impl HoverFixtures {
         )
     }
 
+    pub(crate) fn fractional_hover_background_tree(hovered: bool) -> UiTree {
+        Self::hover_tree(
+            UiNode::new(UiNodeKind::Column, "")
+                .child(Text::new("Leading").text_role("body"))
+                .child(Self::target_text("body")),
+            hovered,
+        )
+    }
+
     pub(crate) fn paint_area_tree(hovered: bool) -> UiTree {
         Self::hover_tree(
             UiNode::new(UiNodeKind::Column, "")

@@ -1,7 +1,7 @@
 {
-  "actual_head_sha": "53cd7f9ea6e0e986f2461a289de106cb5e8199ab",
+  "actual_head_sha": "4adea2bbefbc65bd01426686973e32940b73e6a0",
   "configuration_digest": "c361da8c89b0088dfbb18bff2c289874efa8916403fcd25e531ade557cc95b85",
-  "created_at": "2026-12-15T14:46:14Z",
+  "created_at": "2026-12-16T00:03:21Z",
   "documentation_digest": "2af624c84651d6919bbb6db742d3daf5bdcb24be2ae1fb0bf758992f5122bb38",
   "documentation_results": [
     {
@@ -10,9 +10,9 @@
         "scripts/assert-kuc-guardrails.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-15T14:46:12Z",
+      "finished_at": "2026-12-16T00:03:18Z",
       "name": "documentation-guardrails",
-      "started_at": "2026-12-15T14:46:04Z"
+      "started_at": "2026-12-16T00:03:13Z"
     },
     {
       "command": [
@@ -20,9 +20,9 @@
         "scripts/assert-kuc-release-readiness.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-15T14:46:12Z",
+      "finished_at": "2026-12-16T00:03:18Z",
       "name": "release-readiness",
-      "started_at": "2026-12-15T14:46:12Z"
+      "started_at": "2026-12-16T00:03:18Z"
     },
     {
       "command": [
@@ -30,9 +30,9 @@
         "scripts/assert-root-plan-task-drift.py"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-15T14:46:12Z",
+      "finished_at": "2026-12-16T00:03:18Z",
       "name": "root-plan-task-drift",
-      "started_at": "2026-12-15T14:46:12Z"
+      "started_at": "2026-12-16T00:03:18Z"
     }
   ],
   "documentation_targets": [
@@ -41,9 +41,9 @@
     "root-plan-task-drift"
   ],
   "environment_digest": "305bc62254d868b0464cb9b553db9e41f518b9db71edb9dce14ac1fc873a3338",
-  "input_digest": "56490a0b111ed5771c6c0926b8bd9f3e76e8b3c5f25d48e74d0cbe4c5527bff2",
-  "input_digest_after": "56490a0b111ed5771c6c0926b8bd9f3e76e8b3c5f25d48e74d0cbe4c5527bff2",
-  "input_digest_before": "56490a0b111ed5771c6c0926b8bd9f3e76e8b3c5f25d48e74d0cbe4c5527bff2",
+  "input_digest": "dfe4397651317d3f62f782b524e6149e0eb7ea2a0b30731f8cda0e25d1ba1a92",
+  "input_digest_after": "dfe4397651317d3f62f782b524e6149e0eb7ea2a0b30731f8cda0e25d1ba1a92",
+  "input_digest_before": "dfe4397651317d3f62f782b524e6149e0eb7ea2a0b30731f8cda0e25d1ba1a92",
   "local_context": {
     "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
     "cargo_configuration": [],
@@ -106,12 +106,12 @@
         "local-verification-pipeline"
       ],
       "exit_code": 0,
-      "finished_at": "2026-12-15T14:46:04Z",
+      "finished_at": "2026-12-16T00:03:13Z",
       "name": "local-verification-pipeline",
-      "started_at": "2026-12-15T14:34:41Z"
+      "started_at": "2026-12-15T23:57:11Z"
     }
   ],
-  "product_digest": "20d7709d7fe6f83086efd11abec45119ac85c9dfbdf52438bf5c2ed35fbe5e47",
+  "product_digest": "f4a522c6f14b95def987756e968395f784eceb3b1032de5b28eace5e11c19bd2",
   "schema_version": 4,
   "tracked_input_manifest": {
     ".agent/skills/impl-release/SKILL.md": "87b84f85122ee9ce1ecb6ae7e720e97573652e7fef222c4871d64249dac29b41",
@@ -166,19 +166,19 @@
     ".serena/project.yml": "cf82889cff62d3450c9ad9a2425988463b93b17e0d4123f411720662a9953a19",
     "AGENTS.md": "0ca669f16efe85acdcb0132855d352b48cb88e3407616f8323f82fa14f199fbb",
     "CHANGELOG.ja.md": "31441b889f1fa4ad36390cd10386b82b478d20bc0596ce9919eed3f893aaa524",
-    "CHANGELOG.md": "c520bb2021c28d1ddb5005377a396448b3b6bd97b21fa1fbbbfce4d6e19d03c9",
+    "CHANGELOG.md": "6c2f6c3a7b4844041b850b4a142c1eb1985cc112e4e13e9b134f3294c83d347c",
     "CLAUDE.md": "a18eab6931f45576e922df075a8a0592be969926c97cc1b874d6b7698ae89561",
     "CONTRIBUTING.ja.md": "9b3b645fea8491c444546e801e4b7d3c5c615010ef38236d1232a25e9c3951fa",
     "CONTRIBUTING.md": "3a42c5bfe82ea8d7bb83af9c91a0a61cd4e725849cb072e2370c6f1e67239e91",
-    "Cargo.lock": "b9e5916a9cdf22f475206a587cfcb7bf6ba2ae6fd8e9b3ea4a3c77909ad131e8",
-    "Cargo.toml": "6ce0b8d48960a5f109a9945ab4780819438956e39ccd42de659d54bb67afa634",
+    "Cargo.lock": "9df9e565f81581213f8d4748a839ab357b4f750c2884e9d177f0cf5a1ac32b97",
+    "Cargo.toml": "a6c83b47a62e33d52bcb77f17b3d40310d2042096d6810829ed8ed056f3127b7",
     "Justfile": "c640bd115319d6dc0ced3146b5e83d829c742a9f976fca3c359baa1f9e666030",
     "LICENSE": "bad7cd7317e0435191ffb75e681f5460053a8c8b5a12f33226cfa4cc6688a97c",
     "README.md": "6a2fd160ab804c23156ba5a98fcde3922356f5bfc3253bc4641a2face38e27cb",
     "assets/kuc-icon.png": "d851fad85de2e3ab95176091d4c44a1af963804a41033f05191b44b9eb891912",
     "cliff.toml": "b1d1680e3dc74d1cf50c4754485dd23425c8bd1abc8c13962637cc1b90d4a637",
     "clippy.toml": "66e6080565c3186f7d948d3efdeecc364bb7162a8a16cec9fb6d6b6f271920de",
-    "crates/katana-ui-core-native-ime-evidence/Cargo.toml": "aa168be00dd2a06b33cc9d124cddc907d543826d8d98de386bfe473e095279cd",
+    "crates/katana-ui-core-native-ime-evidence/Cargo.toml": "805abbb78e10bb9019c4f25835246107e489c51fcfd83ab36377ed012dc0dc0c",
     "crates/katana-ui-core-native-ime-evidence/README.md": "8a199b8f44e8337a5c3801d2305ff3b04c377dcda440d077d835f66ae1e7846a",
     "crates/katana-ui-core-native-ime-evidence/src/application.rs": "2be33cc8133460eea3123aafaf99bbd570db9d768bc9664ff732c77cb6ea90e5",
     "crates/katana-ui-core-native-ime-evidence/src/application/artifact.rs": "2571afaccc5681b16ebd14e43801e16e6982a1b66b97c9811f14684138636842",
@@ -2581,7 +2581,7 @@
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_accordion_cursor.rs": "303b50d9c1bfeb7bc3c3eea2614492db72f848bf544d39283598221b92264555",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_card.rs": "e706fb750a45a7d0d64e740b169212db535260b09a526df6c50c56f59145834b",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_config.rs": "72a99abf142084099a5c0774ac11448cd096d2f829c48860bbbcdfe7193254b5",
-    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_container_cursor.rs": "b9ef033e14324030ef6a1cf29b63be10eae9a5396ab59fb3c42cda5a8cd40996",
+    "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_container_cursor.rs": "27ae25adf9d21d7a3cb1c2b5f426b67db0b82f80b5b5c59d03c6e7ec070501ab",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_cursor.rs": "2c8cde27299b284e119900670baac85ab6a666b9b649ea74c18356781f73770d",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_image.rs": "9fd9236813c53453bb3d0b0a1e9e0aa88edb9683adbb2a5ecc60574bcc05498f",
     "crates/katana-ui-core/src/raster_host/ui_tree_canvas_renderer_methods.rs": "f308670a9b703893a88fce6cfc83ac34b1739ad93434fd4fbadac03429b249ae",
@@ -2698,13 +2698,13 @@
     "crates/katana-ui-core/src/render_model/svg_icon_pixel_plan.rs": "87538ce77570324fe7e512a1b1cba2007435b26685d3707093e8b1268ae2a192",
     "crates/katana-ui-core/src/render_model/svg_icon_render_plan.rs": "b3e19e9c0ad828ac7d785684cb5b67b088983dbecfd39712eaaa6c3da2b2b2c9",
     "crates/katana-ui-core/src/render_model/text_area_props.rs": "8626445bf2290981c78ef14c1fccd2e7af7429110f1f4f5fbec93a93f8999f19",
-    "crates/katana-ui-core/src/render_model/tree.rs": "ce5de74880f6df3748cfd271561685445f05f71a9a7ab6958e5b239faf8aaa6c",
+    "crates/katana-ui-core/src/render_model/tree.rs": "1e110ae4e6cb0cf0be3b1b1d19b8c0478ef57bc99433faea13881b9b46a16620",
     "crates/katana-ui-core/src/render_model/tree_builder.rs": "61044f25f64e63a3c3a94cecdd363dbb988aeec00f4c7de4422303863b247ebc",
-    "crates/katana-ui-core/src/render_model/tree_model.rs": "f7b80c076887d1c41aec59d63b0658cdaf981f4fc50e8a0f51887d053cb95c81",
-    "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests.rs": "d348e9e565a51f539faafc916d0a720899f7f68acf7d01e0423176ed30fdf181",
+    "crates/katana-ui-core/src/render_model/tree_model.rs": "c3a6ebb274a8a54b356592c8ae90a7e55f2a5e4875a589c80d5bc505f0645913",
+    "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests.rs": "68a0fa66eb39dfe14c4d45b14507e2a006a344f72db9e8506259532d3e11999a",
     "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests/support.rs": "41ec9951bc7c76e02de3aa3e375c3d4b6219a3aaab19866358fba8128629a92c",
     "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests/support/assertions.rs": "b28d52866f9419e6c52dcc5ef25357dcf504e2406b35db780d3a1ae81acf4367",
-    "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests/support/fixtures.rs": "a223451d51bd73907ab5d5ea76bbb8d5e480cb37e5170b55aa1eeaa36b0580d7",
+    "crates/katana-ui-core/src/render_model/tree_model_hover_surface_tests/support/fixtures.rs": "e00f8e1bd350e63a2335510b78ba33d03a057d4c2ced228173a71126051a9262",
     "crates/katana-ui-core/src/render_model/tree_props.rs": "389e9c45083e2a150a76e2bbc25d5f49073139fbcf330929bbe8c51fb0ba94be",
     "crates/katana-ui-core/src/render_model/tree_semantics.rs": "566d5bfc902563d3ecaf9d4b2d075a32ce5c91c2b4d7f736791eeb58cd9bb569",
     "crates/katana-ui-core/src/render_model/tree_semantics_types.rs": "55f621e6ac73b597271a71a40a4764dd7f690393f6b738b1157f0849278a80ec",
@@ -4022,6 +4022,6 @@
     "tests/command_chrome_controlled_presentation_contract.rs": "7c5082454df0e5b238021a23496e1d646bbbc48ffa44549dd23f105c48cf4257"
   },
   "verification_mode": "full",
-  "workflow_source_audit_fingerprint": "54b3c93a0069dbbd7cff8ed8853acdf1297d89fe9ed2f6f999753e318d5eedf7",
+  "workflow_source_audit_fingerprint": "31a511464e945c9bd2230dffa9ebcf58af43633972a209b9cf03839510fd8213",
   "worktree_clean": true
 }

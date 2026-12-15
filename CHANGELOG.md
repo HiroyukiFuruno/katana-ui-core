@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-16
+
+### Fixed
+
+- Raster host で小数の論理Y座標にあるホバー背景をヒット領域の行境界に揃える。 (#237)
+
+### Changed
+
+- egui、eframe、egui-winit を 0.38.1 に更新した。
+
 ## [0.8.2] - 2026-12-15
 
 ### Fixed
