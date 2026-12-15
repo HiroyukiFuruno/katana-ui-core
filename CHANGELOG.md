@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-15
+
+### Fixed
+
+- Raster host で Markdown の H1 を通常ウェイトで描画する。 (#233)
+- 端末切断時に使用中の Cargo 一時出力を保護し、処理の終了後に回収する。 (#234)
+
+### Changed
+
+- ローカル共有依存キャッシュの上限を 4 GiB に揃えた。 (#234)
+- 直接依存の最新安定版を確認し、推移依存を互換範囲内で更新した。
+
 ## [0.8.1] - 2026-12-14
 
 ### Added

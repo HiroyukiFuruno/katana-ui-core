@@ -41,7 +41,6 @@ const TABLE_LINE_HEIGHT: usize = 34;
 
 const DOCUMENT_BODY_FONT_ROLE: &str = "document-body";
 const DOCUMENT_CODE_FONT_ROLE: &str = "document-code";
-const MARKDOWN_HEADING_1_RASTER_VERTICAL_SCALE: f32 = 7.0 / 5.0;
 const KATANA_LONG_HEADING_2_TOP_MARGIN_PX: usize = 15;
 
 #[path = "ui_tree_canvas_text_metrics_document_overrides.rs"]
@@ -176,9 +175,6 @@ impl UiTreeTextMetrics {
                 compact_heading_font_size(role, typography.body_font_size),
                 compact_heading_line_height(role),
             );
-            if role == "heading" {
-                self.raster_vertical_scale = MARKDOWN_HEADING_1_RASTER_VERTICAL_SCALE;
-            }
             if is_long_heading_2_role(role) {
                 self.add_scaled_long_heading_2_top_margin(typography.body_font_size);
             }
