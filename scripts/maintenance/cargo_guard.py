@@ -99,7 +99,10 @@ class CargoGuard:
                         except ProcessLookupError:
                             pass
 
-            previous = {number: signal.signal(number, forward) for number in (signal.SIGINT, signal.SIGTERM)}
+            signals = [signal.SIGINT, signal.SIGTERM]
+            if os.name == "posix":
+                signals.append(signal.SIGHUP)
+            previous = {number: signal.signal(number, forward) for number in signals}
             try:
                 if os.name == "nt":
                     command = resolve_windows_command(command, dict(os.environ), shutil.which("git.exe"), shutil.which("bash"))
