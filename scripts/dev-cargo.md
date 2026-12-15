@@ -13,3 +13,8 @@ under `~/.cache/katana/sccache-<os>-<arch>` is shared per host platform.
 Existing wrapper settings take precedence. Without sccache, or with
 `WORKSPACE_RUST_CACHE=0`, the temporary build runs without this cache.
 Run `python3 scripts/test_dev_cargo.py` to check the lifecycle.
+
+The launcher runs inside the repository Cargo guard. On interruption it
+waits for the build process group to exit and checks open files with
+`lsof` before removing its temporary output. It leaves the directory in
+place if another process is using it or the check cannot be completed.

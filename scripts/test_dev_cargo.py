@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -10,15 +11,68 @@ import unittest
 driver = runpy.run_path(str(Path(__file__).with_name("dev-cargo.py")))
 
 
+task = runpy.run_path(str(Path(__file__).with_name("dev_cargo_task.py")))
+launcher = [sys.executable, "-B", str(Path(__file__).with_name("dev-cargo.py").resolve())]
+
+
 class DevCargoTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX signals")
+    def test_interrupt_preserves_live_target(self):
+        import signal
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "src").mkdir()
+            (root / "Cargo.toml").write_text('[package]\nname="probe"\nversion="0.1.0"\nedition="2021"\n')
+            (root / "src/main.rs").write_text("fn main() {}")
+            (root / "build.rs").write_text("""
+use std::{env, fs, path::Path, thread, time::Duration};
+extern "C" { fn signal(sig: i32, handler: usize) -> usize; }
+fn main() {
+    unsafe { signal(2, 1); }
+    let target = env::var("CARGO_TARGET_DIR").unwrap();
+    fs::write("ready", &target).unwrap();
+    for _ in 0..1000 {
+        if Path::new("finish").exists() { break; }
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write("result", if Path::new(&target).exists() { "kept" } else { "lost" }).unwrap();
+}
+""")
+            env = os.environ.copy()
+            for key in ("CI", "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+                env.pop(key, None)
+            env.update(TMPDIR=tmp, WORKSPACE_RUST_CACHE="0")
+            subprocess.run([*driver["GUARD"], "cargo", "generate-lockfile", "--offline"], cwd=root, env=env, check=True)
+            process = subprocess.Popen([sys.executable, "-B", str(Path(__file__).with_name("dev-cargo.py").resolve()),
+                                        "build", "--offline"], cwd=root, env=env, start_new_session=True)
+            try:
+                deadline = time.monotonic() + 45
+                while not (root / "ready").exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue((root / "ready").exists())
+                target = Path((root / "ready").read_text())
+                process.send_signal(signal.SIGINT)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    process.wait(timeout=1)
+                self.assertTrue(target.is_dir())
+            finally:
+                (root / "finish").touch()
+                status = process.wait(timeout=30)
+            self.assertEqual(130, status)
+            self.assertEqual("kept", (root / "result").read_text())
+            self.assertFalse(target.exists())
+
+
     def test_preserve_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for key in ("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "SCCACHE_DIR"):
-                self.assertEqual(driver["cache_settings"](root, {key: "explicit"}), {})
+                self.assertEqual(task["cache_settings"](root, {key: "explicit"}), {})
             (root / ".cargo").mkdir()
             (root / ".cargo/config.toml").write_text('[build]\nrustc-wrapper = "local"\n')
-            self.assertEqual(driver["cache_settings"](root, {}), {})
+            self.assertEqual(task["cache_settings"](root, {}), {})
 
     def test_changed_source_and_failed_test(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -43,7 +97,7 @@ class DevCargoTests(unittest.TestCase):
                 tempfile.tempdir = tmp
                 for actual, expected in [(1, 0), (2, 101), (1, 0)]:
                     src.write_text(f'#[test] fn result() {{ assert_eq!({actual},1); }}')
-                    self.assertEqual(driver["run"](root, ["test", "--offline", "--lib"]), expected)
+                    self.assertEqual(subprocess.call([*launcher, "test", "--offline", "--lib"], cwd=root), expected)
                     self.assertEqual(set(root.iterdir()), before)
                     self.assertEqual(list(Path(tmp).glob("dev-cargo-*")), [])
                     self.assertEqual(evidence.read_text(), "keep")
