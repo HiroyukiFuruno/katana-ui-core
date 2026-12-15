@@ -1,6 +1,6 @@
 ## Local Rust dependency cache
 
-From the checkout, run `python3 scripts/dev-cargo.py test` (Python 3.11+, POSIX).
+From the checkout, run `python3 scripts/dev-cargo.py test` (Python 3.11+, POSIX with ps and lsof).
 This uses `Cargo.toml` with the checked-in lockfile. You can also run
 `check`, `clippy`, or a disposable `build`. Each invocation owns a new
 temporary target and removes it on normal exit, including test failure.

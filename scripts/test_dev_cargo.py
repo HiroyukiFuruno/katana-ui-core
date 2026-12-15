@@ -16,6 +16,27 @@ launcher = [sys.executable, "-B", str(Path(__file__).with_name("dev-cargo.py").r
 
 
 class DevCargoTests(unittest.TestCase):
+    def test_missing_cleanup_tools_fail_before_build(self):
+        import shutil
+        from unittest.mock import patch
+
+        ps = shutil.which("ps")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"PATH": tmp}):
+            Path(tmp, "ps").symlink_to(ps)
+            with self.assertRaisesRegex(SystemExit, "requires ps and lsof"):
+                task["run_isolated"](["cargo", "build"], Path(tmp), os.environ.copy())
+            self.assertEqual([Path(tmp, "ps")], list(Path(tmp).iterdir()))
+
+    @unittest.skipUnless(hasattr(os, "WNOWAIT"), "waitid with WNOWAIT required")
+    def test_exited_group_is_not_live(self):
+        import shutil
+        import sys
+
+        ps = shutil.which("ps")
+        with subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True) as child:
+            os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+            self.assertFalse(task["live_group"](child.pid, ps))
+
     @unittest.skipUnless(os.name == "posix", "POSIX signals")
     def test_interrupt_preserves_live_target(self):
         import signal

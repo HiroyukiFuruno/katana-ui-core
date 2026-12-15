@@ -52,7 +52,29 @@ def cache_settings(cwd, env):
     }
 
 
+def live_group(group, ps):
+    # 終了済みの子孫を PID 1 が回収しない環境でも、ゾンビは待機対象にしない。
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        # macOS ではゾンビだけのグループに対する存在確認が EPERM になる。
+        pass
+    states = subprocess.check_output([ps, "-A", "-o", "pgid=", "-o", "stat="], text=True)
+    if not states.strip():
+        raise RuntimeError("Cannot verify process groups")
+    for line in states.splitlines():
+        pgid, state = line.split()
+        if int(pgid) == group and not state.startswith("Z"):
+            return True
+    return False
+
+
 def run_isolated(command, cwd, env):
+    ps, lsof = shutil.which("ps"), shutil.which("lsof")
+    if not ps or not lsof:
+        raise SystemExit("dev-cargo requires ps and lsof for temporary output cleanup")
     # guard が転送した中断も、Cargo と同じグループの子孫まで届ける。
     child = None
     interrupted = []
@@ -80,11 +102,7 @@ def run_isolated(command, cwd, env):
             forward(interrupted.pop(0), None)
         status = child.wait()
         # Cargo 本体の終了後も build.rs やテストが処理を続ける場合がある。
-        while True:
-            try:
-                os.killpg(child.pid, 0)
-            except ProcessLookupError:
-                break
+        while live_group(child.pid, ps):
             time.sleep(0.05)
         if interrupted:
             status = 128 + interrupted[0]
@@ -93,7 +111,7 @@ def run_isolated(command, cwd, env):
         current = directory.lstat()
         if (current.st_dev, current.st_ino) != (entry.st_dev, entry.st_ino):
             raise RuntimeError(f"Temporary target changed: {directory}")
-        check = subprocess.run(["lsof", "-t", "+D", str(directory)], capture_output=True)
+        check = subprocess.run([lsof, "-t", "+D", str(directory)], capture_output=True)
         if check.returncode != 1 or check.stdout or check.stderr:
             print(f"Temporary target still in use or unverified: {directory}", file=sys.stderr)
             return status or 1
