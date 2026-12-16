@@ -43,7 +43,7 @@ impl UiTreeCanvasRenderer {
         self.draw_container_children_with_logical_cursor(
             canvas, node, x, logical_y, area, palette, cursor,
         );
-        canvas.with_fractional_y_origin(cursor.origin, cursor.hover_surface_y, |canvas| {
+        let paint_hover_surface = |canvas: &mut Canvas| {
             draw_hover_surface(
                 canvas,
                 node,
@@ -53,7 +53,17 @@ impl UiTreeCanvasRenderer {
                 palette,
                 hover_surface_height,
             );
-        });
+        };
+        if node.hover_surface_tracks_hit {
+            /* WHY: ヒットから生成したホバー背景は入力と同じ整数境界に揃える。 */
+            paint_hover_surface(canvas);
+        } else {
+            canvas.with_fractional_y_origin(
+                cursor.origin,
+                cursor.hover_surface_y,
+                paint_hover_surface,
+            );
+        }
     }
 
     fn draw_clipped_container_label(

@@ -71,6 +71,7 @@ fn hover_surface_node(mut node: UiNode, hovered_node_id: &UiNodeId) -> UiNode {
             surface.props.common.padding = Default::default();
         }
         surface.props.visual_role = UiVisualRole::HoverSurface;
+        surface.hover_surface_tracks_hit = true;
         surface.children.push(node);
         return surface;
     }
