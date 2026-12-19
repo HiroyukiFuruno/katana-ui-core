@@ -9,7 +9,7 @@ fn public_transport_is_opaque_and_has_no_payload_accessor() {
     );
     let implementation = before(
         required(
-            include_str!("../sanitized_document_root_transport.rs"),
+            include_str!("../sanitized_document_root_transport/forwarding.rs"),
             "impl SanitizedDocumentRootEventTransport",
         ),
         "impl std::fmt::Debug",
@@ -35,8 +35,7 @@ fn public_transport_is_opaque_and_has_no_payload_accessor() {
 
 #[test]
 fn bridge_invokes_callbacks_only_from_the_opaque_effect_closure() {
-    let source = include_str!("../sanitized_document_root_transport.rs");
-    let implementation = before(source, "#[cfg(test)]");
+    let implementation = include_str!("../sanitized_document_root_transport/forwarding.rs");
     let implementation = required(
         implementation,
         "impl<Forwarder> KucRootEventBatchForwarder for RootEventForwarderBridge",
@@ -62,8 +61,7 @@ fn bridge_invokes_callbacks_only_from_the_opaque_effect_closure() {
 
 #[test]
 fn opaque_effect_is_attached_before_the_outer_forwarder_call() {
-    let source = include_str!("../sanitized_document_root_transport.rs");
-    let implementation = before(source, "#[cfg(test)]");
+    let implementation = include_str!("../sanitized_document_root_transport/forwarding.rs");
     let implementation = required(
         implementation,
         "impl<Forwarder> KucRootEventBatchForwarder for RootEventForwarderBridge",

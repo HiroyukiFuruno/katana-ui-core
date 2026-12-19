@@ -65,3 +65,46 @@ fn interaction_state_actions_preserve_each_boolean_action_name() {
         assert_eq!(action.callback_log_action(), name);
     }
 }
+
+#[test]
+fn callback_scroll_and_split_actions_have_stable_names() {
+    use crate::layout::SplitPaneResizeSource;
+    use crate::render_model::{UiRect, UiScrollbarVisibility};
+    let id = || UiStateId::new("panel");
+    for (action, name) in [
+        (UiAction::invoke_callback(id(), "save"), "callback_invoked"),
+        (UiAction::scroll_to(id(), 0, 1), "scroll_to"),
+        (UiAction::scroll_by(id(), 1, -1), "scroll_by"),
+        (
+            UiAction::scroll_into_view(id(), UiRect::new(0, 0, 1, 1)),
+            "scroll_into_view",
+        ),
+        (
+            UiAction::scrollbar_visibility(id(), UiScrollbarVisibility::Always),
+            "scrollbar_visibility_changed",
+        ),
+        (
+            UiAction::split_pane_set_ratio(id(), 50),
+            "split_pane_set_ratio",
+        ),
+        (
+            UiAction::split_pane_resize_by(id(), 1, SplitPaneResizeSource::Keyboard),
+            "split_pane_resize_by",
+        ),
+        (
+            UiAction::split_pane_reset_ratio(id()),
+            "split_pane_reset_ratio",
+        ),
+        (
+            UiAction::split_pane_start_resize(id()),
+            "split_pane_start_resize",
+        ),
+        (
+            UiAction::split_pane_end_resize(id()),
+            "split_pane_end_resize",
+        ),
+    ] {
+        assert_eq!(action.name(), name);
+        assert_eq!(action.target(), &id());
+    }
+}

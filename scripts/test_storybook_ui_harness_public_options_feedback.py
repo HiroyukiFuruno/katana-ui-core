@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 import unittest
 
-from test_storybook_ui_harness import StorybookUiHarness, write_text
-from test_storybook_ui_harness_public_options import (
+from cases_storybook_ui_harness.context import StorybookUiHarness
+from cases_storybook_ui_harness.text import write_text
+from cases_storybook_ui_harness_public_options.temporary_storybook_repo import (
     TemporaryStorybookRepo,
     add_option_page,
 )

@@ -1,0 +1,37 @@
+import unittest
+from .rejects_banner_title_without_storybook_option import RejectsBannerTitleWithoutStorybookOptionMethods
+from .rejects_basic_composite_selection_without_storybook_option import (
+    RejectsBasicCompositeSelectionWithoutStorybookOptionMethods,
+)
+from .rejects_chip_group_layout_options_without_storybook_options import (
+    RejectsChipGroupLayoutOptionsWithoutStorybookOptionsMethods,
+)
+from .rejects_closeable_tab_active_option_without_storybook_option import (
+    RejectsCloseableTabActiveOptionWithoutStorybookOptionMethods,
+)
+from .rejects_modal_overlay_placement_without_storybook_option import (
+    RejectsModalOverlayPlacementWithoutStorybookOptionMethods,
+)
+from .rejects_scroll_area_gap_and_alignment_without_storybook_options import (
+    RejectsScrollAreaGapAndAlignmentWithoutStorybookOptionsMethods,
+)
+from .rejects_settings_list_content_options_without_storybook_options import (
+    RejectsSettingsListContentOptionsWithoutStorybookOptionsMethods,
+)
+from .rejects_shortcut_combo_accessibility_label_without_storybook_option import (
+    RejectsShortcutComboAccessibilityLabelWithoutStorybookOptionMethods,
+)
+
+
+class StorybookUiHarnessSpecializedPublicOptionsTest(
+    RejectsCloseableTabActiveOptionWithoutStorybookOptionMethods,
+    RejectsScrollAreaGapAndAlignmentWithoutStorybookOptionsMethods,
+    RejectsBasicCompositeSelectionWithoutStorybookOptionMethods,
+    RejectsBannerTitleWithoutStorybookOptionMethods,
+    RejectsSettingsListContentOptionsWithoutStorybookOptionsMethods,
+    RejectsShortcutComboAccessibilityLabelWithoutStorybookOptionMethods,
+    RejectsModalOverlayPlacementWithoutStorybookOptionMethods,
+    RejectsChipGroupLayoutOptionsWithoutStorybookOptionsMethods,
+    unittest.TestCase,
+):
+    pass

@@ -1,109 +1,10 @@
 use super::ui_tree_canvas_hit_scroll_scenario::{
     assert_scrolled_hit, assert_scrolled_render, scrolled_area, scrolled_root,
 };
+
 use super::*;
+
 use crate::test_assert::KucTestExpect;
-
-#[test]
-fn scroll_area_button_hit_rect_uses_rendered_child_origin_without_container_indent() {
-    let theme = ThemeSnapshot::dark();
-    let palette = UiTreeCanvasPalette::from_theme(&theme);
-    let mut canvas = Canvas::new(220, 80, palette.background);
-    let root = UiNode::new(UiNodeKind::ScrollArea, "")
-        .scroll_area(UiScrollAreaProps {
-            viewport_width: 220,
-            viewport_height: 80,
-            ..UiScrollAreaProps::default()
-        })
-        .child(
-            UiNode::from(Button::new("zoom"))
-                .width(UiDimension::px(44))
-                .height(UiDimension::px(44))
-                .host_action(UiHostActionSpec::command("surface.action.primary", "open")),
-        );
-    let area = UiTreeRenderArea {
-        x: 0,
-        y: 0,
-        width: 220,
-        height: 80,
-        scroll_y: 0.0,
-    };
-
-    let hits = UiTreeHostActionHitCollector::collect(&root, area);
-    UiTreeCanvasRenderer::new(theme).render(&mut canvas, &root, area);
-
-    let (min_x, min_y, width, height) =
-        bounds_for_color(&canvas, palette.selection).kuc_expect("expected a painted button area");
-    assert_eq!(min_x, hits[0].rect.x);
-    assert_eq!(min_y, hits[0].rect.y);
-    assert_eq!(width, hits[0].rect.width);
-    assert_eq!(height, hits[0].rect.height);
-}
-
-#[test]
-fn scroll_area_button_hit_rects_follow_rendered_scroll_offset() {
-    let root = UiNode::new(UiNodeKind::ScrollArea, "")
-        .scroll_area(UiScrollAreaProps {
-            viewport_width: 120,
-            viewport_height: 20,
-            offset_y: 20,
-            content_height: 40,
-            ..UiScrollAreaProps::default()
-        })
-        .child(
-            UiNode::new(UiNodeKind::Column, "")
-                .child(
-                    UiNode::from(Button::new("first"))
-                        .width(UiDimension::px(80))
-                        .height(UiDimension::px(20))
-                        .host_action(UiHostActionSpec::command("first", "first")),
-                )
-                .child(
-                    UiNode::from(Button::new("second"))
-                        .width(UiDimension::px(80))
-                        .height(UiDimension::px(20))
-                        .host_action(UiHostActionSpec::command("second", "second")),
-                ),
-        );
-
-    let hits = UiTreeHostActionHitCollector::collect(
-        &root,
-        UiTreeRenderArea {
-            x: 4,
-            y: 8,
-            width: 120,
-            height: 20,
-            scroll_y: 0.0,
-        },
-    );
-
-    assert_eq!(1, hits.len());
-    assert_eq!("second", hits[0].action.action_id);
-    assert_eq!(
-        UiTreeHitRect {
-            x: 4,
-            y: 8,
-            width: 80,
-            height: 20,
-        },
-        hits[0].rect
-    );
-}
-
-#[test]
-fn root_scroll_area_hit_rects_and_render_keep_viewport_origin_when_scrolled() {
-    let theme = ThemeSnapshot::dark();
-    let palette = UiTreeCanvasPalette::from_theme(&theme);
-    let root = scrolled_root();
-    let area = scrolled_area();
-    let renderer = UiTreeCanvasRenderer::new(theme);
-    let hits = renderer.host_action_hit_rects(&root, area);
-    let hit = hits
-        .first()
-        .kuc_expect("scrolled button hit must be collected");
-    assert_scrolled_hit(hit);
-    assert_scrolled_render(&renderer, &root, area, palette, hit);
-}
 
 #[test]
 fn scroll_area_document_hit_rects_include_offscreen_children_without_viewport_clip() {
@@ -155,43 +56,6 @@ fn scroll_area_document_hit_rects_include_offscreen_children_without_viewport_cl
 }
 
 #[test]
-fn container_padding_offsets_hit_rect_like_rendered_child_origin() {
-    let theme = ThemeSnapshot::dark();
-    let palette = UiTreeCanvasPalette::from_theme(&theme);
-    let mut canvas = Canvas::new(220, 100, palette.background);
-    let root = UiNode::new(UiNodeKind::Column, "")
-        .common(UiCommonProps::default().padding(UiEdgeInsets {
-            top: UiDimension::px(12),
-            right: UiDimension::px(8),
-            bottom: UiDimension::px(4),
-            left: UiDimension::px(16),
-        }))
-        .child(
-            UiNode::from(Button::new("zoom"))
-                .width(UiDimension::px(44))
-                .height(UiDimension::px(44))
-                .host_action(UiHostActionSpec::command("surface.action.primary", "open")),
-        );
-    let area = UiTreeRenderArea {
-        x: 0,
-        y: 0,
-        width: 220,
-        height: 100,
-        scroll_y: 0.0,
-    };
-
-    let hits = UiTreeHostActionHitCollector::collect(&root, area);
-    UiTreeCanvasRenderer::new(theme).render(&mut canvas, &root, area);
-
-    let (min_x, min_y, width, height) =
-        bounds_for_color(&canvas, palette.selection).kuc_expect("expected a painted button area");
-    assert_eq!(min_x, hits[0].rect.x);
-    assert_eq!(min_y, hits[0].rect.y);
-    assert_eq!(width, hits[0].rect.width);
-    assert_eq!(height, hits[0].rect.height);
-}
-
-#[test]
 fn explicit_button_width_is_used_for_row_slot_layout() {
     let root = UiNode::from(
         Row::new()
@@ -235,3 +99,6 @@ fn explicit_button_width_is_used_for_row_slot_layout() {
     assert_eq!(36, hits[1].rect.x);
     assert_eq!(44, hits[1].rect.width);
 }
+
+#[path = "ui_tree_canvas_hit_scroll_tests/hit_area_origin.rs"]
+mod hit_area_origin;

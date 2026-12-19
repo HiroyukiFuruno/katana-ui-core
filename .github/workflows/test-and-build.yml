@@ -36,6 +36,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 scripts/hooks/test_file_length.py
+          python3 scripts/hooks/file_length.py --head
           python3 scripts/hooks/file_length.py --base "$PR_BASE_SHA"
       - id: classify
         shell: bash
@@ -54,8 +55,9 @@ jobs:
           if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
             candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
             if [[ "$candidate" == release-metadata ]]; then
-              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
-              trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
+              base_scope="$(mktemp -d "$RUNNER_TEMP/kuc-base-scope.XXXXXXXX")"
+              git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$base_scope" || candidate=full
+              trusted="$(python3 -I "$base_scope/scripts/release/validation_scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
               [[ "$trusted" == release-metadata ]] || candidate=full
               admission=full
               mkdir -p "$RUNNER_TEMP/kuc-trusted-admission-base"

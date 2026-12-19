@@ -1,18 +1,31 @@
 use super::canvas::Canvas;
+
 use super::dedicated_dod_common::{self as common, Block, Rect, TextSpec};
+
 use super::dedicated_dod_metrics as m;
+
 use super::palette::VisualPalette;
+
 use super::render_context::ScenarioContext;
+
 use super::text::TextRenderer;
 
 const PHASE_PRESET: usize = 1;
+
 const PAUSED_PRESET: usize = 2;
+
 const THEME_LABEL_PRESET: usize = 3;
+
 const SPEED_PRESET: usize = 4;
+
 const SEGMENT_COUNT_PRESET: usize = 5;
+
 const TONE_PRESET: usize = 6;
+
 const SIZE_PRESET: usize = 7;
+
 const SPINNER_BLOCK_COUNT: usize = 6;
+
 #[cfg(test)]
 const SPINNER_LABEL_COUNT: usize = 3;
 
@@ -21,162 +34,6 @@ const SPINNER_LABEL_COUNT: usize = 3;
 pub(super) struct SpinnerBlockSnapshot {
     pub(super) rect: Rect,
     pub(super) fill: u32,
-}
-
-pub(super) fn spinner(
-    canvas: &mut Canvas,
-    text: &TextRenderer,
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-    x: usize,
-    y: usize,
-) {
-    common::preview(
-        canvas,
-        text,
-        palette,
-        Rect::new(x, y, m::PX_0, m::PX_0),
-        "Spinner",
-        &spinner_blocks(palette, scenario),
-        &[
-            TextSpec::new(
-                m::PX_128,
-                m::PX_42,
-                m::FONT_9,
-                palette.muted,
-                tick_label(scenario),
-            ),
-            TextSpec::new(
-                m::PX_128,
-                m::PX_60,
-                m::FONT_9,
-                palette.muted,
-                motion_label(scenario),
-            ),
-            TextSpec::new(
-                m::PX_128,
-                m::PX_78,
-                m::FONT_9,
-                palette.muted,
-                label_text(scenario),
-            ),
-        ],
-    );
-}
-
-fn spinner_blocks(
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> [Block; SPINNER_BLOCK_COUNT] {
-    [
-        Block::outlined(
-            m::PX_34,
-            m::PX_38,
-            m::PX_72,
-            container_height(scenario),
-            container_fill(palette, scenario),
-        ),
-        Block::new(
-            m::PX_62,
-            m::PX_40,
-            segment_width(scenario),
-            m::PX_6,
-            leading_color(palette, scenario),
-        ),
-        Block::new(
-            m::PX_70,
-            m::PX_47,
-            segment_width(scenario),
-            m::PX_6,
-            token_color(palette, scenario),
-        ),
-        Block::new(
-            m::PX_78,
-            m::PX_54,
-            segment_width(scenario),
-            m::PX_6,
-            purple_color(palette, scenario),
-        ),
-        Block::new(
-            m::PX_86,
-            m::PX_61,
-            segment_width(scenario),
-            m::PX_6,
-            warn_color(scenario),
-        ),
-        Block::new(
-            m::PX_94,
-            m::PX_68,
-            extra_segment_width(scenario),
-            m::PX_6,
-            extra_segment_color(palette, scenario),
-        ),
-    ]
-}
-
-#[cfg(test)]
-pub(super) fn spinner_blocks_for_test(
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> [SpinnerBlockSnapshot; SPINNER_BLOCK_COUNT] {
-    [
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_34, m::PX_38, m::PX_72, container_height(scenario)),
-            fill: container_fill(palette, scenario),
-        },
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_62, m::PX_40, segment_width(scenario), m::PX_6),
-            fill: leading_color(palette, scenario),
-        },
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_70, m::PX_47, segment_width(scenario), m::PX_6),
-            fill: token_color(palette, scenario),
-        },
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_78, m::PX_54, segment_width(scenario), m::PX_6),
-            fill: purple_color(palette, scenario),
-        },
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_86, m::PX_61, segment_width(scenario), m::PX_6),
-            fill: warn_color(scenario),
-        },
-        SpinnerBlockSnapshot {
-            rect: Rect::new(m::PX_94, m::PX_68, extra_segment_width(scenario), m::PX_6),
-            fill: extra_segment_color(palette, scenario),
-        },
-    ]
-}
-
-#[cfg(test)]
-pub(super) fn spinner_labels_for_test(
-    scenario: ScenarioContext<'_>,
-) -> [&'static str; SPINNER_LABEL_COUNT] {
-    [
-        tick_label(scenario),
-        motion_label(scenario),
-        label_text(scenario),
-    ]
-}
-
-fn container_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.preset_index == PAUSED_PRESET || scenario.preset_index == SIZE_PRESET {
-        return palette.surface;
-    }
-    palette.panel
-}
-
-fn container_height(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.preset_index == SIZE_PRESET {
-        return m::PX_56;
-    }
-    m::PX_50
-}
-
-fn segment_width(scenario: ScenarioContext<'_>) -> usize {
-    if scenario.preset_index == SPEED_PRESET {
-        return m::PX_22;
-    }
-    m::PX_16
 }
 
 fn extra_segment_width(scenario: ScenarioContext<'_>) -> usize {
@@ -260,3 +117,9 @@ fn label_text(scenario: ScenarioContext<'_>) -> &'static str {
     }
     "label: Saving"
 }
+
+#[path = "dedicated_dod_atom_motion/spinner_blocks_container.rs"]
+mod spinner_blocks_container;
+pub(super) use spinner_blocks_container::spinner;
+#[cfg(test)]
+pub(super) use spinner_blocks_container::{spinner_blocks_for_test, spinner_labels_for_test};

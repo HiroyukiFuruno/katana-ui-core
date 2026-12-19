@@ -21,12 +21,12 @@ def main():
     short = check_fixture("fn small() { let _value = (); }\n")
     assert short.returncode == 0, short.stdout + short.stderr
     prelude = "#[cfg(test)]\nmod tests;\n\n"
-    for count in (70, 330):
+    for count in (70, 210, 330):
         body = "\n".join(f"    let _step_{index} = ();" for index in range(count))
         result = check_fixture(prelude + "fn runtime_after_external_tests() {\n" + body + "\n}\n")
         output = result.stdout + result.stderr
         assert result.returncode != 0 and "function-length" in output and "runtime_after_external_tests" in output, output
-        if count > 300: assert "file-length" in output, output
+        if count > 200: assert "file-length" in output, output
     spec = importlib.util.spec_from_file_location("runtime_macro_guard", ROOT / "scripts/assert-runtime-macro-length.py")
     guard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(guard)

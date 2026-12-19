@@ -1,0 +1,36 @@
+from __future__ import annotations
+import unittest
+from .evidence_report_can_be_filtered_to_smoked_page import EvidenceReportCanBeFilteredToSmokedPageMethods
+from .reports_checkbox_evidence_missing_pointer_payload_before_approval import (
+    ReportsCheckboxEvidenceMissingPointerPayloadBeforeApprovalMethods,
+)
+from .reports_duplicate_evidence_checks_before_approval import (
+    ReportsDuplicateEvidenceChecksBeforeApprovalMethods,
+)
+from .reports_evidence_file_missing_expected_check import ReportsEvidenceFileMissingExpectedCheckMethods
+from .reports_missing_manifest_observation_frame_contract import (
+    ReportsMissingManifestObservationFrameContractMethods,
+)
+from .reports_text_drag_selection_without_selection_action_or_event import (
+    ReportsTextDragSelectionWithoutSelectionActionOrEventMethods,
+)
+from .reports_text_zero_distance_evidence_with_selection_action_before_approval import (
+    ReportsTextZeroDistanceEvidenceWithSelectionActionBeforeApprovalMethods,
+)
+from .reports_unexpected_evidence_page_before_approval import ReportsUnexpectedEvidencePageBeforeApprovalMethods
+from .runs_manual_acceptance_smoke_commands_from_queue import RunsManualAcceptanceSmokeCommandsFromQueueMethods
+
+
+class StorybookManualAcceptanceSmokeTest(
+    RunsManualAcceptanceSmokeCommandsFromQueueMethods,
+    ReportsMissingManifestObservationFrameContractMethods,
+    ReportsTextDragSelectionWithoutSelectionActionOrEventMethods,
+    EvidenceReportCanBeFilteredToSmokedPageMethods,
+    ReportsEvidenceFileMissingExpectedCheckMethods,
+    ReportsUnexpectedEvidencePageBeforeApprovalMethods,
+    ReportsDuplicateEvidenceChecksBeforeApprovalMethods,
+    ReportsTextZeroDistanceEvidenceWithSelectionActionBeforeApprovalMethods,
+    ReportsCheckboxEvidenceMissingPointerPayloadBeforeApprovalMethods,
+    unittest.TestCase,
+):
+    pass

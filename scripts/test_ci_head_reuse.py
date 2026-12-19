@@ -16,20 +16,21 @@ assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
+import ci_head_reuse_command as commands
 
 
 class CiHeadReuseTests(unittest.TestCase):
     def test_existing_executable_mode_is_allowed_but_mode_change_is_rejected(self) -> None:
         unchanged_mode = b":100755 100755 aaaaaaa bbbbbbb M\0.githooks/pre-commit\0"
         changed_mode = b":100644 100755 aaaaaaa bbbbbbb M\0.githooks/pre-commit\0"
-        with patch.object(MODULE.subprocess, "check_output", return_value=unchanged_mode):
+        with patch.object(commands.subprocess, "check_output", return_value=unchanged_mode):
             self.assertEqual({".githooks/pre-commit"}, MODULE.changed_paths(Path("."), "a", "b"))
-        with patch.object(MODULE.subprocess, "check_output", return_value=changed_mode):
+        with patch.object(commands.subprocess, "check_output", return_value=changed_mode):
             with self.assertRaises(ValueError):
                 MODULE.changed_paths(Path("."), "a", "b")
 
     def test_command_reads_utf8_output_independently_of_system_locale(self) -> None:
-        self.assertEqual("日本語", MODULE.command(sys.executable, "-c", "print('日本語')", cwd=Path(".")))
+        self.assertEqual("日本語", commands.command(sys.executable, "-c", "print('日本語')", cwd=Path(".")))
 
     def test_real_git_raw_diff_detects_modifications_and_rejects_deletion(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -57,10 +58,10 @@ class CiHeadReuseTests(unittest.TestCase):
     def test_reviewed_readiness_script_pair_accepts_only_the_exact_mutation(self) -> None:
         old_source = b"#!/usr/bin/env python3\nOLD_READINESS_FIXTURE = True\n"
         current_source = b"#!/usr/bin/env python3\nCURRENT_READINESS_FIXTURE = True\n"
-        original_pair = MODULE.REVIEWED_READINESS_SCRIPT_PAIR
-        MODULE.REVIEWED_READINESS_SCRIPT_PAIR = (
-            MODULE.hashlib.sha256(old_source).hexdigest(),
-            MODULE.hashlib.sha256(current_source).hexdigest(),
+        original_pair = commands.REVIEWED_READINESS_SCRIPT_PAIR
+        commands.REVIEWED_READINESS_SCRIPT_PAIR = (
+            commands.hashlib.sha256(old_source).hexdigest(),
+            commands.hashlib.sha256(current_source).hexdigest(),
         )
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
@@ -92,7 +93,7 @@ class CiHeadReuseTests(unittest.TestCase):
                     MODULE.reviewed_readiness_script_pair(repo, old_sha, git("rev-parse", "HEAD"))
                 )
             finally:
-                MODULE.REVIEWED_READINESS_SCRIPT_PAIR = original_pair
+                commands.REVIEWED_READINESS_SCRIPT_PAIR = original_pair
 
     def test_reuse_requires_synthetic_merge_sha(self) -> None:
         failures, evidence = MODULE.verify(Path("."), "owner/repo", "b" * 40, 166)
@@ -111,12 +112,12 @@ class CiHeadReuseTests(unittest.TestCase):
         self.assertEqual("Compile contract", MODULE.WORKFLOWS[".github/workflows/native-ime-contract.yml"])
 
     def test_extracts_actual_runner_image_log_shape(self) -> None:
-        original = MODULE.command
+        original = commands.command
         try:
-            MODULE.command = lambda *_args, **_kwargs: "##[group]Runner Image\nImage: Ubuntu\nVersion: 20261122.23.1\nrustc 1.100.1 (20ddd0171 2026-11-25)"
+            commands.command = lambda *_args, **_kwargs: "##[group]Runner Image\nImage: Ubuntu\nVersion: 20261122.23.1\nrustc 1.100.1 (20ddd0171 2026-11-25)"
             self.assertEqual(("20261122.23.1", "rustc 1.100.1 (20ddd0171 2026-11-25)"), MODULE.environment_from_log(1, {"id": 2}, Path(".")))
         finally:
-            MODULE.command = original
+            commands.command = original
 
     def test_workflows_fetch_history_and_fallback_inside_required_jobs(self) -> None:
         root = Path(__file__).resolve().parents[1]
@@ -128,7 +129,7 @@ class CiHeadReuseTests(unittest.TestCase):
             self.assertIn("--github-output", source)
 
     def test_missing_detached_source_is_fetched_by_exact_sha(self) -> None:
-        source = MODULE_PATH.read_text(encoding="utf-8")
+        source = Path(commands.__file__).read_text(encoding="utf-8")
         self.assertIn('"fetch", "--no-tags", "origin", SOURCE_SHA', source)
 
     def test_successful_jobs_requires_the_current_pull_request_and_all_three_runners(self) -> None:
@@ -142,16 +143,16 @@ class CiHeadReuseTests(unittest.TestCase):
             "pull_requests": [{"number": 166}],
             "path": ".github/workflows/test-and-build.yml",
         }
-        original = MODULE.github
+        original = commands.github
         try:
-            MODULE.github = lambda *_args, **_kwargs: {"jobs": [
+            commands.github = lambda *_args, **_kwargs: {"jobs": [
                 {"name": f"Test and Build ({runner})", "status": "completed", "conclusion": "success"}
                 for runner in MODULE.RUNNERS
             ]}
             self.assertEqual([], MODULE.successful_jobs(run, ".github/workflows/test-and-build.yml", "Test and Build", Path("."), "owner/repo", 166)[0])
             self.assertTrue(MODULE.successful_jobs(run, ".github/workflows/test-and-build.yml", "Test and Build", Path("."), "owner/repo", 167)[0])
         finally:
-            MODULE.github = original
+            commands.github = original
 
 
 if __name__ == "__main__":

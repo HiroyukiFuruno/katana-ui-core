@@ -51,7 +51,7 @@ fn scroll_renderer_caches_node_height_measurements() {
 
 #[test]
 fn overlay_stack_partial_render_keeps_child_area_viewport_sized() {
-    let source = include_str!("ui_tree_canvas_renderer_methods.rs");
+    let source = include_str!("ui_tree_canvas_renderer_methods/draw_container.rs");
 
     assert!(
         source.contains("visible_height = visible_bottom.saturating_sub(visible_top)"),

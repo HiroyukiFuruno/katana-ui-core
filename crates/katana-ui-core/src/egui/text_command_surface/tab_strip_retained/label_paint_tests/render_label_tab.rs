@@ -1,0 +1,138 @@
+use super::*;
+
+pub(super) fn build_state() -> TabStripRetainedState {
+    let config = crate::text_raster::PlatformTextRasterConfig::default();
+    let catalog = Arc::new(crate::text_raster::PlatformFontCatalog::new(
+        config.catalog_policy(),
+    ));
+    TabStripRetainedState::from_lease(
+        TabStripProjectionLease::new(TabStripProjection::new(
+            1,
+            TabStripCorrelation::from_opaque_bytes(b"corr"),
+        )),
+        catalog,
+        config,
+    )
+    .expect("tab strip retained state should be constructible")
+}
+
+#[test]
+fn render_label_uses_active_background_when_tab_is_active() {
+    let mut state = build_state();
+    let context = egui::Context::default();
+    let mut operations = Vec::new();
+    let mut active_reveal_pending = false;
+
+    let mut platform_output = context.run_ui(egui::RawInput::default(), |ui| {
+        let request = TabStripLabelRenderRequest {
+            text: &TabStripText::new("active"),
+            path: "active-label".to_string(),
+            x: 0.0,
+            bounds: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 36.0)),
+            active: true,
+            active_reveal_pending: &mut active_reveal_pending,
+            interaction: TabStripLabelInteraction { route_path: None },
+            draggable: false,
+            background_color: None,
+            marker_color: None,
+        };
+        state
+            .render_label(ui, &mut operations, request)
+            .expect("active label should render");
+    });
+    platform_output.textures_delta.clear();
+
+    assert!(!operations.is_empty());
+    assert!(matches!(
+        operations[0].kind,
+        TabStripPaintOperationKind::Fill { .. }
+    ));
+}
+
+#[test]
+fn render_label_replaces_retained_texture_when_same_path_is_renamed() {
+    let mut state = build_state();
+    let context = egui::Context::default();
+    let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 36.0));
+    let mut pending = false;
+    let (mut first, first_operations) =
+        render_label_once(&context, &mut state, "Before", bounds, &mut pending);
+    let first_identity = texture_identity(&first_operations);
+    first.textures_delta.clear();
+
+    let (mut second, second_operations) =
+        render_label_once(&context, &mut state, "Renamed tab", bounds, &mut pending);
+    let second_identity = texture_identity(&second_operations);
+
+    assert_ne!(first_identity, second_identity);
+    assert!(!second.textures_delta.set.is_empty());
+    second.textures_delta.clear();
+}
+
+pub(super) fn texture_identity(operations: &[TabStripPaintOperation]) -> &str {
+    operations
+        .iter()
+        .find_map(|operation| match &operation.kind {
+            TabStripPaintOperationKind::Texture { texture, .. } => Some(texture.identity.as_str()),
+            TabStripPaintOperationKind::Fill { .. } => None,
+        })
+        .expect("label frame should contain a texture")
+}
+
+#[test]
+fn render_tab_trailing_control_uses_pinned_and_close_icons() {
+    let mut state = build_state();
+    let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(160.0, 36.0));
+    let context = egui::Context::default();
+    let close_identity = trailing_control_identity(&context, &mut state, bounds, false);
+    let pinned_identity = trailing_control_identity(&context, &mut state, bounds, true);
+    assert!(pinned_identity.is_some());
+    assert!(close_identity.is_some());
+    assert_ne!(pinned_identity, close_identity);
+}
+
+pub(super) fn trailing_control_identity(
+    context: &egui::Context,
+    state: &mut TabStripRetainedState,
+    bounds: egui::Rect,
+    pinned: bool,
+) -> Option<String> {
+    let tab = TabStripTabDescriptor::new(
+        TabStripTabTarget::from_opaque_bytes(b"tab"),
+        TabStripText::new("tab"),
+    )
+    .capabilities(
+        TabStripTabCapabilities::new()
+            .pinned(pinned)
+            .closeable(!pinned)
+            .selectable(pinned),
+    );
+    let presentation = TabStripControlPresentation::new(
+        TabStripText::new(if pinned { "pin" } else { "close" }),
+        TabStripText::new(if pinned { "pin" } else { "close" }),
+    );
+    let mut operations = Vec::new();
+    let mut x = 0.0;
+    let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+        state
+            .render_tab_trailing_control(
+                ui,
+                TabStripTrailingControl {
+                    tab: &tab,
+                    presentation: &presentation,
+                    path: if pinned { "tab-pin" } else { "tab-close" }.to_string(),
+                },
+                &mut x,
+                bounds,
+                &mut operations,
+            )
+            .expect("trailing control should render");
+    });
+    output.textures_delta.clear();
+    operations
+        .iter()
+        .find_map(|operation| match &operation.kind {
+            TabStripPaintOperationKind::Texture { texture, .. } => Some(texture.identity.clone()),
+            _ => None,
+        })
+}

@@ -1,0 +1,152 @@
+use super::{
+    CommandChromeDropdown, CommandChromeDropdownCloseReason, CommandChromeDropdownItemId,
+    CommandChromeDropdownLayout, CommandChromeDropdownTrigger, CommandChromeOpenDropdown,
+    CommandChromeToolbar, CommandChromeToolbarEvent, ToolbarActionId,
+};
+
+impl CommandChromeToolbar {
+    pub(in super::super) fn update_dropdown_layout(
+        &mut self,
+        action_id: ToolbarActionId,
+        layout: CommandChromeDropdownLayout,
+    ) {
+        if self
+            .actions
+            .iter()
+            .all(|action| action.id() != &action_id || action.dropdown_model().is_none())
+        {
+            return;
+        }
+        if let Some((_, stored)) = self
+            .dropdown_layouts
+            .iter_mut()
+            .find(|(stored_id, _)| stored_id == &action_id)
+        {
+            *stored = layout;
+        } else {
+            self.dropdown_layouts.push((action_id.clone(), layout));
+        }
+        if let Some(open) = self
+            .open_dropdown
+            .as_mut()
+            .filter(|open| open.action_id() == &action_id)
+        {
+            open.update_layout(layout);
+        }
+    }
+
+    pub(in super::super) fn open_primary_dropdown(
+        &mut self,
+        action_id: &ToolbarActionId,
+    ) -> Option<Vec<CommandChromeToolbarEvent>> {
+        self.open_dropdown(action_id, CommandChromeDropdownTrigger::Primary)
+    }
+
+    pub(in super::super) fn open_split_secondary_dropdown(
+        &mut self,
+        action_id: &ToolbarActionId,
+    ) -> Option<Vec<CommandChromeToolbarEvent>> {
+        self.open_dropdown(action_id, CommandChromeDropdownTrigger::SplitSecondary)
+    }
+
+    pub(in super::super) fn dismiss_dropdown(
+        &mut self,
+        reason: CommandChromeDropdownCloseReason,
+    ) -> Vec<CommandChromeToolbarEvent> {
+        self.open_dropdown.take().map_or_else(Vec::new, |open| {
+            vec![CommandChromeToolbarEvent::DropdownClosed {
+                action_id: open.action_id().clone(),
+                reason,
+            }]
+        })
+    }
+
+    pub(in super::super) fn select_dropdown_item(
+        &mut self,
+        action_id: &ToolbarActionId,
+        item_id: &CommandChromeDropdownItemId,
+    ) -> Vec<CommandChromeToolbarEvent> {
+        let Some(open) = self.open_dropdown.as_ref() else {
+            return Vec::new();
+        };
+        if open.action_id() != action_id {
+            return Vec::new();
+        }
+        let Some(dropdown) = self.dropdown_for(action_id) else {
+            return Vec::new();
+        };
+        if dropdown
+            .items()
+            .iter()
+            .all(|item| item.id() != item_id || item.disabled_model())
+        {
+            return Vec::new();
+        }
+        self.open_dropdown = None;
+        vec![
+            CommandChromeToolbarEvent::DropdownItemActivated {
+                action_id: action_id.clone(),
+                item_id: item_id.clone(),
+            },
+            CommandChromeToolbarEvent::DropdownClosed {
+                action_id: action_id.clone(),
+                reason: CommandChromeDropdownCloseReason::ItemActivated,
+            },
+        ]
+    }
+
+    pub(super) fn open_dropdown(
+        &mut self,
+        action_id: &ToolbarActionId,
+        trigger: CommandChromeDropdownTrigger,
+    ) -> Option<Vec<CommandChromeToolbarEvent>> {
+        let dropdown = self.dropdown_for(action_id)?;
+        if dropdown.trigger_model() != trigger {
+            return None;
+        }
+        let layout = self
+            .dropdown_layouts
+            .iter()
+            .find(|(stored_id, _)| stored_id == action_id)
+            .map(|(_, layout)| *layout)?;
+        let focused = dropdown
+            .items()
+            .iter()
+            .position(|item| !item.disabled_model());
+        let open = CommandChromeOpenDropdown::new(action_id.clone(), layout, focused);
+        let mut events = self
+            .open_dropdown
+            .take()
+            .filter(|current| current.action_id() != action_id)
+            .map(|current| CommandChromeToolbarEvent::DropdownClosed {
+                action_id: current.action_id().clone(),
+                reason: CommandChromeDropdownCloseReason::Explicit,
+            })
+            .into_iter()
+            .collect::<Vec<_>>();
+        events.push(CommandChromeToolbarEvent::DropdownOpened {
+            action_id: action_id.clone(),
+            placement: open.placement(),
+        });
+        if let Some(index) = focused {
+            events.push(CommandChromeToolbarEvent::DropdownFocusChanged {
+                action_id: action_id.clone(),
+                item_id: dropdown.items()[index].id().clone(),
+            });
+        }
+        self.open_dropdown = Some(open);
+        Some(events)
+    }
+
+    pub(super) fn dropdown_for(
+        &self,
+        action_id: &ToolbarActionId,
+    ) -> Option<CommandChromeDropdown> {
+        self.actions
+            .iter()
+            .find(|action| action.id() == action_id && !action.disabled_model())
+            .and_then(|action| action.dropdown_model())
+            .filter(|dropdown| !dropdown.items().is_empty())
+            .cloned()
+    }
+}

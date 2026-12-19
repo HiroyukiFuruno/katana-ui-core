@@ -117,6 +117,10 @@ fn stale_authorized_global_transport_rejects_before_child_dispatch() {
         .events()
         .forward_once(&mut forwarder)
         .expect("retained");
+    assert!(matches!(
+        frame.events().forward_once(&mut forwarder),
+        Err(super::super::super::EguiTextCommandSurfaceRootEventBatchForwardError::AlreadyConsumed)
+    ));
     let transport = forwarder.0.expect("retained transport");
 
     let snapshot = root.selection_surface().ui_selection();

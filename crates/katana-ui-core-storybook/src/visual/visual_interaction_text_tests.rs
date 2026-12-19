@@ -85,9 +85,12 @@ fn text_light_role_grid_uses_theme_text_tokens_instead_of_dark_fixed_ink() {
     let canvas =
         StorybookVisual.render_preset(LIGHT_THEME, PAGE, preset_index(ROLE_GRID_PRESET), 0);
     let rect = preview_detail::component_action_hit_rect(PAGE);
-    let source = include_str!("dedicated_dod_atom_primitives.rs");
+    let source = concat!(
+        include_str!("dedicated_dod_atom_primitives/theme_preview_tokens.rs"),
+        include_str!("dedicated_dod_atom_primitives.rs"),
+    );
     let text_grid_source = source
-        .split("pub(super) fn text_grid")
+        .split("fn text_grid(")
         .nth(1)
         .kuc_expect("text_grid source must exist");
 

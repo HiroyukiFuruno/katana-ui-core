@@ -1,5 +1,7 @@
 use super::super::UiRect;
+
 use super::typed_grid_border::UiGridCellBorders;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -127,16 +129,6 @@ pub struct UiGridCellSpan {
     pub column_span: usize,
 }
 
-impl Default for UiGridCellSpan {
-    fn default() -> Self {
-        Self {
-            anchor: UiGridCoordinate::default(),
-            row_span: 1,
-            column_span: 1,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UiGridCell {
     pub coordinate: UiGridCoordinate,
@@ -157,26 +149,6 @@ pub struct UiGridCell {
     pub accessibility_column_index: usize,
 }
 
-impl Default for UiGridCell {
-    fn default() -> Self {
-        Self {
-            coordinate: UiGridCoordinate::default(),
-            bounds: UiRect::default(),
-            clipped_bounds: UiRect::default(),
-            text: String::new(),
-            appearance: UiGridCellAppearance::default(),
-            row_span: 1,
-            column_span: 1,
-            selected: false,
-            active: false,
-            frozen_row: false,
-            frozen_column: false,
-            accessibility_row_index: 0,
-            accessibility_column_index: 0,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UiGridProps {
     pub row_count: usize,
@@ -190,23 +162,6 @@ pub struct UiGridProps {
     #[serde(default = "default_show_grid_lines")]
     pub show_grid_lines: bool,
     pub cells: Vec<UiGridCell>,
-}
-
-impl Default for UiGridProps {
-    fn default() -> Self {
-        Self {
-            row_count: 0,
-            column_count: 0,
-            total_width: 0,
-            total_height: 0,
-            viewport: UiGridViewport::default(),
-            visible_range: UiGridVisibleRange::default(),
-            selection: None,
-            active_cell: None,
-            show_grid_lines: true,
-            cells: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,70 +191,10 @@ pub enum UiGridValidationError {
     },
 }
 
-const fn default_grid_span() -> usize {
-    1
-}
-
-const fn default_show_grid_lines() -> bool {
-    true
-}
-
 #[cfg(test)]
-mod tests {
-    use super::super::typed_grid_border::{UiGridBorderLineStyle, UiGridBorderSide};
-    use super::{UiGridCellAppearance, UiGridCellBorders};
-    use crate::test_assert::KucTestExpect;
+#[path = "typed_grid_types/tests.rs"]
+mod tests;
 
-    #[test]
-    fn legacy_grid_cell_appearance_deserializes_with_empty_borders() {
-        let mut legacy = serde_json::to_value(UiGridCellAppearance::default())
-            .kuc_expect("grid cell appearance must serialize");
-        legacy
-            .as_object_mut()
-            .kuc_expect("serialized grid cell appearance must be an object")
-            .remove("borders");
-        legacy
-            .as_object_mut()
-            .kuc_expect("appearance object")
-            .remove("wrap_mode");
-        legacy
-            .as_object_mut()
-            .kuc_expect("appearance object")
-            .remove("font_role");
-        let appearance: UiGridCellAppearance =
-            serde_json::from_value(legacy).kuc_expect("legacy cell appearance must deserialize");
-
-        assert_eq!(UiGridCellBorders::default(), appearance.borders);
-        assert_eq!(super::UiGridWrapMode::Word, appearance.wrap_mode);
-        assert!(appearance.font_role.is_empty());
-    }
-
-    #[test]
-    fn grid_cell_appearance_retains_independent_border_sides() {
-        let borders = UiGridCellBorders {
-            left: UiGridBorderSide::solid("#B7C4CE"),
-            right: UiGridBorderSide {
-                line_style: UiGridBorderLineStyle::Double,
-                color: Some("#113355".to_owned()),
-            },
-            top: UiGridBorderSide {
-                line_style: UiGridBorderLineStyle::Dotted,
-                color: Some("#AA5500".to_owned()),
-            },
-            bottom: UiGridBorderSide::default(),
-        };
-        let appearance = UiGridCellAppearance {
-            borders: borders.clone(),
-            ..UiGridCellAppearance::default()
-        };
-
-        assert!(appearance.borders.left.is_visible());
-        assert_eq!(
-            UiGridBorderLineStyle::Double,
-            appearance.borders.right.line_style
-        );
-        assert_eq!(Some("#AA5500"), appearance.borders.top.color.as_deref());
-        assert!(!appearance.borders.bottom.is_visible());
-        assert_eq!(borders, appearance.borders);
-    }
-}
+#[path = "typed_grid_types/grid_ui_cell.rs"]
+mod grid_ui_cell;
+use grid_ui_cell::{default_grid_span, default_show_grid_lines};

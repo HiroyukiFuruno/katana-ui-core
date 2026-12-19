@@ -88,6 +88,15 @@ class MetadataEvidenceTests(unittest.TestCase):
         self.commit("patch metadata")
         self.assertEqual([], self.failures())
 
+    def test_split_verifier_does_not_block_a_version_only_patch(self) -> None:
+        for module in MODULE_PATH.parent.glob("metadata_evidence*.py"):
+            self.write(f"scripts/release/{module.name}", module.read_text(encoding="utf-8"))
+        self.commit("install split metadata verifier")
+        self.base = self.head()
+        self.write_next_patch()
+        self.commit("patch metadata")
+        self.assertEqual([], self.failures())
+
     def test_rejects_runtime_version_observer_in_a_build_script(self) -> None:
         self.write("build.rs", 'const VERSION: &str = env!("CARGO_PKG_VERSION");\n')
         self.commit("build version observer")

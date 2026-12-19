@@ -1,10 +1,5 @@
-mod model {
-    include!("tab_strip_projection_lease/types.rs");
-    include!("tab_strip_projection_lease/logic_a.rs");
-    include!("tab_strip_projection_lease/logic_b.rs");
-    include!("tab_strip_projection_lease/logic_c.rs");
-    include!("tab_strip_projection_lease/logic_d.rs");
-}
+#[path = "tab_strip_projection_lease/types.rs"]
+mod model;
 
 pub use model::{
     TabStripContextMenuPresentation, TabStripControlPresentation, TabStripCorrelation,
@@ -17,6 +12,4 @@ pub use model::{
 };
 
 #[cfg(test)]
-mod tests {
-    include!("tab_strip_projection_lease/tests.rs");
-}
+mod tests;

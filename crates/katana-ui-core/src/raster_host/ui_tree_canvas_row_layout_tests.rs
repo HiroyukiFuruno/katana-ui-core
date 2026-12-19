@@ -1,7 +1,11 @@
 #[test]
 fn row_render_and_hit_collector_share_row_layout_contract() {
     let render_source = include_str!("ui_tree_canvas_layout.rs");
-    let hit_source = include_str!("ui_tree_canvas_hit_methods.rs");
+    let hit_source = concat!(
+        include_str!("ui_tree_canvas_hit_methods.rs"),
+        include_str!("ui_tree_canvas_hit_methods/rect_clip_row.rs"),
+        include_str!("ui_tree_canvas_hit_methods/row_child_clip.rs"),
+    );
 
     assert!(render_source.contains("UiTreeRowLayout::children"));
     assert!(hit_source.contains("UiTreeRowLayout::children"));

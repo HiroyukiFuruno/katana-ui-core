@@ -2,23 +2,20 @@ use super::command_chrome_artifact::{
     CommandChromePaintOperation, CommandChromePaintOperationKind, CommandChromePaintPlan,
     CommandChromePaintTexture,
 };
+
 use super::command_chrome_dropdown::DropdownPresentation;
+
 use super::command_chrome_types::{
     CommandChromePaintStyle, EguiCommandChromeDrawLayer, EguiCommandChromeFrameRecord,
     RenderedAction, RenderedRaster,
 };
+
 use crate::egui::texture_cache::RgbaTextureCache;
+
 use crate::render_model::{RGBA_CHANNEL_COUNT, UiRect};
 
 #[path = "command_chrome_paint/render.rs"]
 mod render;
-pub(super) fn paint_command_chrome(
-    ui: &egui::Ui,
-    cache: &mut RgbaTextureCache,
-    plan: &CommandChromePaintPlan,
-) {
-    render::paint_command_chrome(ui, cache, plan);
-}
 
 const ACTION_PADDING_PX: u32 = 8;
 
@@ -30,151 +27,11 @@ pub(super) struct ActionPaintSource {
     disabled: bool,
     rendered: RenderedAction,
 }
-impl ActionPaintSource {
-    pub(super) fn new(
-        primary_bounds: UiRect,
-        secondary_bounds: Option<UiRect>,
-        primary_hovered: bool,
-        secondary_hovered: bool,
-        disabled: bool,
-        rendered: RenderedAction,
-    ) -> Self {
-        Self {
-            primary_bounds,
-            secondary_bounds,
-            primary_hovered,
-            secondary_hovered,
-            disabled,
-            rendered,
-        }
-    }
-}
 
 pub(super) struct DropdownPaintSource {
     bounds: UiRect,
     background_rgba: [u8; RGBA_CHANNEL_COUNT],
     actions: Vec<ActionPaintSource>,
-}
-
-impl DropdownPaintSource {
-    pub(super) fn new(
-        bounds: UiRect,
-        background_rgba: [u8; RGBA_CHANNEL_COUNT],
-        actions: Vec<ActionPaintSource>,
-    ) -> Self {
-        Self {
-            bounds,
-            background_rgba,
-            actions,
-        }
-    }
-}
-
-pub(super) fn build_toolbar_paint_plan(
-    record: &EguiCommandChromeFrameRecord,
-    actions: &[ActionPaintSource],
-    dropdown: Option<&DropdownPresentation>,
-    style: &CommandChromePaintStyle,
-) -> CommandChromePaintPlan {
-    let mut operations = Vec::new();
-    for action in actions {
-        append_action_operations(&mut operations, record.bounds, action, style);
-    }
-    if let Some(dropdown) = dropdown {
-        operations.push(fill(
-            dropdown.paint.bounds,
-            dropdown.paint.bounds,
-            dropdown.paint.background_rgba,
-        ));
-        for action in &dropdown.paint.actions {
-            append_action_operations(&mut operations, dropdown.paint.bounds, action, style);
-        }
-    }
-    CommandChromePaintPlan {
-        surface_bounds: plan_surface_bounds(record.bounds, &operations),
-        operations,
-    }
-}
-
-pub(super) fn plan_surface_bounds(
-    toolbar_bounds: UiRect,
-    operations: &[CommandChromePaintOperation],
-) -> UiRect {
-    operations.iter().fold(toolbar_bounds, |bounds, operation| {
-        union_bounds(bounds, operation.clip_bounds)
-    })
-}
-
-pub(super) fn union_bounds(left: UiRect, right: UiRect) -> UiRect {
-    let x = left.x.min(right.x);
-    let y = left.y.min(right.y);
-    let right_edge = left
-        .x
-        .saturating_add_unsigned(left.width)
-        .max(right.x.saturating_add_unsigned(right.width));
-    let bottom_edge = left
-        .y
-        .saturating_add_unsigned(left.height)
-        .max(right.y.saturating_add_unsigned(right.height));
-    UiRect::new(
-        x,
-        y,
-        u32::try_from(right_edge.saturating_sub(x)).unwrap_or_default(),
-        u32::try_from(bottom_edge.saturating_sub(y)).unwrap_or_default(),
-    )
-}
-
-fn append_action_operations(
-    operations: &mut Vec<CommandChromePaintOperation>,
-    clip_bounds: UiRect,
-    action: &ActionPaintSource,
-    style: &CommandChromePaintStyle,
-) {
-    operations.push(fill(
-        clip_bounds,
-        action.primary_bounds,
-        action_fill(action.disabled, action.primary_hovered, style),
-    ));
-    if let Some(secondary_bounds) = action.secondary_bounds {
-        operations.push(fill(
-            clip_bounds,
-            secondary_bounds,
-            action_fill(action.disabled, action.secondary_hovered, style),
-        ));
-    }
-    append_texture_operations(
-        operations,
-        clip_bounds,
-        action.primary_bounds,
-        &action.rendered,
-    );
-}
-
-fn append_texture_operations(
-    operations: &mut Vec<CommandChromePaintOperation>,
-    clip_bounds: UiRect,
-    action_bounds: UiRect,
-    rendered: &RenderedAction,
-) {
-    let mut x = action_bounds.x.saturating_add_unsigned(ACTION_PADDING_PX);
-    if let Some(icon) = &rendered.icon {
-        let bounds = raster_bounds(x, action_bounds, icon);
-        x = x.saturating_add_unsigned(icon.width);
-        operations.push(texture(
-            EguiCommandChromeDrawLayer::IconTexture,
-            clip_bounds,
-            bounds,
-            texture_from_raster(icon),
-        ));
-    }
-    if let Some(label) = &rendered.label {
-        operations.push(texture(
-            EguiCommandChromeDrawLayer::TextTexture,
-            clip_bounds,
-            raster_bounds(x, action_bounds, label),
-            texture_from_raster(label),
-        ));
-    }
 }
 
 fn action_fill(
@@ -249,3 +106,9 @@ fn raster_bounds(x: i32, action_bounds: UiRect, raster: &RenderedRaster) -> UiRe
         raster.height,
     )
 }
+
+#[path = "command_chrome_paint/paint_action_source.rs"]
+mod paint_action_source;
+pub(super) use paint_action_source::{
+    build_toolbar_paint_plan, paint_command_chrome, plan_surface_bounds, union_bounds,
+};

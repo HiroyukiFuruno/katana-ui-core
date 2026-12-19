@@ -1,171 +1,54 @@
 use super::canvas::Canvas;
+
 use super::dedicated_dod_common::{self as common, ChipSpec};
+
 use super::dedicated_dod_metrics as m;
+
 use super::layout_metrics::LayoutRect;
+
 use super::palette::VisualPalette;
+
 use super::render_context::ScenarioContext;
+
 use super::text::TextRenderer;
 
 const PASSIVE_STATUS_PRESET: usize = 1;
+
 const SMALL_SIZE_PRESET: usize = 2;
+
 const THEME_BADGE_PRESET: usize = 3;
+
 const LEADING_ICON_PRESET: usize = 4;
+
 const FILLED_VARIANT_PRESET: usize = 5;
+
 const STATUS_X: usize = 18;
+
 const STATUS_Y: usize = 96;
+
 const STATUS_WIDTH: usize = 96;
+
 const STATUS_HEIGHT: usize = 18;
+
 const STATUS_GAP: usize = 8;
+
 const STATUS_TEXT_X: usize = 7;
+
 const STATUS_TEXT_Y: usize = 5;
+
 const BADGE_CHIP_COUNT: usize = 6;
+
 const NEUTRAL_CHIP_INDEX: usize = 0;
+
 const ACCENT_CHIP_INDEX: usize = 1;
+
 const DANGER_CHIP_INDEX: usize = 2;
+
 const WARNING_CHIP_INDEX: usize = 3;
+
 const SUCCESS_CHIP_INDEX: usize = 4;
+
 const ICON_CHIP_INDEX: usize = 5;
-
-pub(super) fn badge(
-    canvas: &mut Canvas,
-    text: &TextRenderer,
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-    x: usize,
-    y: usize,
-) {
-    common::frame(canvas, text, palette, x, y, "Badge tone grid");
-    common::draw_chips(canvas, text, palette, x, y, &chips(palette, scenario));
-    draw_status(canvas, text, palette, scenario, x, y);
-}
-
-fn chips(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> [ChipSpec; BADGE_CHIP_COUNT] {
-    chip_specs(palette, scenario)
-}
-
-fn chip_specs(
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> [ChipSpec; BADGE_CHIP_COUNT] {
-    let rects = chip_rects(scenario.preset_index);
-    let leading_icon = if scenario.preset_index == LEADING_ICON_PRESET {
-        "◆ icon"
-    } else {
-        "● icon"
-    };
-
-    [
-        neutral_chip(rects[NEUTRAL_CHIP_INDEX], palette, scenario),
-        accent_chip(rects[ACCENT_CHIP_INDEX], palette, scenario),
-        danger_chip(rects[DANGER_CHIP_INDEX], scenario),
-        warning_chip(rects[WARNING_CHIP_INDEX]),
-        success_chip(rects[SUCCESS_CHIP_INDEX]),
-        icon_chip(rects[ICON_CHIP_INDEX], leading_icon, palette, scenario),
-    ]
-}
-
-fn neutral_chip(
-    rect: LayoutRect,
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> ChipSpec {
-    chip(rect, "neutral", neutral_fill(palette, scenario))
-}
-
-fn accent_chip(
-    rect: LayoutRect,
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> ChipSpec {
-    chip(rect, "accent", accent_fill(palette, scenario))
-}
-
-fn danger_chip(rect: LayoutRect, scenario: ScenarioContext<'_>) -> ChipSpec {
-    chip(rect, "danger", danger_fill(scenario))
-}
-
-fn warning_chip(rect: LayoutRect) -> ChipSpec {
-    chip(rect, "warning", common::WARN)
-}
-
-fn success_chip(rect: LayoutRect) -> ChipSpec {
-    chip(rect, "success", common::SUCCESS)
-}
-
-fn icon_chip(
-    rect: LayoutRect,
-    label: &'static str,
-    palette: &VisualPalette,
-    scenario: ScenarioContext<'_>,
-) -> ChipSpec {
-    chip(rect, label, icon_fill(palette, scenario))
-}
-
-fn chip(rect: LayoutRect, label: &'static str, fill: u32) -> ChipSpec {
-    ChipSpec::new(rect.x, rect.y, rect.width, rect.height, label, fill)
-}
-
-fn chip_rects(preset_index: usize) -> [LayoutRect; BADGE_CHIP_COUNT] {
-    let compact = preset_index == SMALL_SIZE_PRESET;
-    let width = if compact { m::PX_80 } else { m::PX_94 };
-    let height = if compact { m::PX_18 } else { m::PX_20 };
-    let second_x = if compact { m::PX_104 } else { m::PX_118 };
-    let third_x = if compact { m::PX_190 } else { m::PX_222 };
-    let second_y = if compact { m::PX_60 } else { m::PX_64 };
-    [
-        LayoutRect::new(m::PX_14, m::PX_36, width, height),
-        LayoutRect::new(second_x, m::PX_36, width, height),
-        LayoutRect::new(third_x, m::PX_36, width, height),
-        LayoutRect::new(m::PX_14, second_y, width, height),
-        LayoutRect::new(second_x, second_y, width, height),
-        LayoutRect::new(third_x, second_y, width, height),
-    ]
-}
-
-#[cfg(test)]
-pub(super) fn badge_chip_rects_for_test(
-    scenario: ScenarioContext<'_>,
-    x: usize,
-    y: usize,
-) -> [LayoutRect; BADGE_CHIP_COUNT] {
-    chip_rects(scenario.preset_index)
-        .map(|rect| LayoutRect::new(x + rect.x, y + rect.y, rect.width, rect.height))
-}
-
-fn neutral_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.screen_state.has_widget_action() || scenario.preset_index == PASSIVE_STATUS_PRESET {
-        return common::DANGER;
-    }
-    if scenario.preset_index == THEME_BADGE_PRESET {
-        return palette.surface;
-    }
-    palette.panel
-}
-
-fn accent_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.preset_index == THEME_BADGE_PRESET || scenario.preset_index == FILLED_VARIANT_PRESET
-    {
-        return common::TOKEN;
-    }
-    palette.accent
-}
-
-fn danger_fill(scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.preset_index == FILLED_VARIANT_PRESET {
-        return common::SUCCESS;
-    }
-    common::DANGER
-}
-
-fn icon_fill(palette: &VisualPalette, scenario: ScenarioContext<'_>) -> u32 {
-    if scenario.preset_index == LEADING_ICON_PRESET {
-        return common::SUCCESS;
-    }
-    if scenario.preset_index == THEME_BADGE_PRESET {
-        return palette.text;
-    }
-    common::PURPLE
-}
 
 fn draw_status(
     canvas: &mut Canvas,
@@ -207,20 +90,6 @@ fn draw_status(
     }
 }
 
-fn action_label(scenario: ScenarioContext<'_>) -> &'static str {
-    if scenario.screen_state.last_action == "none" {
-        return "badge_passive";
-    }
-    scenario.screen_state.last_action
-}
-
-fn event_label(scenario: ScenarioContext<'_>) -> &'static str {
-    if scenario.screen_state.last_event == "none" {
-        return "event none";
-    }
-    scenario.screen_state.last_event
-}
-
 fn state_label(scenario: ScenarioContext<'_>) -> &'static str {
     if scenario.preset_index == PASSIVE_STATUS_PRESET {
         return "use Chip";
@@ -236,3 +105,10 @@ fn state_label(scenario: ScenarioContext<'_>) -> &'static str {
     }
     scenario.screen_state.state_label
 }
+
+#[path = "dedicated_dod_molecule_badge/chip_fill_badge.rs"]
+mod chip_fill_badge;
+pub(super) use chip_fill_badge::badge;
+#[cfg(test)]
+pub(super) use chip_fill_badge::badge_chip_rects_for_test;
+use chip_fill_badge::{action_label, event_label};

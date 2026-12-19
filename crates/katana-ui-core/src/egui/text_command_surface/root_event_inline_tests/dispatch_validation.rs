@@ -4,10 +4,16 @@ use crate::egui::text_command_surface::navigation_projection::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-struct NavigationRecorder;
+#[derive(Default)]
+struct NavigationRecorder {
+    menu_complete: Rc<Cell<bool>>,
+    delivered: Rc<Cell<bool>>,
+}
 
 impl NavigationActionPort for NavigationRecorder {
     fn activate(&mut self, _target: NavigationTarget) -> Result<(), NavigationPortError> {
+        assert!(self.menu_complete.get());
+        self.delivered.set(true);
         Ok(())
     }
 }
@@ -68,7 +74,7 @@ impl KucRootEventBatchDispatcher for ChildDispatchProbe {
 #[test]
 fn stale_navigation_submission_rejects_transport_before_any_child_dispatch() {
     let active = Rc::new(Cell::new(true));
-    let port = NavigationPort::new(&active, NavigationRecorder);
+    let port = NavigationPort::new(&active, NavigationRecorder::default());
     let submission = port.submit(NavigationTarget::new("stale-root-navigation"));
     active.set(false);
 
@@ -111,9 +117,38 @@ fn rejected_navigation_submission_is_forwarded_as_a_typed_transport_error() {
 
     assert_eq!(
         transport.dispatch_once(&mut dispatcher),
-        Err(EguiTextCommandSurfaceRootEventBatchDispatchError::NavigationPort(
-            NavigationPortError::Rejected
-        ))
+        Err(
+            EguiTextCommandSurfaceRootEventBatchDispatchError::NavigationPort(
+                NavigationPortError::Rejected
+            )
+        )
     );
     assert_eq!(dispatcher.calls, 5);
+}
+
+#[test]
+fn current_navigation_is_delivered_after_standard_events() {
+    let active = Rc::new(Cell::new(true));
+    let recorder = NavigationRecorder::default();
+    let delivered = Rc::clone(&recorder.delivered);
+    let context_menu_dispatch_complete = Rc::clone(&recorder.menu_complete);
+    let port = NavigationPort::new(&active, recorder);
+    let mut payload = super::dispatch_setup::full_payload();
+    payload
+        .navigation_submissions
+        .push(port.submit(NavigationTarget::new("current")));
+    let batch = EguiTextCommandSurfaceRootEventBatch::new(payload, String::new());
+    let transport = batch
+        .transport
+        .borrow_mut()
+        .take()
+        .expect("fresh transport");
+    let mut dispatcher = super::dispatch_setup::OrderRecorder {
+        calls: Vec::new(),
+        context_menu_dispatch_complete,
+    };
+    transport
+        .dispatch_once(&mut dispatcher)
+        .expect("navigation and standard events");
+    assert!(delivered.get());
 }

@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn debug_impls_do_not_reveal_inner_payload_lengths() {
     let tab = TabStripTabDescriptor::new(
@@ -83,10 +85,7 @@ fn menu_entry_and_context_layout_debug_paths_are_covered() {
     .checked(true);
     let menu = TabStripContextMenuPresentation::new().entry(entry);
 
-    assert_eq!(
-        format!("{:?}", menu),
-        "TabStripContextMenuPresentation(..)"
-    );
+    assert_eq!(format!("{:?}", menu), "TabStripContextMenuPresentation(..)");
     assert_eq!(format!("{:?}", menu.entries[0]), "TabStripMenuEntry(..)");
 }
 
@@ -117,10 +116,7 @@ fn popup_and_group_debug_variants_are_exercised() {
             TabStripMenuOperation::RequestClose,
         )),
     );
-    assert_eq!(
-        format!("{:?}", popup),
-        "TabStripGroupPopupPresentation(..)"
-    );
+    assert_eq!(format!("{:?}", popup), "TabStripGroupPopupPresentation(..)");
 
     let group = TabStripGroupDescriptor::new(
         TabStripGroupTarget::from_opaque_bytes([2]),

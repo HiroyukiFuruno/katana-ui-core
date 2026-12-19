@@ -1,3 +1,6 @@
-include!("tests/basics.rs");
-include!("tests/builders.rs");
-include!("tests/debug.rs");
+use super::*;
+use crate::molecule::RgbaColor;
+
+mod basics;
+mod builders;
+mod debug;

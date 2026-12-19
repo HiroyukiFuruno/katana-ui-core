@@ -1,102 +1,44 @@
 use super::*;
+
 use crate::text_raster::{
     PlatformFontCatalog, PlatformTextFaceSelection, PlatformTextRasterConfig,
     PlatformTextRasterRequest,
 };
+
 use crate::theme::{FontFamily, FontToken};
+
 use cosmic_text::{
     Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Style,
     fontdb::{Database, Source},
 };
+
 use std::collections::HashSet;
+
 use std::fs;
+
 use std::io;
+
 use std::path::{Path, PathBuf};
+
 use std::sync::Arc;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const TEXT_COLOR: [u8; 4] = [245, 245, 245, 255];
+
 const TEST_FONT_SIZE_PX: f32 = 18.0;
+
 const TEST_FONT_WEIGHT: u16 = 400;
+
 const SOURCE_IDENTITY_TEXT: &str = "Candidate source";
 
 static NEXT_TEST_PATH: AtomicU64 = AtomicU64::new(0);
 
 #[path = "rasterizer_tests_candidate_chain.rs"]
 mod candidate_chain;
+
 #[path = "rasterizer_tests_line_metrics.rs"]
 mod line_metrics;
-
-fn installed_font_candidate() -> io::Result<(PathBuf, String)> {
-    let mut candidate_paths = HashSet::new();
-    let (path, family) = FontSystem::new()
-        .db()
-        .faces()
-        .filter_map(|face| match &face.source {
-            Source::File(path) => candidate_paths.insert(path.clone()).then(|| path.clone()),
-            _ => None,
-        })
-        .find_map(loaded_candidate_with_identity_text)
-        .ok_or_else(|| io::Error::other("a Latin-capable file-backed system font is required"))?;
-    Ok((path, family))
-}
-
-fn loaded_candidate_with_identity_text(path: PathBuf) -> Option<(PathBuf, String)> {
-    let mut database = Database::new();
-    database.load_font_file(&path).ok()?;
-    let mut font_system = FontSystem::new_with_locale_and_db(String::new(), database);
-    let (face_id, weight, style, family) = font_system.db().faces().next().and_then(|face| {
-        face.families
-            .first()
-            .map(|(family, _)| (face.id, face.weight, face.style, family.clone()))
-    })?;
-    if weight.0 != TEST_FONT_WEIGHT || style != Style::Normal {
-        return None;
-    }
-    font_system
-        .get_font(face_id, weight)
-        .is_some_and(|font| {
-            SOURCE_IDENTITY_TEXT
-                .chars()
-                .all(|character| font.as_swash().charmap().map(character) != 0)
-        })
-        .then_some((path, family))
-}
-
-fn missing_font_path() -> PathBuf {
-    let serial = NEXT_TEST_PATH.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!(
-        "kuc-first-candidate-{serial}-{}.ttf",
-        std::process::id()
-    ))
-}
-
-fn font(family: FontFamily) -> FontToken {
-    FontToken {
-        name: "candidate-selection".to_owned(),
-        family,
-        size: TEST_FONT_SIZE_PX,
-        weight: TEST_FONT_WEIGHT,
-    }
-}
-
-fn first_candidate_config(candidate: PathBuf) -> PlatformTextRasterConfig {
-    first_candidate_config_for_faces(candidate.clone(), candidate)
-}
-
-fn first_candidate_config_for_faces(
-    proportional_candidate: PathBuf,
-    monospace_candidate: PathBuf,
-) -> PlatformTextRasterConfig {
-    let missing = missing_font_path();
-    PlatformTextRasterConfig {
-        proportional_candidates: vec![missing.clone(), proportional_candidate],
-        monospace_candidates: vec![missing, monospace_candidate],
-        emoji_candidates: Vec::new(),
-        emoji_candidate_sha256: Vec::new(),
-        cache_capacity: 4,
-    }
-}
 
 fn candidate_chain_config_for_faces(
     proportional_candidates: Vec<PathBuf>,
@@ -109,83 +51,6 @@ fn candidate_chain_config_for_faces(
         emoji_candidate_sha256: Vec::new(),
         cache_capacity: 4,
     }
-}
-
-fn copy_font_candidate(source: &Path) -> io::Result<PathBuf> {
-    let serial = NEXT_TEST_PATH.fetch_add(1, Ordering::Relaxed);
-    let extension = source
-        .extension()
-        .and_then(std::ffi::OsStr::to_str)
-        .unwrap_or("ttf");
-    let candidate = std::env::temp_dir().join(format!(
-        "kuc-first-candidate-source-{serial}-{}.{}",
-        std::process::id(),
-        extension
-    ));
-    fs::copy(source, &candidate)?;
-    Ok(candidate)
-}
-
-fn source_path(source: &Source) -> Option<&Path> {
-    match source {
-        Source::File(path) | Source::SharedFile(path, _) => Some(path),
-        Source::Binary(_) => None,
-    }
-}
-
-fn first_shaped_font_source(
-    rasterizer: &PlatformTextRasterizer,
-    face_selection: PlatformTextFaceSelection,
-    family: &str,
-) -> io::Result<PathBuf> {
-    rasterizer
-        .catalog()
-        .with_font_system_for_face_selection(face_selection, |font_system| {
-            let font_id = {
-                let mut buffer = Buffer::new(font_system, Metrics::new(18.0, 18.0));
-                let mut buffer = buffer.borrow_with(font_system);
-                buffer.set_size(Some(1024.0), Some(1024.0));
-                buffer.set_rich_text(
-                    [(
-                        "Candidate source",
-                        Attrs::new().family(Family::Name(family)),
-                    )],
-                    &Attrs::new(),
-                    Shaping::Advanced,
-                    None,
-                );
-                buffer
-                    .layout_runs()
-                    .flat_map(|run| run.glyphs.iter())
-                    .map(|glyph| glyph.font_id)
-                    .next()
-                    .ok_or_else(|| io::Error::other("candidate text did not shape"))?
-            };
-            let face = font_system
-                .db()
-                .face(font_id)
-                .ok_or_else(|| io::Error::other("shaped glyph face is unavailable"))?;
-            source_path(&face.source)
-                .map(Path::to_path_buf)
-                .ok_or_else(|| io::Error::other("shaped glyph is not file-backed"))
-        })
-        .map_err(|error| io::Error::other(format!("{error:?}")))?
-}
-
-fn candidate_chain_alias_sources(
-    rasterizer: &PlatformTextRasterizer,
-    family: &str,
-) -> io::Result<Vec<PathBuf>> {
-    rasterizer
-        .catalog()
-        .with_font_system_for_face_selection(PlatformTextFaceSelection::CandidateChain, |fs| {
-            fs.db()
-                .faces()
-                .filter(|face| face.families.iter().any(|(name, _)| name == family))
-                .filter_map(|face| source_path(&face.source).map(Path::to_path_buf))
-                .collect::<Vec<_>>()
-        })
-        .map_err(|error| io::Error::other(format!("{error:?}")))
 }
 
 #[test]
@@ -277,3 +142,11 @@ fn first_candidate_selection_preserves_the_candidate_source_through_shaping()
     let _ = fs::remove_file(monospace_candidate);
     result
 }
+
+#[path = "rasterizer_tests/candidate_font_first_tests.rs"]
+mod candidate_font_first;
+use candidate_font_first::{
+    candidate_chain_alias_sources, copy_font_candidate, first_candidate_config,
+    first_candidate_config_for_faces, first_shaped_font_source, font, installed_font_candidate,
+    missing_font_path,
+};

@@ -24,12 +24,8 @@ fn assert_layout_at_width(frame_width: f32) -> ScenarioResult {
         frame_width,
         FRAME_HEIGHT,
     )?;
-    let root = katana_ui_core::render_model::UiRect::new(
-        0,
-        0,
-        frame_width as u32,
-        FRAME_HEIGHT as u32,
-    );
+    let root =
+        katana_ui_core::render_model::UiRect::new(0, 0, frame_width as u32, FRAME_HEIGHT as u32);
     let search = output
         .search
         .as_ref()

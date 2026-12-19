@@ -1,4 +1,5 @@
 from __future__ import annotations
+import zipfile
 
 import importlib.util
 from pathlib import Path
@@ -40,14 +41,14 @@ class TrustedMetadataAdmissionTests(unittest.TestCase):
         artifacts = '{"artifacts": [{"id": 7, "name": "kuc-trusted-metadata-attestation", "expired": false}]}'
         with (
             patch.object(
-                MODULE.subprocess,
+                subprocess,
                 "run",
                 side_effect=(
                     subprocess.CompletedProcess(("gh", "api"), 0, stdout=artifacts),
                     subprocess.CompletedProcess(("gh", "api"), 0),
                 ),
             ) as command,
-            patch.object(MODULE.zipfile, "ZipFile") as zip_file,
+            patch.object(zipfile, "ZipFile") as zip_file,
         ):
             zip_file.return_value.__enter__.return_value = bundle
             self.assertEqual({"trusted": True}, MODULE.authoritative_attestation("owner/repo", "22"))
