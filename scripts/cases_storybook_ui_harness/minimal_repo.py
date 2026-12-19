@@ -1,0 +1,38 @@
+from pathlib import Path
+from .storybook_manual_acceptance_smoke_fixture import write_storybook_manual_acceptance_smoke_fixture
+from .visual_preset_tab_scroll_fixture import write_visual_preset_tab_scroll_fixture
+from .visual_screen_state_setting_semantics_fixture import write_visual_screen_state_setting_semantics_fixture
+from .visual_visual_interaction_binary_choice_state_tests_fixture import (
+    write_visual_visual_interaction_binary_choice_state_tests_fixture,
+)
+from .visual_visual_interaction_color_picker_options_tests_fixture import (
+    write_visual_visual_interaction_color_picker_options_tests_fixture,
+)
+from .visual_visual_interaction_shortcut_cheatsheet_options_tests_fixture import (
+    write_visual_visual_interaction_shortcut_cheatsheet_options_tests_fixture,
+)
+from .visual_visual_interaction_surface_options_tests_fixture import (
+    write_visual_visual_interaction_surface_options_tests_fixture,
+)
+from .visual_visual_interaction_text_entry_options_tests_fixture import (
+    write_visual_visual_interaction_text_entry_options_tests_fixture,
+)
+from .visual_visual_interaction_tree_view_tests_fixture import (
+    write_visual_visual_interaction_tree_view_tests_fixture,
+)
+from .visual_window_interaction_button_operation_fixture import (
+    write_visual_window_interaction_button_operation_fixture,
+)
+
+
+def write_minimal_repo(root: Path, option_arm: str) -> None:
+    write_storybook_manual_acceptance_smoke_fixture(root, option_arm)
+    write_visual_screen_state_setting_semantics_fixture(root)
+    write_visual_preset_tab_scroll_fixture(root)
+    write_visual_visual_interaction_text_entry_options_tests_fixture(root)
+    write_visual_visual_interaction_surface_options_tests_fixture(root)
+    write_visual_visual_interaction_color_picker_options_tests_fixture(root)
+    write_visual_visual_interaction_shortcut_cheatsheet_options_tests_fixture(root)
+    write_visual_visual_interaction_binary_choice_state_tests_fixture(root)
+    write_visual_visual_interaction_tree_view_tests_fixture(root)
+    write_visual_window_interaction_button_operation_fixture(root)

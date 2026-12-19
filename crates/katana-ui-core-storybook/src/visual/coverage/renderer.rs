@@ -1,0 +1,162 @@
+use super::{
+    DEFAULT_STORYBOOK_PAGE, INITIAL_VISIBLE_STORIES, StoryExample, StoryRequirements,
+    StorybookVisualCoverageReport, UiNodeKind, coverage_markers, is_navigation_renderer, palette,
+    render,
+};
+
+pub(in super::super) fn visual_coverage_report(
+    examples: &[StoryExample],
+) -> StorybookVisualCoverageReport {
+    let mut dedicated_ui = 0;
+    let mut missing_pages = Vec::new();
+
+    for page in StoryRequirements::required_pages() {
+        let example = examples.iter().find(|it| it.page == *page);
+        match example {
+            Some(it) if has_dedicated_renderer(it.tree.root().kind()) => {
+                dedicated_ui += 1;
+            }
+            Some(_) | None => missing_pages.push((*page).to_string()),
+        }
+    }
+
+    let dark = render::render_storybook_canvas_for("dark", DEFAULT_STORYBOOK_PAGE, false);
+    let light = render::render_storybook_canvas_for("light", DEFAULT_STORYBOOK_PAGE, false);
+    let operation_after = render::render_storybook_canvas_for("dark", DEFAULT_STORYBOOK_PAGE, true);
+    let markers = coverage_markers::build(examples);
+
+    StorybookVisualCoverageReport {
+        required_ui: StoryRequirements::required_pages().len(),
+        dedicated_ui,
+        required_ui_fallbacks: missing_pages.len(),
+        initial_visible_fallbacks: initial_visible_fallbacks(examples),
+        modal_required: StoryRequirements::required_pages().contains(&"modal"),
+        non_empty_pixels: dark.non_background_pixels(palette::DEFAULT_BACKGROUND),
+        theme_difference_pixels: pixel_difference(dark.pixels(), light.pixels()),
+        operation_difference_pixels: pixel_difference(dark.pixels(), operation_after.pixels()),
+        selected_preview_visible: markers.selected_preview_visible,
+        selected_preview_interaction_visible: markers.selected_preview_interaction_visible,
+        detail_tables_hidden: markers.detail_tables_hidden,
+        scrollbar_thumb_bottom: markers.scrollbar_thumb_bottom,
+        contract_rows_fit: markers.contract_rows_fit,
+        inspector_rows_fit: markers.inspector_rows_fit,
+        tree_view_selected: markers.tree_view_selected,
+        tree_view_settings_visible: markers.tree_view_settings_visible,
+        tree_view_line_option_visible: markers.tree_view_line_option_visible,
+        tree_view_node_marker_option_visible: markers.tree_view_node_marker_option_visible,
+        tree_view_trigger_option_visible: markers.tree_view_trigger_option_visible,
+        tree_view_action_logged: markers.tree_view_action_logged,
+        panel_scrollbars_visible: markers.panel_scrollbars_visible,
+        navigation_collapsed_pixels_changed: markers.navigation_collapsed_pixels_changed,
+        legacy_preview_signatures: markers.legacy_preview_signatures,
+        legacy_preview_signature_collisions: markers.legacy_preview_signature_collisions,
+        missing_pages,
+    }
+}
+
+pub(super) fn initial_visible_fallbacks(examples: &[StoryExample]) -> usize {
+    examples
+        .iter()
+        .take(INITIAL_VISIBLE_STORIES)
+        .filter(|it| !has_dedicated_renderer(it.tree.root().kind()))
+        .count()
+}
+
+pub(super) fn pixel_difference(left: &[u32], right: &[u32]) -> usize {
+    left.iter()
+        .zip(right.iter())
+        .filter(|(left, right)| left != right)
+        .count()
+}
+
+pub(in super::super) fn has_dedicated_renderer(kind: UiNodeKind) -> bool {
+    is_atomic_renderer(kind)
+        || is_feedback_renderer(kind)
+        || is_molecule_renderer(kind)
+        || is_navigation_renderer(kind)
+        || is_layout_renderer(kind)
+}
+
+pub(super) fn is_atomic_renderer(kind: UiNodeKind) -> bool {
+    matches!(
+        kind,
+        UiNodeKind::Button
+            | UiNodeKind::Text
+            | UiNodeKind::Icon
+            | UiNodeKind::Chip
+            | UiNodeKind::Input
+            | UiNodeKind::TextArea
+            | UiNodeKind::Checkbox
+            | UiNodeKind::Radio
+            | UiNodeKind::SelectBox
+            | UiNodeKind::Toggle
+            | UiNodeKind::Divider
+            | UiNodeKind::Spacer
+            | UiNodeKind::KeyCap
+            | UiNodeKind::Skeleton
+            | UiNodeKind::LoadingDots
+            | UiNodeKind::Spinner
+            | UiNodeKind::Badge
+            | UiNodeKind::ProgressBar
+            | UiNodeKind::ColorSwatch
+            | UiNodeKind::SlideControl
+    )
+}
+
+pub(super) fn is_feedback_renderer(kind: UiNodeKind) -> bool {
+    matches!(
+        kind,
+        UiNodeKind::NotificationToast
+            | UiNodeKind::Banner
+            | UiNodeKind::ToastStackManager
+            | UiNodeKind::Popover
+            | UiNodeKind::HoverCard
+            | UiNodeKind::Tooltip
+            | UiNodeKind::AttachmentChip
+            | UiNodeKind::ChipGroup
+            | UiNodeKind::DiagnosticsList
+            | UiNodeKind::EmptyState
+            | UiNodeKind::Modal
+            | UiNodeKind::ModalOverlay
+            | UiNodeKind::CodeDiff
+            | UiNodeKind::ColorPicker
+    )
+}
+
+pub(super) fn is_molecule_renderer(kind: UiNodeKind) -> bool {
+    matches!(
+        kind,
+        UiNodeKind::TreeView
+            | UiNodeKind::ContextMenu
+            | UiNodeKind::CommandPalette
+            | UiNodeKind::CommandResultRow
+            | UiNodeKind::DynamicArrayEditor
+            | UiNodeKind::SvgButton
+            | UiNodeKind::TextButton
+            | UiNodeKind::IconTextButton
+            | UiNodeKind::Card
+            | UiNodeKind::List
+            | UiNodeKind::Menu
+            | UiNodeKind::Tabs
+            | UiNodeKind::CloseableTabStrip
+            | UiNodeKind::CloseableTab
+            | UiNodeKind::Toolbar
+            | UiNodeKind::FormField
+            | UiNodeKind::Breadcrumb
+            | UiNodeKind::Accordion
+            | UiNodeKind::ComboBox
+    )
+}
+
+pub(super) fn is_layout_renderer(kind: UiNodeKind) -> bool {
+    matches!(
+        kind,
+        UiNodeKind::Row
+            | UiNodeKind::Column
+            | UiNodeKind::Stack
+            | UiNodeKind::Grid
+            | UiNodeKind::ScrollArea
+            | UiNodeKind::SplitPane
+            | UiNodeKind::AlignCenter
+    )
+}

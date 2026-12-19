@@ -1,0 +1,143 @@
+use super::*;
+
+#[test]
+fn keyboard_navigation_respects_selected_scope_and_avoids_hidden_diagnostics() {
+    let first = scope("a");
+    let second = scope("b");
+    let hidden = item("hidden", "a").quickfix(DiagnosticAction::new("fix-a", "fix"));
+    let visible = item("visible-a", "b").quickfix(DiagnosticAction::new("fix-b", "fix"));
+    let visible_without_fix = item("visible-b", "b");
+
+    let mut state = DiagnosticsListState {
+        selected_scope_key: Some(second.key.clone()),
+        selected_id: Some(hidden.id.clone()),
+        ..DiagnosticsListState::default()
+    };
+    let items = vec![hidden.clone(), visible.clone(), visible_without_fix.clone()];
+    let visible_id = visible.id.clone();
+
+    assert_eq!(
+        state.apply_keyboard(
+            DiagnosticKeyboardInput::ArrowDown,
+            &items,
+            &[first.clone(), second.clone()],
+            &DiagnosticsListOptions::default(),
+        ),
+        vec![DiagnosticsListEvent::DiagnosticSelected {
+            id: visible_id.clone(),
+        }]
+    );
+    assert_eq!(state.selected_id, Some(visible_id.clone()));
+
+    state.selected_id = Some(hidden.id.clone());
+    assert_eq!(
+        state.apply_keyboard(
+            DiagnosticKeyboardInput::F8,
+            &items,
+            &[first.clone(), second.clone()],
+            &DiagnosticsListOptions::default(),
+        ),
+        vec![DiagnosticsListEvent::DiagnosticSelected {
+            id: visible_id.clone(),
+        }]
+    );
+
+    assert_eq!(
+        state.apply_keyboard(
+            DiagnosticKeyboardInput::Space,
+            &items,
+            &[first, second],
+            &DiagnosticsListOptions::default(),
+        ),
+        vec![DiagnosticsListEvent::DiagnosticFixApplied { id: visible_id }]
+    );
+}
+
+#[test]
+fn keyboard_activation_rejects_a_retained_selection_outside_the_selected_scope() {
+    let first = scope("a");
+    let second = scope("b");
+    let hidden = item("hidden", "a").quickfix(DiagnosticAction::new("fix-a", "fix"));
+    let visible = item("visible", "b").quickfix(DiagnosticAction::new("fix-b", "fix"));
+    let items = vec![hidden.clone(), visible];
+    let scopes = vec![first.clone(), second.clone()];
+    let options = DiagnosticsListOptions::default();
+    let mut state = DiagnosticsListState {
+        selected_scope_key: Some(first.key),
+        selected_id: Some(hidden.id.clone()),
+        expanded_ids: BTreeSet::from([hidden.id.clone()]),
+        ..DiagnosticsListState::default()
+    };
+
+    assert_eq!(
+        state.apply_action(
+            DiagnosticsListAction::SelectScope(second.key.clone()),
+            &items,
+            &scopes,
+            &options,
+        ),
+        vec![DiagnosticsListEvent::ScopeSelected {
+            scope_key: second.key,
+        }]
+    );
+    for input in [
+        DiagnosticKeyboardInput::Space,
+        DiagnosticKeyboardInput::Enter,
+        DiagnosticKeyboardInput::ArrowRight,
+        DiagnosticKeyboardInput::ArrowLeft,
+    ] {
+        assert!(
+            state
+                .apply_action(
+                    DiagnosticsListAction::Keyboard(input),
+                    &items,
+                    &scopes,
+                    &options,
+                )
+                .is_empty(),
+            "hidden retained selection must not activate from {input:?}"
+        );
+    }
+    assert_eq!(state.selected_id, Some(hidden.id.clone()));
+    assert!(state.expanded_ids.contains(&hidden.id));
+}
+
+#[test]
+fn confirm_bulk_apply_filters_items_outside_selected_scope() {
+    let first = scope("a");
+    let second = scope("b");
+    let in_scope_with_fix =
+        item("scope-a-with-fix", "a").quickfix(DiagnosticAction::new("a-with-fix", "fix"));
+    let in_scope_without_fix = item("scope-a-without-fix", "a");
+    let out_of_scope_with_fix =
+        item("scope-b-with-fix", "b").quickfix(DiagnosticAction::new("b-with-fix", "fix"));
+
+    let items = vec![
+        in_scope_with_fix.clone(),
+        in_scope_without_fix.clone(),
+        out_of_scope_with_fix.clone(),
+    ];
+
+    let mut state = DiagnosticsListState {
+        selected_scope_key: Some(first.key.clone()),
+        ..DiagnosticsListState::default()
+    };
+
+    assert!(matches!(
+        state
+            .apply_action(
+                DiagnosticsListAction::ConfirmBulkApply,
+                &items,
+                &[first, second],
+                &DiagnosticsListOptions::default(),
+            )
+            .as_slice(),
+        [DiagnosticsListEvent::BulkFixApplied { applied_ids, skipped_ids }]
+            if applied_ids == &vec![in_scope_with_fix.id.clone()]
+                && skipped_ids
+                    == &vec![
+                        (in_scope_without_fix.id.clone(), BulkFixSkipReason::NoQuickfix),
+                        (out_of_scope_with_fix.id.clone(), BulkFixSkipReason::FilteredOut)
+                    ]
+    ));
+}

@@ -1,5 +1,7 @@
 #![cfg(feature = "egui")]
+
 use std::fs;
+
 use std::path::Path;
 
 use katana_ui_core::egui::text_command_surface::{
@@ -11,6 +13,7 @@ use katana_ui_core::egui::text_command_surface::{
     TabStripSwatchDescriptor, TabStripSwatchTarget, TabStripTabCapabilities, TabStripTabDescriptor,
     TabStripTabTarget, TabStripText,
 };
+
 use katana_ui_core::molecule::RgbaColor;
 
 struct AcceptingProposalPort;
@@ -19,15 +22,6 @@ struct AcceptingProposalPort;
 fn host_can_read_typed_rename_text_without_inspecting_opaque_targets() {
     let name = TabStripText::new("日本語 ⭐️");
     assert_eq!(name.as_str(), "日本語 ⭐️");
-}
-
-impl TabStripProposalPort for AcceptingProposalPort {
-    fn forward_proposal(
-        &mut self,
-        _proposal: TabStripProposal,
-    ) -> Result<(), TabStripProposalPortError> {
-        Ok(())
-    }
 }
 
 #[test]
@@ -90,11 +84,24 @@ fn public_boundary_constructs_nested_generic_projection_without_legacy_types() {
 fn source_guard_rejects_legacy_aliases_and_wire_payload_shapes() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src/egui/text_command_surface/tab_strip_projection_lease.rs");
-    let source = fs::read_to_string(path).expect("tab-strip boundary source");
-    let production = source
+    let source = fs::read_to_string(&path).expect("tab-strip boundary source");
+    let mut production = source
         .split("#[cfg(test)]")
         .next()
-        .expect("production source");
+        .expect("production source")
+        .to_owned();
+    let module = path.with_extension("");
+    for directory in [&module, &module.join("types")] {
+        for entry in fs::read_dir(directory).expect("tab-strip modules") {
+            let child = entry.expect("module entry").path();
+            if child.extension().is_some_and(|ext| ext == "rs") && !child.ends_with("tests.rs") {
+                production.push('\n');
+                production.push_str(&fs::read_to_string(child).expect("tab-strip implementation"));
+            }
+        }
+    }
+    assert!(production.contains("pub struct TabStripProjectionLease {"));
+    assert!(production.contains("pub struct TabStripTabTarget {"));
     for forbidden in [
         "Workspace",
         "CloseableTab",
@@ -135,140 +142,5 @@ fn opaque_targets_can_be_retained_and_compared_without_exposing_payloads() {
     assert!(!format!("{tab:?} {group:?} {swatch:?}").contains("private-"));
 }
 
-#[test]
-fn public_boundary_exercises_every_optional_tab_group_and_navigation_builder() {
-    let tab_menu = TabStripContextMenuPresentation::new()
-        .entry(TabStripMenuEntry::separator())
-        .entry(
-            TabStripMenuEntry::submenu(TabStripText::new("Move"), TabStripText::new("Move tab"))
-                .child(
-                    TabStripMenuEntry::action(
-                        TabStripText::new("Close"),
-                        TabStripText::new("Close tab"),
-                        TabStripMenuOperation::RequestClose,
-                    )
-                    .enabled(false)
-                    .checked(true),
-                ),
-        );
-    assert_eq!(
-        format!("{tab_menu:?}"),
-        "TabStripContextMenuPresentation(..)"
-    );
-
-    let swatch = TabStripSwatchDescriptor::new(
-        TabStripSwatchTarget::from_opaque_bytes(b"swatch-secret"),
-        RgbaColor::new(1, 2, 3, 255),
-    )
-    .selected(true)
-    .accessibility_label(TabStripText::new("Blue"));
-    assert_eq!(format!("{swatch:?}"), "TabStripSwatchDescriptor(..)");
-
-    let tab = TabStripTabDescriptor::new(
-        TabStripTabTarget::from_opaque_bytes(b"tab-secret"),
-        TabStripText::new("Document"),
-    )
-    .tooltip(TabStripText::new("Document tooltip"))
-    .accessibility_label(TabStripText::new("Document tab"))
-    .capabilities(
-        TabStripTabCapabilities::new()
-            .active(true)
-            .dirty(true)
-            .pinned(true)
-            .selectable(true)
-            .closeable(true)
-            .draggable(true)
-            .accepts_tab_drop(true)
-            .groupable(true)
-            .virtual_tab(true),
-    )
-    .trailing_control(TabStripControlPresentation::new(
-        TabStripText::new("Close"),
-        TabStripText::new("Close document"),
-    ))
-    .context_menu(tab_menu);
-    let tab_debug = format!("{tab:?}");
-    assert!(tab_debug.contains("TabStripTabDescriptor"));
-    assert!(!tab_debug.contains("tab-secret"));
-
-    let popup = TabStripGroupPopupPresentation::default()
-        .rename_placeholder(TabStripText::new("Group name"))
-        .entry(TabStripMenuEntry::action(
-            TabStripText::new("Ungroup"),
-            TabStripText::new("Ungroup tabs"),
-            TabStripMenuOperation::Ungroup,
-        ));
-    assert_eq!(format!("{popup:?}"), "TabStripGroupPopupPresentation(..)");
-
-    let nested = TabStripGroupDescriptor::new(
-        TabStripGroupTarget::from_opaque_bytes(b"nested-secret"),
-        TabStripText::new("Nested"),
-    );
-    let group = TabStripGroupDescriptor::new(
-        TabStripGroupTarget::from_opaque_bytes(b"group-secret"),
-        TabStripText::new("Group"),
-    )
-    .accessibility_label(TabStripText::new("Document group"))
-    .capabilities(
-        TabStripGroupCapabilities::new()
-            .collapsed(true)
-            .collapsible(true)
-            .menu_available(true)
-            .renamable(true)
-            .recolorable(true)
-            .closeable(true)
-            .ungroupable(true)
-            .draggable(true)
-            .accepts_tab_drop(true),
-    )
-    .swatch(swatch)
-    .tab(tab)
-    .group(nested)
-    .popup(popup);
-    let group_debug = format!("{group:?}");
-    assert!(group_debug.contains("TabStripGroupDescriptor"));
-    assert!(!group_debug.contains("group-secret"));
-
-    let navigation = TabStripNavigationPresentation::new(
-        TabStripControlPresentation::new(
-            TabStripText::new("Previous"),
-            TabStripText::new("Previous tab"),
-        ),
-        TabStripControlPresentation::new(TabStripText::new("Next"), TabStripText::new("Next tab")),
-    )
-    .overflow(TabStripControlPresentation::new(
-        TabStripText::new("More"),
-        TabStripText::new("More tabs"),
-    ));
-    assert_eq!(
-        format!("{navigation:?}"),
-        "TabStripNavigationPresentation(..)"
-    );
-
-    let projection = TabStripProjection::new(
-        9,
-        TabStripCorrelation::from_opaque_bytes(b"correlation-secret"),
-    )
-    .group(group)
-    .capabilities(
-        TabStripSurfaceCapabilities::new()
-            .previous_available(true)
-            .next_available(true)
-            .overflow_available(true)
-            .restore_available(true)
-            .create_group_available(true)
-            .tab_drop_at_end_available(true),
-    )
-    .navigation(navigation)
-    .scroll_presentation(TabStripScrollPresentation::new().request_active_reveal(true));
-    let lease = TabStripProjectionLease::new(projection).with_proposal_port(AcceptingProposalPort);
-    assert_eq!(format!("{lease:?}"), "TabStripProjectionLease(..)");
-
-    for operation in [
-        TabStripMenuOperation::CloseAll,
-        TabStripMenuOperation::RestoreClosed,
-        TabStripMenuOperation::CreateGroup,
-    ] {
-        assert_eq!(format!("{operation:?}"), "TabStripMenuOperation(..)");
-    }
-}
+#[path = "egui_tab_strip_projection_lease_contract/accepting_proposal_port.rs"]
+mod accepting_proposal_port;

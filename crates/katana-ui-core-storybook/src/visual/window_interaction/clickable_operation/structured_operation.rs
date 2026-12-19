@@ -32,11 +32,8 @@ use focus_primary::{
     focus_row, focus_scroll_area, focus_stack, focus_tree_view, focus_virtualization,
 };
 use focus_secondary::{
-    focus_attachment_chip, focus_chip_group, focus_dynamic_array_editor, focus_hover_card,
-    focus_motion, focus_notification_toast, focus_popover, focus_search_box, focus_search_control,
-    focus_segmented_toggle, focus_select_box, focus_selection_list, focus_settings_list,
-    focus_shortcut_cheatsheet, focus_shortcut_combo, focus_side_menu, focus_skeleton_cluster,
-    focus_split_pane, focus_startup_state, focus_status_bar, focus_theme_tokens,
-    focus_window_control,
+    ComponentFocus, focus_dynamic_array_editor, focus_hover_card, focus_notification_toast,
+    focus_popover, focus_search_box, focus_search_control, focus_selection_list,
+    focus_settings_list, focus_side_menu, focus_split_pane, focus_status_bar, focus_theme_tokens,
 };
 pub(super) use keyboard_operation::keyboard_activate;

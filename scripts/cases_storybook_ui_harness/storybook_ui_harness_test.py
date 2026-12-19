@@ -1,0 +1,49 @@
+import unittest
+from .accepts_option_counts_from_split_source_file import AcceptsOptionCountsFromSplitSourceFileMethods
+from .accepts_text_area_runtime_read_from_query_split import AcceptsTextAreaRuntimeReadFromQuerySplitMethods
+from .rejects_button_family_instance_interaction_tests_missing import (
+    RejectsButtonFamilyInstanceInteractionTestsMissingMethods,
+)
+from .rejects_drag_and_drop_instance_interaction_tests_missing import (
+    RejectsDragAndDropInstanceInteractionTestsMissingMethods,
+)
+from .rejects_manifest_missing_required_page import RejectsManifestMissingRequiredPageMethods
+from .rejects_manual_pending_manifest_without_acceptance_contract import (
+    RejectsManualPendingManifestWithoutAcceptanceContractMethods,
+)
+from .rejects_missing_leaf_change import RejectsMissingLeafChangeMethods
+from .rejects_preset_tabs_that_do_not_cover_every_option_contract import (
+    RejectsPresetTabsThatDoNotCoverEveryOptionContractMethods,
+)
+from .rejects_screen_state_store_without_page_preset_key_contract import (
+    RejectsScreenStateStoreWithoutPagePresetKeyContractMethods,
+)
+from .rejects_settings_list_instance_interaction_tests_missing import (
+    RejectsSettingsListInstanceInteractionTestsMissingMethods,
+)
+from .rejects_stale_split_summary_counts import RejectsStaleSplitSummaryCountsMethods
+from .rejects_text_manual_pending_without_selection_copy_checks import (
+    RejectsTextManualPendingWithoutSelectionCopyChecksMethods,
+)
+from .runtime_pages_are_parsed_separately_from_canvas_requirements import (
+    RuntimePagesAreParsedSeparatelyFromCanvasRequirementsMethods,
+)
+
+
+class StorybookUiHarnessTest(
+    RuntimePagesAreParsedSeparatelyFromCanvasRequirementsMethods,
+    RejectsManifestMissingRequiredPageMethods,
+    RejectsManualPendingManifestWithoutAcceptanceContractMethods,
+    RejectsTextManualPendingWithoutSelectionCopyChecksMethods,
+    AcceptsOptionCountsFromSplitSourceFileMethods,
+    RejectsMissingLeafChangeMethods,
+    RejectsStaleSplitSummaryCountsMethods,
+    RejectsPresetTabsThatDoNotCoverEveryOptionContractMethods,
+    RejectsScreenStateStoreWithoutPagePresetKeyContractMethods,
+    AcceptsTextAreaRuntimeReadFromQuerySplitMethods,
+    RejectsButtonFamilyInstanceInteractionTestsMissingMethods,
+    RejectsSettingsListInstanceInteractionTestsMissingMethods,
+    RejectsDragAndDropInstanceInteractionTestsMissingMethods,
+    unittest.TestCase,
+):
+    pass

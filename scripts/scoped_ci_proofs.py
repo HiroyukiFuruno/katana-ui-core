@@ -76,7 +76,7 @@ class StagedProofTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unstaged or untracked"):
                 check_scoped_validation.staged_input_snapshot(repo)
 
-    @patch.object(check_scoped_validation, "proof_environment", return_value=PROOF_ENVIRONMENT)
+    @patch("check_scoped_validation_changed_paths.proof_environment", return_value=PROOF_ENVIRONMENT)
     def test_staged_proof_binds_head_tree_targets_results_and_environment(self, _proof_environment: object) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
@@ -122,7 +122,7 @@ class StagedProofTests(unittest.TestCase):
                 )
             self.assertFalse(proof.exists())
             changed_environment = ({"platform": "different"}, "different")
-            with patch.object(check_scoped_validation, "proof_environment", return_value=changed_environment):
+            with patch("check_scoped_validation_changed_paths.proof_environment", return_value=changed_environment):
                 self.assertIsNone(
                     check_scoped_validation.write_staged_proof(
                         repo,
@@ -135,7 +135,7 @@ class StagedProofTests(unittest.TestCase):
                 )
             self.assertFalse(proof.exists())
 
-    @patch.object(check_scoped_validation, "proof_environment", return_value=PROOF_ENVIRONMENT)
+    @patch("check_scoped_validation_changed_paths.proof_environment", return_value=PROOF_ENVIRONMENT)
     def test_staged_proof_rejects_dirty_worktree(self, _proof_environment: object) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
@@ -162,7 +162,7 @@ class StagedProofTests(unittest.TestCase):
                     [{"command": ["python3", "scripts/test_scope.py"], "exit_code": 0}],
                 )
 
-    @patch.object(check_scoped_validation, "proof_environment", return_value=PROOF_ENVIRONMENT)
+    @patch("check_scoped_validation_changed_paths.proof_environment", return_value=PROOF_ENVIRONMENT)
     def test_staged_proof_rejects_tree_changed_after_test_start(self, _proof_environment: object) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

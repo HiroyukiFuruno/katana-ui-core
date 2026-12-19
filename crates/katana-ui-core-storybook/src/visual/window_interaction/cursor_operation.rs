@@ -68,7 +68,6 @@ mod tests {
             StorybookCursorStyle::ResizeAll,
             cursor_style_at(&resize_state, resize.x, resize.y)
         );
-
     }
 
     fn assert_text_cursor() {
@@ -82,7 +81,6 @@ mod tests {
             StorybookCursorStyle::Ibeam,
             cursor_style_at(&text_state, field.x + 1, field.y + 1)
         );
-
     }
 
     fn assert_passive_and_button_cursors() {

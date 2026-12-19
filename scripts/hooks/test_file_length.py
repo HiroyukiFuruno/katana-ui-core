@@ -29,6 +29,10 @@ class FileLengthTest(unittest.TestCase):
             (root / "legacy.rs").write_text("x\n" * 201)
             git("add", ".")
             git("commit", "-qm", "base")
+            for option in ("--index", "--head"):
+                result = check(option)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("legacy.rs: 201 lines", result.stderr)
             paths = ["Justfile", "just/development.just", "tests/new file.rs", "scripts/x.py", "src/part.inc", "test.sh",
                      ".githooks/pre-commit", "scripts/openspec"]
             for name in paths:
@@ -44,12 +48,32 @@ class FileLengthTest(unittest.TestCase):
             staged = check("--staged")
             self.assertIn("legacy.rs: 201 lines", check("--all").stderr)
             self.assertNotIn(paths[0], check("--worktree").stderr)
+            index = check("--index")
+            self.assertIn(f"{paths[0]}: 201 lines", index.stderr)
+            self.assertNotIn(paths[0], check("--head").stderr)
             git("commit", "-qm", "candidate")
+            self.assertEqual(check("--head").stderr, index.stderr)
             for result in (staged, check("--base", "HEAD^")):
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertNotIn("legacy.rs", result.stderr)
                 for name in paths:
                     self.assertIn(f"{name}: 201 lines", result.stderr)
+
+
+    def test_snapshot_accepts_boundary_and_detects_renamed_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "valid.rs").write_bytes(b"x\n" * 200)
+            path = root / "notes.md"
+            path.write_bytes(b"x\n" * 201)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            command = [sys.executable, str(GUARD), "--index"]
+            subprocess.run(command, cwd=root, check=True)
+            subprocess.run(["git", "mv", "notes.md", "renamed.rs"], cwd=root, check=True)
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("renamed.rs: 201 lines", result.stderr)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,146 @@
+use super::{
+    CLICK_OFFSET, SELECT_BOX_PAGE, SELECTION_LIST_PAGE, SelectionScreenAction,
+    StorybookLiveInteractionScenario, apply_hover_at, component_body_pixel_diff,
+    focus_clickable_at_for_audit, page_state, preview_detail, render_state, scenario,
+    select_keyboard_scenario, select_scroll_scenario,
+};
+
+pub(in super::super) fn scenarios(page: &'static str) -> Vec<StorybookLiveInteractionScenario> {
+    if page == SELECT_BOX_PAGE {
+        return vec![
+            select_hover_scenario(),
+            select_focus_scenario(),
+            select_keyboard_scenario(),
+            select_scroll_scenario(),
+        ];
+    }
+    if page == SELECTION_LIST_PAGE {
+        return vec![
+            selection_list_hover_scenario(),
+            selection_list_focus_scenario(),
+            selection_list_scroll_scenario(),
+        ];
+    }
+    Vec::new()
+}
+
+pub(super) fn select_hover_scenario() -> StorybookLiveInteractionScenario {
+    let mut state = page_state(SELECT_BOX_PAGE);
+    let before = render_state(SELECT_BOX_PAGE, &state);
+    let target = preview_detail::component_action_hit_rect(SELECT_BOX_PAGE);
+    let hovered = apply_hover_at(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
+    let after = render_state(SELECT_BOX_PAGE, &state);
+    let body_pixel_diff = component_body_pixel_diff(SELECT_BOX_PAGE, &before, &after);
+    let passed = hovered
+        && state.screen_state.last_action == "select_hover"
+        && state.screen_state.last_event == "hover_start"
+        && state.screen_state.state_label == "hover=true"
+        && state.screen_state.selection.select_hovered
+        && body_pixel_diff > 0;
+    scenario(
+        SELECT_BOX_PAGE,
+        "select_hover",
+        "hover",
+        hovered,
+        passed,
+        body_pixel_diff,
+        &state,
+    )
+}
+
+pub(super) fn selection_list_hover_scenario() -> StorybookLiveInteractionScenario {
+    let mut state = page_state(SELECTION_LIST_PAGE);
+    let before = render_state(SELECTION_LIST_PAGE, &state);
+    state
+        .screen_state
+        .register_selection_action(SelectionScreenAction::SelectionListHover);
+    let after = render_state(SELECTION_LIST_PAGE, &state);
+    let body_pixel_diff = component_body_pixel_diff(SELECTION_LIST_PAGE, &before, &after);
+    let passed = state.screen_state.last_action == "selection_list_hover"
+        && state.screen_state.last_event == "hover_start"
+        && state.screen_state.state_label == "hover=true"
+        && state.screen_state.selection.selection_list_hovered
+        && body_pixel_diff > 0;
+    scenario(
+        SELECTION_LIST_PAGE,
+        "selection_list_hover",
+        "hover",
+        true,
+        passed,
+        body_pixel_diff,
+        &state,
+    )
+}
+
+pub(super) fn selection_list_focus_scenario() -> StorybookLiveInteractionScenario {
+    let mut state = page_state(SELECTION_LIST_PAGE);
+    let before = render_state(SELECTION_LIST_PAGE, &state);
+    state
+        .screen_state
+        .register_selection_action(SelectionScreenAction::SelectionListFocus);
+    let after = render_state(SELECTION_LIST_PAGE, &state);
+    let body_pixel_diff = component_body_pixel_diff(SELECTION_LIST_PAGE, &before, &after);
+    let passed = state.screen_state.last_action == "selection_list_focus"
+        && state.screen_state.last_event == "focus"
+        && state.screen_state.selection.selection_list_focus_index == Some(0)
+        && body_pixel_diff > 0;
+    scenario(
+        SELECTION_LIST_PAGE,
+        "selection_list_focus",
+        "focus",
+        true,
+        passed,
+        body_pixel_diff,
+        &state,
+    )
+}
+
+pub(super) fn selection_list_scroll_scenario() -> StorybookLiveInteractionScenario {
+    let mut state = page_state(SELECTION_LIST_PAGE);
+    let before = render_state(SELECTION_LIST_PAGE, &state);
+    state
+        .screen_state
+        .register_selection_action(SelectionScreenAction::SelectionListScroll);
+    let after = render_state(SELECTION_LIST_PAGE, &state);
+    let body_pixel_diff = component_body_pixel_diff(SELECTION_LIST_PAGE, &before, &after);
+    let passed = state.screen_state.last_action == "selection_list_scroll"
+        && state.screen_state.last_event == "scroll_by"
+        && state.screen_state.state_label == "scroll=1"
+        && state.screen_state.selection.selection_list_scroll_offset == 1
+        && body_pixel_diff > 0;
+    scenario(
+        SELECTION_LIST_PAGE,
+        "selection_list_scroll",
+        "scroll",
+        true,
+        passed,
+        body_pixel_diff,
+        &state,
+    )
+}
+
+pub(super) fn select_focus_scenario() -> StorybookLiveInteractionScenario {
+    let mut state = page_state(SELECT_BOX_PAGE);
+    let before = render_state(SELECT_BOX_PAGE, &state);
+    let target = preview_detail::component_action_hit_rect(SELECT_BOX_PAGE);
+    let focused =
+        focus_clickable_at_for_audit(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
+    let after = render_state(SELECT_BOX_PAGE, &state);
+    let body_pixel_diff = component_body_pixel_diff(SELECT_BOX_PAGE, &before, &after);
+    let passed = focused
+        && state.screen_state.last_action == "select_focus"
+        && state.screen_state.last_event == "focus"
+        && state.screen_state.state_label == "focus=true"
+        && state.screen_state.selection.select_focused
+        && state.screen_state.is_button_focused()
+        && body_pixel_diff > 0;
+    scenario(
+        SELECT_BOX_PAGE,
+        "select_focus",
+        "focus",
+        focused,
+        passed,
+        body_pixel_diff,
+        &state,
+    )
+}

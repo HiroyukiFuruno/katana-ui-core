@@ -28,7 +28,9 @@ consumer-app-contract:
 kuc-guardrails:
     #!/usr/bin/env bash
     set -euo pipefail
-    python3 scripts/hooks/file_length.py --staged
+    length_scope=--all
+    if [[ -n "${KUC_GUARDRAILS_SCOPE:-}" ]]; then length_scope=--index; fi
+    python3 scripts/hooks/file_length.py "$length_scope"
     requested_scope="${KUC_GUARDRAILS_SCOPE:-full}"
     case "$requested_scope" in
       full) just kuc-guardrails-full ;;

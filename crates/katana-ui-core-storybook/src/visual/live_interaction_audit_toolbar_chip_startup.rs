@@ -5,158 +5,6 @@ use super::{
     render_state, scenario,
 };
 
-pub(super) fn startup_state_hover_scenario() -> StorybookLiveInteractionScenario {
-    let mut state = page_state(STARTUP_STATE_PAGE);
-    let before = render_state(STARTUP_STATE_PAGE, &state);
-    let target = crate::visual::preview_detail::component_action_hit_rect(STARTUP_STATE_PAGE);
-    let hovered = apply_hover_at(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
-    let after = render_state(STARTUP_STATE_PAGE, &state);
-    let body_pixel_diff = component_body_pixel_diff(STARTUP_STATE_PAGE, &before, &after);
-    let passed = hovered
-        && state.screen_state.last_action == "startup_state_hover"
-        && state.screen_state.last_event == "hover_start"
-        && state.screen_state.state_label == "hover=retry"
-        && state
-            .screen_state
-            .live
-            .runtime_structured
-            .startup_state
-            .hovered
-        && body_pixel_diff > 0;
-    scenario(
-        STARTUP_STATE_PAGE,
-        "startup_state_hover",
-        "hover",
-        hovered,
-        passed,
-        body_pixel_diff,
-        &state,
-    )
-}
-
-pub(super) fn startup_state_focus_scenario() -> StorybookLiveInteractionScenario {
-    let mut state = page_state(STARTUP_STATE_PAGE);
-    let before = render_state(STARTUP_STATE_PAGE, &state);
-    let target = crate::visual::preview_detail::component_action_hit_rect(STARTUP_STATE_PAGE);
-    let focused =
-        focus_clickable_at_for_audit(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
-    let after = render_state(STARTUP_STATE_PAGE, &state);
-    let body_pixel_diff = component_body_pixel_diff(STARTUP_STATE_PAGE, &before, &after);
-    let passed = focused
-        && state.screen_state.last_action == "startup_state_focus"
-        && state.screen_state.last_event == "focus"
-        && state.screen_state.state_label == "focus=retry"
-        && state.screen_state.is_button_focused()
-        && state
-            .screen_state
-            .live
-            .runtime_structured
-            .startup_state
-            .focused
-        && body_pixel_diff > 0;
-    scenario(
-        STARTUP_STATE_PAGE,
-        "startup_state_focus",
-        "focus",
-        focused,
-        passed,
-        body_pixel_diff,
-        &state,
-    )
-}
-
-pub(super) fn startup_state_keyboard_scenario() -> StorybookLiveInteractionScenario {
-    let mut state = page_state(STARTUP_STATE_PAGE);
-    let target = crate::visual::preview_detail::component_action_hit_rect(STARTUP_STATE_PAGE);
-    let focused =
-        focus_clickable_at_for_audit(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
-    let before = render_state(STARTUP_STATE_PAGE, &state);
-    let activated = apply_clickable_keyboard_activation_for_audit(&mut state);
-    let after = render_state(STARTUP_STATE_PAGE, &state);
-    let body_pixel_diff = component_body_pixel_diff(STARTUP_STATE_PAGE, &before, &after);
-    let passed = focused
-        && activated
-        && state.screen_state.last_action == "startup_state_keyboard_retry"
-        && state.screen_state.last_event == "startup_retried"
-        && state.screen_state.state_label == "retry=requested"
-        && state
-            .screen_state
-            .live
-            .runtime_structured
-            .startup_state
-            .retried
-        && body_pixel_diff > 0;
-    scenario(
-        STARTUP_STATE_PAGE,
-        "startup_state_keyboard_retry",
-        "keyboard",
-        activated,
-        passed,
-        body_pixel_diff,
-        &state,
-    )
-}
-
-pub(super) fn attachment_chip_hover_scenario() -> StorybookLiveInteractionScenario {
-    let mut state = page_state(ATTACHMENT_CHIP_PAGE);
-    let before = render_state(ATTACHMENT_CHIP_PAGE, &state);
-    let target = crate::visual::preview_detail::component_action_hit_rect(ATTACHMENT_CHIP_PAGE);
-    let hovered = apply_hover_at(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
-    let after = render_state(ATTACHMENT_CHIP_PAGE, &state);
-    let body_pixel_diff = component_body_pixel_diff(ATTACHMENT_CHIP_PAGE, &before, &after);
-    let passed = hovered
-        && state.screen_state.last_action == "attachment_hover"
-        && state.screen_state.last_event == "hover_start"
-        && state.screen_state.state_label == "hover=attachment"
-        && state
-            .screen_state
-            .live
-            .runtime_structured
-            .attachment_chip
-            .hovered
-        && body_pixel_diff > 0;
-    scenario(
-        ATTACHMENT_CHIP_PAGE,
-        "attachment_hover",
-        "hover",
-        hovered,
-        passed,
-        body_pixel_diff,
-        &state,
-    )
-}
-
-pub(super) fn attachment_chip_focus_scenario() -> StorybookLiveInteractionScenario {
-    let mut state = page_state(ATTACHMENT_CHIP_PAGE);
-    let before = render_state(ATTACHMENT_CHIP_PAGE, &state);
-    let target = crate::visual::preview_detail::component_action_hit_rect(ATTACHMENT_CHIP_PAGE);
-    let focused =
-        focus_clickable_at_for_audit(&mut state, target.x + CLICK_OFFSET, target.y + CLICK_OFFSET);
-    let after = render_state(ATTACHMENT_CHIP_PAGE, &state);
-    let body_pixel_diff = component_body_pixel_diff(ATTACHMENT_CHIP_PAGE, &before, &after);
-    let passed = focused
-        && state.screen_state.last_action == "attachment_focus"
-        && state.screen_state.last_event == "focus"
-        && state.screen_state.state_label == "focus=attachment"
-        && state.screen_state.is_button_focused()
-        && state
-            .screen_state
-            .live
-            .runtime_structured
-            .attachment_chip
-            .focused
-        && body_pixel_diff > 0;
-    scenario(
-        ATTACHMENT_CHIP_PAGE,
-        "attachment_focus",
-        "focus",
-        focused,
-        passed,
-        body_pixel_diff,
-        &state,
-    )
-}
-
 pub(super) fn attachment_chip_keyboard_scenario() -> StorybookLiveInteractionScenario {
     let mut state = page_state(ATTACHMENT_CHIP_PAGE);
     let target = crate::visual::preview_detail::component_action_hit_rect(ATTACHMENT_CHIP_PAGE);
@@ -280,3 +128,10 @@ pub(super) fn chip_group_keyboard_scenario() -> StorybookLiveInteractionScenario
         &state,
     )
 }
+
+#[path = "live_interaction_audit_toolbar_chip_startup/scenario_startup_state.rs"]
+mod scenario_startup_state;
+pub(super) use scenario_startup_state::{
+    attachment_chip_focus_scenario, attachment_chip_hover_scenario, startup_state_focus_scenario,
+    startup_state_hover_scenario, startup_state_keyboard_scenario,
+};

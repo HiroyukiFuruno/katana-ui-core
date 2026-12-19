@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import sys
+from guardrails.rust_source import read_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(path: str) -> str:
-    return (ROOT / path).read_text(encoding="utf-8")
+    return read_module(ROOT / path)
 
 
 def read_rust_dir(path: str) -> str:
     return "\n".join(
-        source.read_text(encoding="utf-8")
+        read_module(source)
         for source in sorted((ROOT / path).glob("*.rs"))
     )
 
@@ -19,10 +20,12 @@ def read_rust_dir(path: str) -> str:
 def main() -> int:
     failures: list[str] = []
     render_model = "\n".join(
-        path.read_text(encoding="utf-8")
+        read_module(path)
         for path in sorted((ROOT / "crates/katana-ui-core/src/render_model").glob("*.rs"))
     )
     atom_model = read("crates/katana-ui-core/src/atom/mod.rs")
+    if "mod atom_model_macro;" in atom_model:
+        atom_model += read("crates/katana-ui-core/src/atom/atom_model_macro.rs")
     component_model = read("crates/katana-ui-core/src/component.rs")
     state_model = read("crates/katana-ui-core/src/state.rs")
     interaction_model = read_rust_dir("crates/katana-ui-core/src/interaction")

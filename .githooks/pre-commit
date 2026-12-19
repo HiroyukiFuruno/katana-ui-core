@@ -25,6 +25,10 @@ fi
 
 echo "KUC pre-commit guard: validating staged scope '$validation_scope' through kuc-guardrails."
 if [[ "$validation_scope" == full ]]; then
+  # パス指定コミットの一時 index は Git 環境変数の解除前に検査する。
+  if [[ -n "${GIT_INDEX_FILE:-}" && "$GIT_INDEX_FILE" != "$(git rev-parse --git-dir)/index" ]]; then
+    python3 scripts/hooks/file_length.py --index
+  fi
   (while read -r name; do unset "$name"; done < <(git rev-parse --local-env-vars); KUC_GUARDRAILS_SCOPE=full just kuc-guardrails)
 else
   KUC_GUARDRAILS_SCOPE="$validation_scope" just kuc-guardrails

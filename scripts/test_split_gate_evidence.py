@@ -77,7 +77,7 @@ class SplitGateEvidenceTest(unittest.TestCase):
             "noncoverage_result": "success",
         }
         args.update(overrides)
-        with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch.object(MODULE, "common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
+        with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch("split_gate_evidence_merge.common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
             result = MODULE.merge(directory, coverage, noncoverage, **args)
         self.assertEqual(result["result"], "passed")
         output.write_text(json.dumps(result), encoding="utf-8")
@@ -102,7 +102,7 @@ class SplitGateEvidenceTest(unittest.TestCase):
         for overrides in ({"result": "failure"}, {"result": "skipped"}, {"environment": None}, {"content_digest": None}):
             with self.subTest(overrides=overrides), tempfile.TemporaryDirectory() as directory:
                 coverage, noncoverage = self.write_pair(Path(directory), intermediate("coverage", **overrides))
-                with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch.object(MODULE, "common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}), self.assertRaises(ValueError):
+                with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch("split_gate_evidence_merge.common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}), self.assertRaises(ValueError):
                     MODULE.merge(Path(directory), coverage, noncoverage, REPO, "123", "2", SOURCE, TESTED, VERSION, "success", "success")
 
     def test_rejects_identity_tree_environment_and_version_drift(self) -> None:
@@ -118,7 +118,7 @@ class SplitGateEvidenceTest(unittest.TestCase):
         for key, value in cases:
             with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
                 coverage, noncoverage = self.write_pair(Path(directory), intermediate("coverage", **{key: value}))
-                with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch.object(MODULE, "common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}), self.assertRaises(ValueError):
+                with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch("split_gate_evidence_merge.common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}), self.assertRaises(ValueError):
                     MODULE.merge(Path(directory), coverage, noncoverage, REPO, "123", "2", SOURCE, TESTED, VERSION, "success", "success")
 
     def test_final_is_compatible_with_existing_reuse_schema(self) -> None:
@@ -132,7 +132,7 @@ class SplitGateEvidenceTest(unittest.TestCase):
         noncoverage = {**NONCOVERAGE_ENVIRONMENT, "runner": "windows-latest"}
         with tempfile.TemporaryDirectory() as directory:
             coverage, noncoverage_path = self.write_pair(Path(directory), noncoverage=intermediate("noncoverage", environment=noncoverage))
-            with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch.object(MODULE, "common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
+            with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch("split_gate_evidence_merge.common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
                 result = MODULE.merge(Path(directory), coverage, noncoverage_path, REPO, "123", "2", SOURCE, TESTED, VERSION, "success", "success")
         self.assertEqual(result["runner_environments"]["noncoverage"]["runner"], "windows-latest")
 
@@ -160,7 +160,7 @@ class SplitGateEvidenceTest(unittest.TestCase):
                 "--repository", REPO, "--run-id", "123", "--run-attempt", "2",
                 "--source-sha", SOURCE, "--tested-sha", TESTED, "--version", VERSION,
             ]
-            with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "environment_identity", return_value=COVERAGE_ENVIRONMENT), patch.object(MODULE, "noncoverage_environment_identity", return_value=NONCOVERAGE_ENVIRONMENT), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch.object(MODULE, "common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
+            with patch.object(MODULE.EVIDENCE, "content_digest", return_value=DIGEST), patch.object(MODULE.EVIDENCE, "environment_identity", return_value=COVERAGE_ENVIRONMENT), patch("split_gate_evidence_identity.noncoverage_environment_identity", return_value=NONCOVERAGE_ENVIRONMENT), patch.object(MODULE.EVIDENCE, "command", return_value=TESTED), patch("split_gate_evidence_merge.common_environment_identity", return_value={"rustc": "rustc 1.97.1", "just": "just 1.40.0"}):
                 self.assertEqual(MODULE.main(["write", "--repo", str(root), "--gate", "coverage", *common, "--output", str(coverage)]), 0)
                 self.assertEqual(MODULE.main(["write", "--repo", str(root), "--gate", "noncoverage", *common, "--output", str(noncoverage)]), 0)
                 self.assertEqual(MODULE.main(["merge", "--repo", str(root), "--coverage", str(coverage), "--noncoverage", str(noncoverage), *common, "--coverage-result", "success", "--noncoverage-result", "success", "--output", str(output)]), 0)

@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+
+
+REQUIRED_MANUAL_ACCEPTANCE_EVIDENCE_CONTRACT = {
+    "text": [
+        {
+            "check": "text_drag_selection",
+            "operation_kind": "drag",
+            "state": "selection=active",
+            "action": "select_text",
+            "event": "text_selection_changed",
+        },
+        {
+            "check": "text_keyboard_copy",
+            "operation_kind": "keyboard",
+            "state": "clipboard=selected_text",
+            "action": "copy_selection",
+            "event": "clipboard_copy",
+        },
+        {
+            "check": "text_keyboard_paste",
+            "operation_kind": "keyboard",
+            "state": "idle",
+            "action": "none",
+            "event": "none",
+        },
+        {
+            "check": "text_zero_distance_drag_no_selection",
+            "operation_kind": "drag",
+            "state": "idle",
+            "action": "none",
+            "event": "none",
+        },
+    ],
+}
+REQUIRED_MANUAL_ACCEPTANCE_OBSERVATIONS = {
+    "text": [
+        "Drag creates a visible text selection highlight",
+        "Copy exports selected text",
+        "Zero-distance drag does not create a selection action, highlight, or copy payload",
+    ],
+    "checkbox": [
+        "row click toggles the checked mark and state together",
+        "row 0 and row 1 pointer clicks can leave both checkbox rows checked at the same time",
+        "keyboard activation toggles the checked mark and state together",
+        "second keyboard activation toggles the checked mark and state back off together",
+        "keyboard activation mutates the focused secondary row without changing the primary row",
+        "toggle and reset controls mutate checked state and rendered mark through the same public action path",
+        "focus renders a visible focus state",
+        "hover renders without repeatedly firing click events",
+        "hover does not increment action_count, emit checkbox_toggle, or mutate checked state",
+        "hover feedback follows the actual checkbox row under the pointer",
+        "disabled preset blocks focus and keyboard checked mutation while preserving the mark",
+        "disabled preset blocks pointer checked mutation while preserving the mark",
+        "Storybook runtime overlay does not draw clicked labels over core checkbox controls",
+        "checkbox control row keeps bottom padding inside the component frame",
+        "disabled clicked snapshot path does not bypass window interaction disabled blocking",
+        "disabled preset mutes checkbox control button labels instead of presenting enabled controls",
+        "disabled preset does not show enabled hover feedback",
+        "checked preset reports current checked state in preview and Inspector instead of idle/false state",
+        "disabled preset reports current disabled state in preview and Inspector instead of idle state",
+        "disabled focus and keyboard block preserve disabled=true state metadata",
+        "focus preset reports current focus state in preview and Inspector instead of idle/false state",
+        "state read preserves checked=true, disabled=true, and focused=true current public state metadata instead of replacing it with before/after history labels",
+        "initial snapshot keeps idle state visible and does not render a no-op before/after transition as operation history",
+        "focus preset keeps checkbox row labels visibly rendered",
+        "focus preset renders a focus ring on the active row only",
+        "Inspector settings rows label binary-choice mutations as option values instead of current state values",
+        "checkbox mark, row, and status spacing meet the modern binary-choice layout contract",
+        "checked glyph uses the core accent-foreground theme token through VisualPalette instead of a Storybook-only fixed literal",
+        "clicked snapshot keeps preview status and Inspector state/action/event consistent",
+    ],
+    "progress-bar": [
+        "preview click advances meter from 65% to 82%",
+        "meter advances from 65% to 82%",
+        "meter cycles back to 0% after max",
+        "indeterminate segment visibly moves on timed tick",
+    ],
+    "tooltip": [
+        "preview trigger opens the tooltip surface",
+        "hover opens the tooltip surface without repeated event spam",
+        "hover leave closes the tooltip surface without a click-like replacement event",
+        "focus opens the tooltip surface through the core focus path",
+        "window-level hover clear closes an open tooltip when the pointer leaves the window",
+        "hover bubble remains inside the preview component and visually covers the anchor center",
+    ],
+    "modal": [
+        "preview action changes the modal open/closed surface",
+        "Escape closes the modal through the core modal action",
+        "closed modal state removes backdrop/dialog/native/close surfaces from the preview",
+        "Escape after a closed modal is ignored without emitting another close event",
+        "focus operation enters the modal focus trap",
+    ],
+    "tree-view": [
+        "row click toggles or selects a tree item",
+        "keyboard selection updates the selected item",
+        "focus targets the tree row",
+        "hover targets the tree row without repeated event spam",
+        "context menu opens on a tree row",
+        "clicking after scroll keeps the visible tree offset instead of jumping to the top",
+    ],
+}

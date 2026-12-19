@@ -1,22 +1,25 @@
 use super::{
-    EguiTextCommandSurfaceCommandFamilyProjection, EguiTextCommandSurfaceFloatingPresentation,
-    EditorViewportProjectionLease,
-    EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceHostProjectionLease,
-    EguiTextCommandSurfacePresentation, EguiTextCommandSurfaceSearchPresentation,
-    KucInteractionActionClass, KucInteractionLocator, KucInteractionLocatorError,
-    KucInteractionSelector, KucOpaqueClickContinuation, KucOpaqueClickContinuationError,
-    KucOpaqueSearchTraceContinuation, KucOpaqueTextSelectionContinuation,
-    KucSearchTraceContinuationError, KucTextSelectionContinuationError,
-    SourceAddressProjectionLease, SourceAddressSubmissionPort, SourceAddressSubmissionPortError,
-    StatusDiagnosticsProjectionLease, TabStripCorrelation, TabStripGroupCapabilities,
-    TabStripGroupDescriptor, TabStripGroupTarget, TabStripProjection, TabStripProjectionLease,
-    TabStripProposal, TabStripProposalPort, TabStripProposalPortError, TabStripSurfaceCapabilities,
-    TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget, TabStripText,
-    TextCommandSurfaceStyle,
+    EditorViewportProjectionLease, EguiTextCommandSurfaceCommandFamilyProjection,
+    EguiTextCommandSurfaceFloatingPresentation, EguiTextCommandSurfaceHostProjectionEncoder,
+    EguiTextCommandSurfaceHostProjectionLease, EguiTextCommandSurfacePresentation,
+    EguiTextCommandSurfaceSearchPresentation, KucInteractionActionClass, KucInteractionLocator,
+    KucInteractionLocatorError, KucInteractionSelector, KucOpaqueClickContinuation,
+    KucOpaqueClickContinuationError, KucOpaqueSearchTraceContinuation,
+    KucOpaqueTextSelectionContinuation, KucSearchTraceContinuationError,
+    KucTextSelectionContinuationError, SourceAddressProjectionLease, SourceAddressSubmissionPort,
+    SourceAddressSubmissionPortError, StatusDiagnosticsProjectionLease, TabStripCorrelation,
+    TabStripGroupCapabilities, TabStripGroupDescriptor, TabStripGroupTarget, TabStripProjection,
+    TabStripProjectionLease, TabStripProposal, TabStripProposalPort, TabStripProposalPortError,
+    TabStripSurfaceCapabilities, TabStripTabCapabilities, TabStripTabDescriptor, TabStripTabTarget,
+    TabStripText, TextCommandSurfaceStyle,
 };
+
 use crate::egui::context_menu::{ContextMenuPresentation, ContextMenuPresentationItem};
+
 use crate::egui::text_surface::TextSurfaceAnnotationPaint;
+
 use crate::atom::TextArea;
+
 use crate::molecule::command_chrome::{
     CommandChromeAction, CommandChromeCapability, CommandChromeDisplayMode, CommandChromeDropdown,
     CommandChromeDropdownItem, CommandChromeDropdownTrigger, CommandChromeIcon,
@@ -24,19 +27,26 @@ use crate::molecule::command_chrome::{
     FloatingCommandToolbarVisibility, SearchControlCapabilities, SearchControlIcons,
     SearchControlStrings, SearchResultSummaryTemplate,
 };
+
 use crate::molecule::selection::ContextMenuItemKind;
+
 use crate::molecule::structured::source_address_strip::{
     SourceAddressPresentation, SourceAddressStrip, SourceAddressSubmission,
 };
+
 use crate::molecule::structured::{ReplaceMode, SearchOptions};
+
 use crate::molecule::{
     DiagnosticLocation, DiagnosticSeverity, DiagnosticsList, StatusBar, StatusBarDensity,
     StatusBarMode, StatusBarSegment,
 };
+
 use crate::render_model::{
     UiImageSurfaceFit, UiImageSurfaceProps, UiImageSurfaceTransform, UiStateId,
 };
+
 use crate::text_selection::UiTextSelectionRange;
+
 use crate::text_surface::{
     TextSurface, TextSurfaceAnnotation, TextSurfaceAnnotationStyle,
     TextSurfaceAutomaticGutterPresentation, TextSurfacePresentation, TextSurfaceProps,
@@ -44,21 +54,37 @@ use crate::text_surface::{
 };
 
 const WIDTH: f32 = 1280.0;
+
 const HEIGHT: f32 = 720.0;
+
 const RESIZED_WIDTH: f32 = 900.0;
+
 const RESIZED_HEIGHT: f32 = 520.0;
+
 const IME_PIXELS_PER_POINT: f32 = 1.25;
+
 const DIAGNOSTIC_LINE: u32 = 3;
+
 const DIAGNOSTIC_COLUMN: u32 = 12;
+
 const TAB_SOURCE_X: f32 = 42.0;
+
 const TAB_TARGET_X: f32 = 420.0;
+
 const TAB_Y: f32 = 18.0;
+
 const FIND_ADVANCE_COUNT: usize = 7;
+
 const SELECTION_ADVANCE_COUNT: usize = 5;
+
 const FIND_FIXTURE_QUERY: &str = "日本語";
+
 const NAVIGATION_INPUT_FIXTURE: &str = "入力 ⭐️";
+
 const GENERIC_SEARCH_MATCH_ROLE: &str = "generic-search-match";
+
 const GENERIC_SEARCH_CURRENT_ROLE: &str = "generic-search-current";
+
 const GENERIC_LANGUAGE_CHOICE_LABELS: [&str; 17] = [
     "text",
     "markdown",
@@ -78,6 +104,7 @@ const GENERIC_LANGUAGE_CHOICE_LABELS: [&str; 17] = [
     "css",
     "sql",
 ];
+
 const FIXTURE_TEXT: &str = "# Generic text surface
 
 日本語と ASCII mixed content
@@ -144,34 +171,6 @@ pub struct FullTextCommandSurfaceRawInputStage {
     input: egui::RawInput,
 }
 
-impl FullTextCommandSurfaceRawInputStage {
-    fn new(input: egui::RawInput) -> Self {
-        Self { input }
-    }
-
-    /// Adds this stage to a consumer-owned egui frame input.
-    pub fn apply_to(&self, input: &mut egui::RawInput) {
-        input.events.extend(self.input.events.iter().cloned());
-        input.screen_rect = self.input.screen_rect;
-        input.viewports.extend(self.input.viewports.clone());
-    }
-
-    /// Returns the number of events in this deterministic stage.
-    #[must_use]
-    pub fn event_count(&self) -> usize {
-        self.input.events.len()
-    }
-}
-
-impl std::fmt::Debug for FullTextCommandSurfaceRawInputStage {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("FullTextCommandSurfaceRawInputStage")
-            .field("event_count", &self.event_count())
-            .finish_non_exhaustive()
-    }
-}
-
 /// A KUC-owned one-shot continuation whose phase remains opaque to consumers.
 pub struct KucOpaqueMotionContinuation {
     state: KucOpaqueMotionContinuationState,
@@ -190,12 +189,5 @@ pub enum KucOpaqueMotionContinuationError {
     Click(KucOpaqueClickContinuationError),
 }
 
-impl std::fmt::Display for KucOpaqueMotionContinuationError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Selection(error) => write!(formatter, "selection continuation failed: {error}"),
-            Self::Search(error) => write!(formatter, "search continuation failed: {error}"),
-            Self::Click(error) => write!(formatter, "click continuation failed: {error}"),
-        }
-    }
-}
+#[path = "part1/command_full_input.rs"]
+mod command_full_input;

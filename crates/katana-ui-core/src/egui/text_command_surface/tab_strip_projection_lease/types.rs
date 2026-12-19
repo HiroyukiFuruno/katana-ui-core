@@ -1,28 +1,8 @@
 use crate::molecule::RgbaColor;
 
-/// An opaque capability target for one projected tab.
-#[derive(Clone, PartialEq, Eq)]
-pub struct TabStripTabTarget {
-    pub(crate) payload: Box<[u8]>,
-}
-
-/// An opaque capability target for one projected group.
-#[derive(Clone, PartialEq, Eq)]
-pub struct TabStripGroupTarget {
-    pub(crate) payload: Box<[u8]>,
-}
-
-/// An opaque host-issued swatch choice. It never carries a color value.
-#[derive(Clone, PartialEq, Eq)]
-pub struct TabStripSwatchTarget {
-    pub(crate) payload: Box<[u8]>,
-}
-
-/// Localized text retained by KUC for presentation only.
-#[derive(Clone, PartialEq, Eq)]
-pub struct TabStripText {
-    pub(crate) value: String,
-}
+#[path = "types/identifiers.rs"]
+mod identifiers;
+pub use identifiers::{TabStripGroupTarget, TabStripSwatchTarget, TabStripTabTarget, TabStripText};
 
 /// Localized presentation for one generic icon-only control.
 pub struct TabStripControlPresentation {
@@ -43,52 +23,12 @@ pub struct TabStripScrollPresentation {
     pub(crate) request_active_reveal: bool,
 }
 
-/// タブの挿入位置を決める方法。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TabStripDropPolicy {
-    #[default]
-    Region,
-    NearestGhostCenter,
-}
-
-/// Generic tab capabilities used by the renderer and route table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct TabStripTabCapabilities {
-    pub(crate) active: bool,
-    pub(crate) dirty: bool,
-    pub(crate) pinned: bool,
-    pub(crate) selectable: bool,
-    pub(crate) closeable: bool,
-    pub(crate) draggable: bool,
-    pub(crate) accepts_tab_drop: bool,
-    pub(crate) groupable: bool,
-    pub(crate) virtual_tab: bool,
-}
-
-/// Generic group capabilities used by the renderer and route table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct TabStripGroupCapabilities {
-    pub(crate) collapsed: bool,
-    pub(crate) collapsible: bool,
-    pub(crate) menu_available: bool,
-    pub(crate) renamable: bool,
-    pub(crate) recolorable: bool,
-    pub(crate) closeable: bool,
-    pub(crate) ungroupable: bool,
-    pub(crate) draggable: bool,
-    pub(crate) accepts_tab_drop: bool,
-}
-
-/// Root-level capabilities for generic tab-strip commands without target data.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct TabStripSurfaceCapabilities {
-    pub(crate) previous_available: bool,
-    pub(crate) next_available: bool,
-    pub(crate) overflow_available: bool,
-    pub(crate) restore_available: bool,
-    pub(crate) create_group_available: bool,
-    pub(crate) tab_drop_at_end_available: bool,
-}
+#[path = "types/capabilities.rs"]
+mod capabilities;
+pub use capabilities::{
+    TabStripDropPolicy, TabStripGroupCapabilities, TabStripSurfaceCapabilities,
+    TabStripTabCapabilities,
+};
 
 /// One host-issued group swatch. KUC maps it to a private visual palette.
 pub struct TabStripSwatchDescriptor {
@@ -175,23 +115,6 @@ pub struct TabStripGroupColorPresentation {
     pub(crate) member: RgbaColor,
 }
 
-impl TabStripGroupColorPresentation {
-    #[must_use]
-    pub const fn new(
-        marker: RgbaColor,
-        background: RgbaColor,
-        collapsed_background: RgbaColor,
-        member: RgbaColor,
-    ) -> Self {
-        Self {
-            marker,
-            background,
-            collapsed_background,
-            member,
-        }
-    }
-}
-
 /// Generic nested projected group descriptor.
 pub struct TabStripGroupDescriptor {
     pub(crate) target: TabStripGroupTarget,
@@ -242,3 +165,24 @@ pub struct TabStripProjectionLease {
     pub(crate) proposal_port:
         Option<super::super::tab_strip_proposal_port::TabStripProposalPortHandle>,
 }
+
+#[path = "types/tab_strip_group_color.rs"]
+mod tab_strip_group_color;
+
+#[path = "tab_capabilities.rs"]
+mod tab_capabilities;
+#[path = "targets.rs"]
+mod targets;
+
+#[path = "group_capabilities.rs"]
+mod group_capabilities;
+#[path = "menu_entries.rs"]
+mod menu_entries;
+
+#[path = "popup.rs"]
+mod popup;
+
+#[path = "descriptors.rs"]
+mod descriptors;
+#[path = "projection.rs"]
+mod projection;

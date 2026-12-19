@@ -53,7 +53,7 @@ class PublicationAdmissionTests(unittest.TestCase):
         self.assertNotIn("--name kuc-release-metadata-attestation", source)
         self.assertNotIn("scripts/release/metadata_pipeline.py verify-publication", source)
         self.assertIn("release evidence reuse unavailable; refusing post-merge test rerun.", source)
-        self.assertIn("verify-admission", (REPO / "scripts/release/trusted_metadata_admission.py").read_text(encoding="utf-8"))
+        self.assertIn("verify-admission", (REPO / "scripts/release/trusted_metadata_admission_verify_admission.py").read_text(encoding="utf-8"))
         self.assertIn('--attestation "${candidate_dir}/metadata-attestation.json"', source)
         self.assertLess(
             source.index("verify-reusable-release-evidence.py"),

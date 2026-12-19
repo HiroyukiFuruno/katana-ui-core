@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn builders_cover_optional_controls_capabilities_and_nested_routes() {
     let control =
@@ -101,8 +103,8 @@ fn builders_cover_optional_controls_capabilities_and_nested_routes() {
 #[test]
 fn group_popup_rename_policy_builder_selects_only_the_requested_policy() {
     let default = TabStripGroupPopupPresentation::new();
-    let configured = TabStripGroupPopupPresentation::new()
-        .rename_policy(TabStripRenamePolicy::OnChange);
+    let configured =
+        TabStripGroupPopupPresentation::new().rename_policy(TabStripRenamePolicy::OnChange);
 
     assert_eq!(TabStripRenamePolicy::OnSubmit, default.rename_policy);
     assert_eq!(TabStripRenamePolicy::OnChange, configured.rename_policy);
@@ -127,11 +129,13 @@ fn group_and_swatch_copy_preserve_payload_without_exposing_bytes() {
     let swatch_copy = swatch.copy_for_route();
     assert_eq!(group_copy.payload.as_ref(), group.payload.as_ref());
     assert_ne!(group_copy.payload.as_ptr(), group.payload.as_ptr());
-    assert!(swatch_copy
-        .payload
-        .iter()
-        .zip(swatch.payload.iter())
-        .all(|(copied, source)| copied == source));
+    assert!(
+        swatch_copy
+            .payload
+            .iter()
+            .zip(swatch.payload.iter())
+            .all(|(copied, source)| copied == source)
+    );
     assert_ne!(swatch_copy.payload.as_ptr(), swatch.payload.as_ptr());
 }
 

@@ -1,5 +1,4 @@
 use super::*;
-use crate::molecule::RgbaColor;
 
 #[test]
 fn nested_descriptors_and_opaque_choices_are_constructible() {

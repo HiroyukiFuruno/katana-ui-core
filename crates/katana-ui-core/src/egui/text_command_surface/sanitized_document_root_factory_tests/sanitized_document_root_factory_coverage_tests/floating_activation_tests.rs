@@ -1,35 +1,4 @@
 #[test]
-fn physical_floating_keyboard_activation_routes_only_to_floating_target_once() {
-    let top_calls = Rc::new(RefCell::new(0));
-    let floating_calls = Rc::new(RefCell::new(0));
-    let mut root = coverage_keyboard_floating_root(&top_calls, &floating_calls);
-    let context = egui::Context::default();
-    let (_, selected) = select_floating_surface(&context, &mut root);
-    assert!(
-        selected
-            .output
-            .floating
-            .as_ref()
-            .and_then(|value| value.record.as_ref())
-            .is_some()
-    );
-    assert_eq!(
-        selected
-            .command_events
-            .borrow()
-            .as_ref()
-            .map_or(0, Vec::len),
-        0,
-        "selection release must not activate floating command"
-    );
-
-    coverage_focus_floating_keyboard(&context, &mut root);
-
-    let activated = run_root_frame_events(&context, &mut root, vec![key_press(egui::Key::Enter)]).1;
-    coverage_assert_keyboard_activation(&activated, &floating_calls, &top_calls);
-}
-
-#[test]
 fn physical_floating_accesskit_snapshot_click_routes_one_opaque_target() {
     let calls = Rc::new(RefCell::new(0));
     let mut root = coverage_accesskit_floating_root(&calls);
@@ -71,82 +40,7 @@ fn physical_floating_accesskit_snapshot_click_routes_one_opaque_target() {
     );
 }
 
-fn coverage_keyboard_floating_root(
-    top_calls: &Rc<RefCell<usize>>,
-    floating_calls: &Rc<RefCell<usize>>,
-) -> super::SanitizedDocumentRoot {
-    use crate::egui::text_command_surface::{
-        SanitizedCommandGroup, SanitizedCommandItem, SanitizedCommandProjection,
-        SanitizedCommandTarget,
-    };
-    let mut input = command_input_with_callbacks(
-        1,
-        top_calls.clone(),
-        Rc::new(RefCell::new(0)),
-        false,
-        true,
-        true,
-        false,
-        false,
-    );
-    let floating_target =
-        SanitizedCommandTarget::from_opaque_bytes(b"floating-keyboard-target-secret".to_vec())
-            .with_unit_capability({
-                let calls = floating_calls.clone();
-                move || {
-                    *calls.borrow_mut() += 1;
-                    Ok::<(), ()>(())
-                }
-            });
-    input = input.with_floating_command_projection(SanitizedCommandProjection::new([
-        SanitizedCommandGroup::new(0, "浮遊操作 日本語 ⭐️").item(SanitizedCommandItem::new(
-            floating_target,
-            0,
-            "太字 日本語 ⭐️",
-        )),
-    ]));
-
-    SanitizedDocumentRootFactory::new()
-        .retain(input)
-        .expect("retain succeeds")
-}
-
 const COVERAGE_FLOATING_FOCUS_STEP_LIMIT: usize = 8;
-fn coverage_focus_floating_keyboard(
-    context: &egui::Context,
-    root: &mut super::SanitizedDocumentRoot,
-) {
-    let mut focused = None;
-    for _ in 0..COVERAGE_FLOATING_FOCUS_STEP_LIMIT {
-        let _ = run_root_frame_events(context, root, vec![key_press(egui::Key::Tab)]);
-        let candidate =
-            run_root_frame_events(context, root, vec![key_press(egui::Key::ArrowRight)]).1;
-        assert_eq!(
-            candidate
-                .command_events
-                .borrow()
-                .as_ref()
-                .map_or(0, Vec::len),
-            0,
-            "focus movement must not activate a command"
-        );
-        if candidate
-            .output
-            .floating
-            .as_ref()
-            .and_then(|value| value.record.as_ref())
-            .and_then(|value| value.toolbar.focused_action_id.as_ref())
-            .is_some()
-        {
-            focused = Some(candidate);
-            break;
-        }
-    }
-    assert!(
-        focused.is_some(),
-        "raw keyboard input must focus floating action"
-    );
-}
 
 fn coverage_assert_floating_debug(
     activated: &impl std::fmt::Debug,
@@ -242,46 +136,5 @@ fn coverage_floating_accesskit_node(
     node
 }
 
-fn coverage_assert_keyboard_activation(
-    activated: &super::SanitizedDocumentRootFrame,
-    floating_calls: &Rc<RefCell<usize>>,
-    top_calls: &Rc<RefCell<usize>>,
-) {
-    assert_eq!(activated.output.events().event_cardinality(), 0);
-    let command_event_count = activated
-        .command_events
-        .borrow()
-        .as_ref()
-        .map_or(0, Vec::len);
-    let floating_event_debug = activated
-        .output
-        .floating
-        .as_ref()
-        .map(|value| format!("{:?}", value.events));
-    assert_eq!(
-        command_event_count, 1,
-        "command_event_count={command_event_count} floating_events={floating_event_debug:?}"
-    );
-    let mut forwarder = RecordingForwarder {
-        calls: 0,
-        transport_debug: None,
-    };
-    let receipt = activated
-        .forward_events_once(&mut forwarder)
-        .expect("floating keyboard activation forwards");
-    assert_eq!(*floating_calls.borrow(), 1);
-    assert_eq!(*top_calls.borrow(), 0);
-    assert_eq!(forwarder.calls, 1);
-    assert_eq!(receipt.event_cardinality(), 1);
-    assert_eq!(
-        activated.forward_events_once(&mut forwarder),
-        Err(SanitizedDocumentRootEventForwardError::AlreadyConsumed)
-    );
-    assert_eq!(forwarder.calls, 1);
-    coverage_assert_floating_debug(
-        &activated,
-        &receipt,
-        &forwarder,
-        "floating-keyboard-target-secret",
-    );
-}
+#[path = "floating_activation_tests/keyboard_floating_coverage.rs"]
+mod keyboard_floating_coverage;

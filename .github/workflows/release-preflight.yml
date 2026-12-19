@@ -42,8 +42,9 @@ jobs:
           if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
             candidate="$(python3 scripts/release/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || candidate=full
             if [[ "$candidate" == release-metadata ]]; then
-              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py" || candidate=full
-              trusted="$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
+              base_scope="$(mktemp -d "$RUNNER_TEMP/kuc-base-scope.XXXXXXXX")"
+              git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$base_scope" || candidate=full
+              trusted="$(python3 -I "$base_scope/scripts/release/validation_scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" || trusted=full
               [[ "$trusted" == release-metadata ]] || candidate=full
               # 独立base admissionの成功をbounded waitで確認してからscopedを選ぶ。
               # 未完了・不一致・期限切れはfullへ戻し、scopedを先に走らせない。
@@ -242,11 +243,7 @@ jobs:
           toolchain: stable
           components: clippy, rustfmt
 
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: release-preflight-ubuntu-stable-all-features
-
+      # 計測は専用ボリュームを使うため、ホストの target を復元して空き容量を消費しない。
       - name: Install just
         uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
 
@@ -356,7 +353,7 @@ jobs:
         shell: bash
         env:
           PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
-          KUC_RESOURCE_ADMISSION_ATTEMPTS: ${{ runner.os == 'macOS' && '6' || '1' }}
+          KUC_RESOURCE_ADMISSION_ATTEMPTS: ${{ runner.os == 'macOS' && '30' || '1' }}
         run: |
           shell_path="$BASH"
           if [[ "$RUNNER_OS" == Windows ]]; then shell_path="$(cygpath -w "$shell_path")"; fi
@@ -425,8 +422,9 @@ jobs:
             documentation) python3 scripts/release/check-scoped-validation.py --documentation && python3 scripts/hooks/docs_scope.py validate --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
             automation) python3 scripts/release/check-scoped-validation.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" ;;
             release-metadata)
-              git show "$PR_BASE_SHA:scripts/release/validation_scope.py" > "$RUNNER_TEMP/kuc-base-scope.py"
-              test "$(python3 "$RUNNER_TEMP/kuc-base-scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" = release-metadata
+              base_scope="$(mktemp -d "$RUNNER_TEMP/kuc-base-scope.XXXXXXXX")"
+              git archive "$PR_BASE_SHA" scripts/release | tar -x -C "$base_scope"
+              test "$(python3 -I "$base_scope/scripts/release/validation_scope.py" --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" = release-metadata
               ;;
             *) exit 1 ;;
           esac

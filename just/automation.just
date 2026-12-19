@@ -4,6 +4,7 @@ ast-lint-install:
 
 # Run shared KatanA Rust syntax checks
 ast-lint:
+    python3 scripts/hooks/file_length.py --all
     python3 scripts/assert-storybook-ui-harness.py
     kal check
     python3 scripts/assert-runtime-macro-length.py
@@ -55,6 +56,7 @@ _test-ci-policy:
     python3 scripts/test_native_ime_contract_ci.py
     python3 scripts/test_assert_v070_recovery.py
     python3 scripts/test_release_validation_scope.py
+    python3 scripts/test_metadata_evidence.py
     python3 scripts/test_scoped_ci_contract.py
 
 # Backward-compatible alias for older local workflows

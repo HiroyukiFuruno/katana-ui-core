@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-19
+
+### Changed
+
+- Separate UI state, rendering, input handling and contract tests into smaller modules while preserving the public API.
+- Enforce the 200-line implementation limit on staged files, pull requests and release candidates.
+
 ## [0.8.4] - 2026-12-19
 
 ### Fixed
