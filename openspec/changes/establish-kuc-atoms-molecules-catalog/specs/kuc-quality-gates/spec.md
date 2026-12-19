@@ -41,7 +41,11 @@ KUC-specific guards MUST live in this repository and MUST NOT require adding KUC
 KUC MUST provide numeric layout/rendering contract coverage for required component presets.
 The regression MUST check meaningful layout and render-model output instead of only checking that a window opened.
 The regression MUST verify non-empty rendering commands, dedicated renderer coverage, layout bounds, theme application, operation differences, and readable Japanese/mixed/emoji text metrics.
-The regression MUST include numeric layout contracts for Storybook regions, Katana-style connected preset tab dimensions, zero-gap tab spacing, active tab accent markers, TreeView row alignment, scrollbar visibility, panel-local scroll viewport differences, selected component contract content, selected component detail bounds, and selected preview rendering changes after settings or action operations.
+
+#### Scenario: Panel metrics and operation feedback
+
+- **WHEN** the Storybook regression suite runs
+- **THEN** The regression MUST include numeric layout contracts for Storybook regions, Katana-style connected preset tab dimensions, zero-gap tab spacing, active tab accent markers, TreeView row alignment, scrollbar visibility, panel-local scroll viewport differences, selected component contract content, selected component detail bounds, and selected preview rendering changes after settings or action operations.
 Lowering thresholds to bypass failures MUST be treated as a gate failure.
 
 #### Scenario: numeric rendering contract runs

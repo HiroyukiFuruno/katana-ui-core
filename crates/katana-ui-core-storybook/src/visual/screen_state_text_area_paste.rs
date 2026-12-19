@@ -1,4 +1,5 @@
 use super::screen_state::StorybookScreenState;
+use unicode_segmentation::UnicodeSegmentation;
 
 impl StorybookScreenState {
     pub(in crate::visual) fn register_text_area_paste_for(
@@ -39,7 +40,7 @@ impl StorybookScreenState {
         let runtime = self.text_area_runtime_mut_for(instance);
         runtime.value = value.to_string();
         runtime.uses_live_value = true;
-        runtime.caret = value.chars().count();
+        runtime.caret = value.len();
         runtime.selection_start = runtime.caret;
         runtime.selection_end = runtime.caret;
     }
@@ -60,6 +61,15 @@ impl StorybookScreenState {
         end: usize,
     ) {
         let runtime = self.text_area_runtime_mut_for(instance);
+        /* WHY: 画面操作の書記素位置をここで一度だけ TextArea のバイト位置へ変換する。 */
+        let offset = |index| {
+            runtime
+                .value
+                .grapheme_indices(true)
+                .nth(index)
+                .map_or(runtime.value.len(), |(byte, _)| byte)
+        };
+        let [start, end] = [start, end].map(offset);
         runtime.caret = end;
         runtime.selection_start = start;
         runtime.selection_end = end;

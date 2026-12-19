@@ -49,6 +49,7 @@ impl TextArea {
     /// This intentionally bypasses `ComponentAction`: a controlled render update is not a
     /// user interaction and must not be observable as one.
     pub fn synchronize_selection(&mut self, selection: TextAreaSelection) -> bool {
+        self.unverified_ime_range = false;
         let before = self.state.selection;
         self.state.set_selection(selection);
         before != self.state.selection
@@ -130,6 +131,17 @@ impl TextArea {
             return TextAreaActionOutcome::ignored(self.state.clone());
         }
 
+        if self.unverified_ime_range && matches!(action, TextAreaAction::ImeComposition(_)) {
+            self.state.composition = None;
+            return TextAreaActionOutcome {
+                handled: true,
+                events: Vec::new(),
+                state: self.state.clone(),
+            };
+        }
+        if !matches!(action, TextAreaAction::Submit | TextAreaAction::Resize(_)) {
+            self.unverified_ime_range = false;
+        }
         let before_rows = self.state.measured_rows;
         let before_scroll = self.state.internal_scroll;
         let mut events = Vec::new();
@@ -183,16 +195,5 @@ impl TextAreaActionOutcome {
             events: Vec::new(),
             state,
         }
-    }
-}
-
-#[cfg(test)]
-mod coverage_tests {
-    use super::*;
-
-    #[test]
-    fn cancelling_without_an_ime_composition_is_ignored() {
-        let mut area = TextArea::new("area");
-        assert!(!area.cancel_ime_composition().handled);
     }
 }

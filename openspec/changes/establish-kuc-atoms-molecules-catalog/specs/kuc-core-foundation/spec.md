@@ -18,7 +18,11 @@ The default theme MUST use Katana accent colors.
 Font configuration MUST use abstract font roles such as proportional and monospace, rather than OS-specific paths in core.
 The external entry point MUST be a KUC facade that owns the active `ThemeSnapshot`, style sheet, global UI state, and default font role.
 The facade MUST allow replacing theme and style sheet without rebuilding component-local state.
-Global UI state MUST be limited to cross-component concerns such as focus target, active overlay, and modal stack; component-local state MUST remain owned by each component instance.
+
+#### Scenario: State ownership during external updates
+
+- **WHEN** a consumer updates one component through the facade
+- **THEN** Global UI state MUST be limited to cross-component concerns such as focus target, active overlay, and modal stack; component-local state MUST remain owned by each component instance.
 When a consumer needs app-level control such as loading, saving, or remote data completion, KUC MUST expose a short-lived state handle API that reads component state by snapshot and writes it back through `set` or `update`.
 The handle MUST NOT require moving component-local state into the facade global state.
 

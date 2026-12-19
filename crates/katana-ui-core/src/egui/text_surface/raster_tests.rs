@@ -1,16 +1,15 @@
 use super::*;
 use crate::atom::{TextArea, TextAreaAction, TextAreaCompositionPhase};
-use crate::component::ComponentAction;
-use crate::interaction::UiAction;
 use crate::text_surface::{TextSurface, TextSurfaceAction, TextSurfaceProps, TextSurfaceViewport};
 
 const TEST_VIEWPORT_HEIGHT: u32 = 20;
 
 fn composing_surface(value: &str, start: usize, end: usize) -> TextSurface {
-    let mut text_area = TextArea::new("test").value(value);
-    let target = text_area.state_id().clone();
-    let selection = text_area.apply_action(&UiAction::cursor_selection(target, end, start, end));
-    assert!(selection.handled);
+    /* WHY: 通常の入力では作れない不正なバイト境界も復元時の描画で検査する。 */
+    let mut saved = serde_json::to_value(TextArea::new("test").value(value)).unwrap();
+    saved["state"]["selection"] = serde_json::json!({ "start": start, "end": end });
+    saved["state"]["caret"] = serde_json::json!(end);
+    let text_area = serde_json::from_value(saved).unwrap();
     let mut surface = TextSurface::new(TextSurfaceProps::new(
         text_area,
         Vec::new(),

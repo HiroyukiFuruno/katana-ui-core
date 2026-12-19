@@ -8,7 +8,7 @@ impl TabStripRetainedState {
         &mut self,
         tab_target: Option<TabStripTabTarget>,
         group_target: Option<super::super::TabStripGroupTarget>,
-        had_rename_editor: bool,
+        refresh_editor: bool,
     ) {
         if let Some(target) = tab_target {
             match tab_path_for_target(&self.projection, &target) {
@@ -20,22 +20,23 @@ impl TabStripRetainedState {
                 None => self.overlay = TabStripOverlayState::Closed,
             }
         } else if let Some(target) = group_target {
-            self.rebind_group_popup(&target, had_rename_editor);
+            self.rebind_group_popup(&target, refresh_editor);
         }
     }
 
     fn rebind_group_popup(
         &mut self,
         target: &super::super::TabStripGroupTarget,
-        had_rename_editor: bool,
+        refresh_editor: bool,
     ) {
         let Some(path) = group_path_for_target(&self.projection, target) else {
             self.overlay = TabStripOverlayState::Closed;
             return;
         };
-        let rename_presentation = had_rename_editor
+        let rename_presentation = refresh_editor
             .then(|| group_for_path(&self.projection, &path))
             .flatten()
+            .filter(|group| group.capabilities.renamable)
             .and_then(|group| {
                 group.popup.as_ref().and_then(|popup| {
                     popup
@@ -44,7 +45,7 @@ impl TabStripRetainedState {
                         .map(|placeholder| (group.label.value.clone(), placeholder.value.clone()))
                 })
             });
-        if had_rename_editor && rename_presentation.is_none() {
+        if refresh_editor && rename_presentation.is_none() {
             self.overlay = TabStripOverlayState::Closed;
             return;
         }

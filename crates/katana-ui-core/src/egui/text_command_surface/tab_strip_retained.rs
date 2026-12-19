@@ -56,145 +56,16 @@ use constants::{
     TRAILING_CONTROL_WIDTH_PX,
 };
 
-#[derive(Clone)]
-enum TabStripOverlayState {
-    Closed,
-    TabMenu {
-        path: String,
-        anchor: egui::Pos2,
-        submenu_path: Vec<usize>,
-    },
-    GroupPopup {
-        path: String,
-        anchor: egui::Pos2,
-        submenu_path: Vec<usize>,
-        rename: Option<Box<TabStripRenameDraft>>,
-    },
-}
-
-#[derive(Clone)]
-struct TabStripRenameDraft {
-    surface: TextSurface,
-    initial: String,
-    requested_start: bool,
-}
-
-impl TabStripRenameDraft {
-    fn new(initial: &str, placeholder: &str) -> Self {
-        let text_area = TextArea::new("kuc.overlay.single-line-input")
-            .stable_state_id("kuc.overlay.single-line-input")
-            .value(initial)
-            .placeholder(placeholder)
-            .min_rows(1)
-            .max_rows(1)
-            .auto_grow(false)
-            .wrap_policy(TextAreaWrapPolicy::None)
-            .submit_key(TextAreaSubmitKey::Enter)
-            .newline_key(TextAreaNewlineKey::Disabled)
-            .ime_enabled(true);
-        let mut props = TextSurfaceProps::new(
-            text_area,
-            Vec::new(),
-            TextSurfaceViewport::new(
-                0,
-                0,
-                (OVERLAY_WIDTH_PX - OVERLAY_PADDING_PX * 2.0) as u32,
-                OVERLAY_ROW_HEIGHT_PX as u32,
-            ),
-        );
-        props.accessibility_label = placeholder.to_owned();
-        props.focus_request = Some(TextSurfaceFocusRequest::new(
-            TextSurfaceFocusRequestToken::new("kuc.overlay.single-line-input.focus"),
-            true,
-        ));
-        let mut surface = TextSurface::new(props);
-        let _ = surface.apply_action(TextSurfaceAction::SetFocus(true));
-        Self {
-            surface,
-            initial: initial.to_owned(),
-            requested_start: false,
-        }
-    }
-
-    fn value(&self) -> &str {
-        &self.surface.state().text_area.value
-    }
-
-    fn changed(&self) -> bool {
-        self.value() != self.initial
-    }
-}
-
-struct TabStripPendingRenameStart {
-    target: TabStripGroupTarget,
-    correlation: tab_strip_projection_lease::TabStripCorrelation,
-    port: TabStripProposalPortHandle,
-    commit: pass_commit::TabStripPassCommit,
-}
-
-struct TabStripPendingRenameChanges {
-    target: TabStripGroupTarget,
-    correlation: tab_strip_projection_lease::TabStripCorrelation,
-    port: TabStripProposalPortHandle,
-    commit: pass_commit::TabStripPassCommit,
-    names: Vec<TabStripText>,
-    before: Option<TabStripOverlayState>,
-}
-
-struct TabStripPendingProposalBatch {
-    correlation: tab_strip_projection_lease::TabStripCorrelation,
-    port: TabStripProposalPortHandle,
-    commit: pass_commit::TabStripPassCommit,
-    operations: Vec<TabStripProposalOperation>,
-}
-
-struct TabStripIconControl<'a> {
-    icon: TabStripIcon,
-    presentation: &'a super::tab_strip_projection_lease::TabStripControlPresentation,
-    enabled: bool,
-    path: &'a str,
-}
-
-struct TabStripDragState {
-    source: TabStripTabTarget,
-    origin: Option<drag_origin::TabStripDragOrigin>,
-    label: TabStripText,
-    pointer: egui::Pos2,
-    center_offset_x: f32,
-    ghost_width: f32,
-}
-
-struct TabStripGroupDragState {
-    source: TabStripGroupTarget,
-    label: TabStripText,
-    pointer: egui::Pos2,
-}
-
-struct TabStripResolvedGroupDrop {
-    destination: super::tab_strip_proposal_port::TabStripGroupPlacement,
-    indicator: egui::Rect,
-}
-
-enum TabStripDropCandidateKind {
-    Tab(TabStripTabTarget),
-    Group(TabStripGroupTarget),
-}
-
-struct TabStripDropCandidate {
-    bounds: egui::Rect,
-    kind: TabStripDropCandidateKind,
-}
-
-struct TabStripResolvedDrop {
-    destination: TabStripTabPlacement,
-    indicator: egui::Rect,
-}
-
-struct TabStripTrailingControl<'a> {
-    tab: &'a TabStripTabDescriptor,
-    presentation: &'a super::tab_strip_projection_lease::TabStripControlPresentation,
-    path: String,
-}
+mod drag_state;
+mod popup_state;
+use drag_state::{
+    TabStripDragState, TabStripDropCandidate, TabStripDropCandidateKind, TabStripGroupDragState,
+    TabStripIconControl, TabStripResolvedDrop, TabStripResolvedGroupDrop, TabStripTrailingControl,
+};
+use popup_state::{
+    TabStripOverlayState, TabStripPendingProposalBatch, TabStripPendingRenameChanges,
+    TabStripPendingRenameStart, TabStripRenameDraft,
+};
 
 pub(crate) struct TabStripRetainedState {
     projection: TabStripProjection,

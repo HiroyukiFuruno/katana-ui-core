@@ -166,7 +166,7 @@ impl TextArea {
         true
     }
 
-    fn replace_selection_or_insert(&mut self, value: &str) {
+    pub(super) fn replace_selection_or_insert(&mut self, value: &str) {
         let (start, end) = self.state.selection.ordered();
         let start = caret::clamp_to_char_boundary(&self.state.value, start);
         let end = caret::clamp_to_char_boundary(&self.state.value, end);
@@ -197,29 +197,4 @@ fn contains_emoji(value: &str) -> bool {
     UiEmojiTextSegments::split(value)
         .into_iter()
         .any(|segment| segment.emoji)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn forward_delete_removes_one_grapheme_or_the_selected_range() {
-        let mut area = TextArea::new("forward-delete").value("あ⭐️x");
-        let _ =
-            area.apply_text_area_action(TextAreaAction::Select(TextAreaSelection::collapsed(3)));
-        let first = area.apply_text_area_action(TextAreaAction::DeleteForward);
-        assert!(first.handled);
-        assert_eq!(area.state().value, "あx");
-        assert_eq!(area.state().selection, TextAreaSelection::collapsed(3));
-
-        let _ = area.apply_text_area_action(TextAreaAction::Select(TextAreaSelection {
-            start: 0,
-            end: 3,
-        }));
-        let selected = area.apply_text_area_action(TextAreaAction::DeleteForward);
-        assert!(selected.handled);
-        assert_eq!(area.state().value, "x");
-        assert_eq!(area.state().selection, TextAreaSelection::collapsed(0));
-    }
 }

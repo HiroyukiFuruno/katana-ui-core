@@ -3,6 +3,7 @@ use super::caret;
 use super::{TextAreaCompositionState, TextAreaOptions};
 use crate::render_model::{UiInteractionState, UiNodeKind, UiStateId};
 use serde::{Deserialize, Serialize};
+use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextAreaSelection {
@@ -93,6 +94,31 @@ impl TextAreaState {
     pub(super) fn set_caret(&mut self, caret: usize) {
         self.caret = caret::clamp_to_char_boundary(&self.value, caret);
         self.selection = TextAreaSelection::collapsed(self.caret);
+    }
+
+    pub(super) fn set_grapheme_selection(
+        &mut self,
+        cursor: usize,
+        start: usize,
+        end: usize,
+    ) -> bool {
+        /* WHY: 共通操作の書記素位置を編集用のUTF-8バイト位置に変換する。 */
+        let len = self.value.len();
+        let offset = |index| {
+            self.value
+                .grapheme_indices(true)
+                .map(|(i, _)| i)
+                .chain(std::iter::once(len))
+                .nth(index)
+        };
+        let [caret, start, end] = [cursor, start, end].map(offset);
+        self.caret = caret.unwrap_or(len);
+        self.selection = TextAreaSelection {
+            start: start.unwrap_or(len),
+            end: end.unwrap_or(len),
+        };
+        /* WHY: 末尾の書記素位置は有効だが、範囲外を丸めた位置では変換を始めない。 */
+        caret.is_some() && start.is_some() && end.is_some()
     }
 
     pub(super) fn set_selection(&mut self, selection: TextAreaSelection) {
