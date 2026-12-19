@@ -31,6 +31,12 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check implementation file lengths
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 scripts/hooks/test_file_length.py
+          python3 scripts/hooks/file_length.py --base "$PR_BASE_SHA"
       - id: classify
         shell: bash
         env:
@@ -115,7 +121,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
       - name: Configure Git Bash
@@ -149,10 +155,10 @@ jobs:
       KUC_RESOURCE_ADMISSION_ATTEMPTS: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-      - uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+      - uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
       - run: just check-types
       - run: python3 scripts/maintenance/cargo_guard.py try-run -- bash scripts/maintenance/run-resource-command.sh . 1 cargo build --release -p katana-ui-core -p katana-ui-core-native-ime-evidence --features katana-ui-core/native-ime-evidence --locked
 
@@ -187,7 +193,7 @@ jobs:
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} scripts/release/assert-full-gate-admission.py
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy, rustfmt, llvm-tools-preview
@@ -210,7 +216,7 @@ jobs:
 
       - name: Install cargo-llvm-cov
         if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'ubuntu-24.04'
-        uses: taiki-e/install-action@f9ee2b3488b5862cca1caf86effaa61f55953001 # cargo-llvm-cov
+        uses: taiki-e/install-action@23557c57f46482e50a1fa6724cd4a31a2d58ed15 # cargo-llvm-cov
 
       - name: Install headless display
         if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'ubuntu-24.04'
@@ -230,7 +236,7 @@ jobs:
 
       - name: Install just
         if: steps.reuse.outputs.reuse != 'true' && matrix.os != 'windows-latest'
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
 
       - name: Install just on Windows
         if: steps.reuse.outputs.reuse != 'true' && matrix.os == 'windows-latest'
@@ -310,7 +316,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Install just for scoped contracts
         if: needs.validation-scope.outputs.scope == 'automation'
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
       - name: Recheck scoped source and validation contract
         shell: bash
         env:

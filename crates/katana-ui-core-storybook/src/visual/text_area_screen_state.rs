@@ -45,9 +45,9 @@ impl Default for TextAreaRuntimeState {
             scroll_x_offset: 0,
             resize_width_delta: 0,
             resize_height_delta: 0,
-            caret: DEFAULT_TEXT_AREA_VALUE.chars().count(),
-            selection_start: DEFAULT_TEXT_AREA_VALUE.chars().count(),
-            selection_end: DEFAULT_TEXT_AREA_VALUE.chars().count(),
+            caret: DEFAULT_TEXT_AREA_VALUE.len(),
+            selection_start: DEFAULT_TEXT_AREA_VALUE.len(),
+            selection_end: DEFAULT_TEXT_AREA_VALUE.len(),
         }
     }
 }

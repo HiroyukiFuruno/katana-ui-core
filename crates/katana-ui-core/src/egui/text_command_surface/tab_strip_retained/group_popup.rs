@@ -52,6 +52,15 @@ impl TabStripRetainedState {
             });
         shown.inner
     }
+    fn can_batch_rename(&self, on_change: bool, has_names: bool) -> bool {
+        on_change
+            && has_names
+            && self
+                .port
+                .as_ref()
+                .is_some_and(super::TabStripProposalPortHandle::accepts_proposal_batches)
+    }
+
     fn render_group_popup_area(
         &mut self,
         popup_ui: &mut egui::Ui,
@@ -74,12 +83,7 @@ impl TabStripRetainedState {
             on_change,
             &mut operations,
         )?;
-        let can_batch_same_pass = on_change
-            && !rename_submissions.is_empty()
-            && self
-                .port
-                .as_ref()
-                .is_some_and(super::TabStripProposalPortHandle::accepts_proposal_batches);
+        let can_batch_same_pass = self.can_batch_rename(on_change, !rename_submissions.is_empty());
         let (swatch_activated, batch_swatches) = self.render_popup_swatches(
             popup_ui,
             path,
@@ -90,6 +94,12 @@ impl TabStripRetainedState {
             can_batch_same_pass,
             &mut operations,
         )?;
+        /* WHY: 色と改名の一括送信後は次の投影でホストの確定名を採用する。 */
+        if !rename_submissions.is_empty()
+            && let Some(draft) = &mut rename
+        {
+            draft.batch_submitted = can_batch_same_pass && !batch_swatches.is_empty();
+        }
         self.schedule_popup_changes(
             popup_ui,
             path,

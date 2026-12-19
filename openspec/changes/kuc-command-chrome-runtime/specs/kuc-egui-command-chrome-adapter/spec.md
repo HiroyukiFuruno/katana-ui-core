@@ -45,7 +45,12 @@ assert typed events without fixed waits, label parsing, or host callback mocks.
 The adapter SHALL retain query and replace `TextSurface` state by the generic
 search-strip state id and SHALL synchronize controlled values without emitting a
 user event. It SHALL use shared TextSurface raster, IME, selection, and
-AccessKit behavior. While query owns focus, Enter and ArrowDown SHALL emit next
+AccessKit behavior.
+
+#### Scenario: Navigation does not edit text
+
+- **WHEN** a navigation key reaches the query field
+- **THEN** While query owns focus, Enter and ArrowDown SHALL emit next
 navigation; Shift+Enter and ArrowUp SHALL emit previous navigation; Escape
 SHALL emit close. These keys SHALL not move the query selection or activate a
 toolbar action. The adapter SHALL not execute search or replacement.

@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-19
+
+### Fixed
+
+- Preserve an active group name, selection and pending rename when the host projects the same editor again. Invalidate stale edits on replacement and respect the host label after a combined rename and color change.
+- Keep Unicode selection ranges valid during editing and clear invalid IME composition ranges.
+
+### Changed
+
+- Refresh transitive dependencies and use katana-ast-lint 0.6.0 for development checks.
+
 ## [0.8.3] - 2026-12-16
 
 ### Fixed

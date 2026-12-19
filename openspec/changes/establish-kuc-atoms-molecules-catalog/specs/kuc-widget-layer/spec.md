@@ -71,7 +71,11 @@ KUC atoms MUST cover primitive building blocks such as Text, Icon, Button, Input
 Atom contracts MUST explicitly define options, actions, events, state, presets, tests, numeric layout/rendering contracts, preview behavior, settings behavior, and Storybook pages.
 Passive atoms MUST explicitly state that actions or events are `none`; absence of a row MUST block completion.
 
-Button, TextButton, and SvgButton MUST be separate component contracts.
+
+#### Scenario: Button variants and row toggles
+
+- **WHEN** a consumer chooses a button or switch
+- **THEN** Button, TextButton, and SvgButton MUST be separate component contracts.
 SvgButton MUST render as icon-only and MUST require an accessibility label.
 Switch MUST provide a label + switch row component and MUST support whole-row click when enabled.
 

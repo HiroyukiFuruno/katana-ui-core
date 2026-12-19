@@ -1,4 +1,5 @@
 use super::screen_state::StorybookScreenState;
+use katana_ui_core::atom::TextAreaSelection;
 use katana_ui_core::component::ComponentAction;
 use katana_ui_core::interaction::UiAction;
 use katana_ui_core::widget::atoms::{TextArea, TextAreaAction, TextAreaActionOutcome};
@@ -46,16 +47,8 @@ impl StorybookScreenState {
             .readonly(runtime.readonly())
             .disabled(runtime.disabled());
         let state_id = text_area.state_id().clone();
-        let (_, selection_start, selection_end) = runtime.selection();
-        let selection = text_area.apply_action(&UiAction::cursor_selection(
-            state_id.clone(),
-            selection_end,
-            selection_start,
-            selection_end,
-        ));
-        if !selection.handled {
-            return None;
-        }
+        let (_, start, end) = runtime.selection();
+        text_area.synchronize_selection(TextAreaSelection { start, end });
         let result = text_area.apply_action(&UiAction::paste_text(state_id, text));
         result.handled.then_some(result.after)
     }
@@ -76,6 +69,8 @@ impl StorybookScreenState {
             .horizontal_scroll_enabled(runtime.horizontal_scroll_enabled())
             .vertical_scrollbar_visible(runtime.vertical_scrollbar_visible())
             .horizontal_scrollbar_visible(runtime.horizontal_scrollbar_visible());
+        let (_, start, end) = runtime.selection();
+        text_area.synchronize_selection(TextAreaSelection { start, end });
         text_area.apply_text_area_action(action)
     }
 }

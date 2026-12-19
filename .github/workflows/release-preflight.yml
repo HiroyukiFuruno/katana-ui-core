@@ -110,7 +110,7 @@ jobs:
         run: python3 scripts/release/assert-full-gate-admission.py
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy, rustfmt
@@ -121,7 +121,7 @@ jobs:
           shared-key: release-preflight-ubuntu-stable-all-features
 
       - name: Install just
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
 
       - name: Check release evidence fixtures before the full gate
         run: python3 scripts/test_receipt_refresh_subprocess.py
@@ -237,7 +237,7 @@ jobs:
         run: python3 scripts/release/assert-full-gate-admission.py
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy, rustfmt
@@ -248,13 +248,13 @@ jobs:
           shared-key: release-preflight-ubuntu-stable-all-features
 
       - name: Install just
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
 
       - name: Install ast-lint
         run: just ast-lint-install
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@f9ee2b3488b5862cca1caf86effaa61f55953001 # cargo-llvm-cov
+        uses: taiki-e/install-action@23557c57f46482e50a1fa6724cd4a31a2d58ed15 # cargo-llvm-cov
 
       - name: Install headless display and ffmpeg
         run: bash scripts/ci/install-headless-display.sh --with-ffmpeg
@@ -349,7 +349,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: bash scripts/ci/install-headless-display.sh
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
       - name: Build release native producer and verifier
@@ -408,7 +408,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Install just for scoped contracts
         if: needs.validation-scope.outputs.scope == 'automation'
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
       - name: Recheck scoped source, trusted prior CI, and local contracts
         shell: bash
         env:
@@ -432,7 +432,7 @@ jobs:
           esac
       - name: Install Rust for release metadata attestation
         if: needs.validation-scope.outputs.scope == 'release-metadata'
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
       - name: Verify metadata release candidate and write attestation
@@ -627,13 +627,13 @@ jobs:
 
       - name: Install Rust for final evidence merge
         if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
       - name: Install just for final evidence merge
         if: success() && needs.full-preflight.result == 'success' && needs.strict-coverage.result == 'success' && startsWith(github.head_ref, 'release/v')
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
 
       - name: Merge source-bound release evidence
         id: merge_release_evidence

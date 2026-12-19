@@ -133,7 +133,7 @@ jobs:
         run: bash scripts/ci/install-headless-display.sh
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy
@@ -223,7 +223,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Install just for scoped contracts
         if: needs.validation-scope.outputs.scope == 'automation'
-        uses: taiki-e/install-action@53aaa72a1fed2d5b9189d6d54c38e29bf9be2ab9 # just
+        uses: taiki-e/install-action@09c9a90413186d3ef2b34fb38ffaf131655e6d2a # just
       - name: Recheck scoped source and validation contract
         shell: bash
         env:

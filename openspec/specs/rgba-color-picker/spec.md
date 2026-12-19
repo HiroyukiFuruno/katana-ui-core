@@ -1,7 +1,8 @@
 # rgba-color-picker Specification
 
 ## Purpose
-TBD - created by archiving change 22-rgba-color-picker. Update Purpose after archive.
+利用者が色ボタンから RGBA と合成方法を編集し、変更した色をプレビューとアプリケーションの両方で即座に確認できるようにする。
+
 ## Requirements
 ### Requirement: Katana-style RGBA ColorPicker
 

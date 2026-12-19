@@ -61,3 +61,13 @@ KUC release 後、KDV Issue #48 の既存 consumer worktree で `katana-ui-core 
 - [artifact plan が domain API を漏らす] → public foreign-consumer compile test と AST guard で KLE/KatanA型、RawInput construction、renderer callback、payload accessor を拒否する。
 - [session が外部効果まで保存する] → navigation / replace の receipt は保存しても、result / document state を session state に入れない regression を追加する。
 - [公開後の下流受入が失敗する] → KUC #35/#37 は close せず、失敗した exact artifact、score、boundary evidence を Issue に記録して KUC側の修正へ戻る。
+
+## 過去の仕様の適用範囲
+
+### consumer-defined-full-editor-artifact-plan
+
+> この spec は過去の release line の契約記録を保持する履歴であり、現行 v0.5.0 のrelease gateではない。現行の汎用artifact contractはKUC公開APIとregistry-only自動consumerで検証する。
+
+### registry-raster-host-consumer-acceptance
+
+> この spec は過去の release line の受入記録を保持する履歴であり、現行 v0.5.0 のrelease gateではない。現行要件ではregistry-only自動consumerのKUC契約として解釈し、外部repositoryの採用・Issue closeを完了条件にしない。

@@ -62,7 +62,11 @@ The tree MUST group entries by atomic design category and nested component categ
 The tree MUST include atoms, molecules, and Storybook-internal sections.
 Selecting a TreeView item MUST update preview, settings, state summary, event history, and action history context.
 The central content MUST focus on the selected component detail and MUST NOT render an all-components card grid on every page.
-The navigation TreeView MUST expose settings for vertical line visibility/style/width, directory and file icons, font role, theme, empty-area context menu, default open state, and directory toggle trigger area.
+
+#### Scenario: Tree configuration and alignment
+
+- **WHEN** the navigation tree is displayed
+- **THEN** The navigation TreeView MUST expose settings for vertical line visibility/style/width, directory and file icons, font role, theme, empty-area context menu, default open state, and directory toggle trigger area.
 The navigation TreeView MUST support category open/close state, selected-row rendering, and aligned disclosure icon, file/folder icon, and row text within the same row box.
 
 #### Scenario: component list is displayed
@@ -92,7 +96,11 @@ Settings MUST allow option values to be changed on screen and reflected in previ
 Every component page MUST also expose state summary, event history, action history, and requirement status.
 Every component page MUST show a readable component contract for option, action, event, state, preset, preview, settings, test, and visual coverage.
 Placeholder text-only pages MUST fail the Storybook gate.
-Storybook MUST NOT treat a visual-only drawing as a completed widget page.
+
+#### Scenario: Interactions update the selected preview
+
+- **WHEN** a component is presented for interactive review
+- **THEN** Storybook MUST NOT treat a visual-only drawing as a completed widget page.
 When a widget is drawn as an interactive control, the rendered hit target MUST be clickable in the Storybook window and MUST update action, event, state, and rendering evidence.
 Changing settings MUST update typed options, component state, Inspector rows, and the selected preview body.
 Changing only labels, chips, or log text without a preview-body rendering change MUST NOT count as interaction evidence.
@@ -134,7 +142,11 @@ Every component page MUST provide multiple presets where meaningful.
 Preset switching MUST use KUC Tabs.
 Preset switching MUST update preview, settings initial values, state summary, and current preset display in the action and event history.
 Preset tabs MUST have measured width, height, gap, and active-state indicator values so numeric rendering contracts can detect degraded tab styling.
-Preset tabs MUST follow the Katana app tab direction: no visual gaps, equal active/inactive height, and a selected bottom-edge accent.
+
+#### Scenario: Active preset appearance
+
+- **WHEN** the active preset changes
+- **THEN** Preset tabs MUST follow the Katana app tab direction: no visual gaps, equal active/inactive height, and a selected bottom-edge accent.
 The active preset tab MUST NOT grow larger than inactive tabs and MUST NOT look like an isolated button in a button row.
 Preset state MUST be index-based so every visible tab can become selected.
 The selected tab highlight MUST be shown on the bottom edge.
