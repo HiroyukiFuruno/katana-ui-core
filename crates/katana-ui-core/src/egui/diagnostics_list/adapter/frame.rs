@@ -23,13 +23,11 @@ pub(super) struct DiagnosticsFrame {
 impl DiagnosticsFrame {
     pub fn new(ui: &mut egui::Ui, snapshot: &DiagnosticsListRenderSnapshot) -> Self {
         let style = DiagnosticsListStyle::standard();
-        let scope_height = if snapshot.scopes.is_empty() {
-            0.0
-        } else {
-            style.scope_row_height
-        };
-        let controls_height = EguiDiagnosticsListAdapter::controls_height(snapshot, &style);
-        let header_height = style.header_height + scope_height + controls_height;
+        let (header_height, controls_height) = header_dimensions(
+            &style,
+            snapshot.options.group_by,
+            !snapshot.scopes.is_empty(),
+        );
         let viewport_height = style
             .viewport_height
             .min((ui.available_height() - header_height).max(1.0));
@@ -109,5 +107,23 @@ impl DiagnosticsFrame {
             self.row_heights.iter().sum::<f32>() + group_height
         };
         self.max_scroll_y = (content_height - self.viewport.height()).max(0.0);
+    }
+}
+
+fn header_dimensions(
+    style: &DiagnosticsListStyle,
+    group_by: DiagnosticsGroupBy,
+    scopes: bool,
+) -> (f32, f32) {
+    let controls = EguiDiagnosticsListAdapter::controls_height(group_by, style);
+    let scope = if scopes { style.scope_row_height } else { 0.0 };
+    (style.header_height + scope + controls, controls)
+}
+
+impl EguiDiagnosticsListAdapter {
+    pub(crate) fn preferred_height(list: &crate::molecule::DiagnosticsList) -> f32 {
+        let style = DiagnosticsListStyle::standard();
+        let (group_by, scopes) = list.header_options();
+        header_dimensions(&style, group_by, scopes).0 + style.viewport_height
     }
 }

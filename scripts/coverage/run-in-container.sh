@@ -75,7 +75,7 @@ tar \
   | tar --extract --file=- --directory="${workspace}"
 
 cd "${workspace}"
-bash scripts/run-strict-coverage.sh
+bash scripts/coverage/with-dependency-cache.sh bash scripts/run-strict-coverage.sh
 
 # 成功済みcoverageのbuildだけを解放し、後続package検証とsummaryを保持する。
 if [[ "${KUC_COVERAGE_EPHEMERAL_CLEANUP:-0}" == "1" ]]; then

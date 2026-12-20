@@ -34,7 +34,7 @@ class FileLengthTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("legacy.rs: 201 lines", result.stderr)
             paths = ["Justfile", "just/development.just", "tests/new file.rs", "scripts/x.py", "src/part.inc", "test.sh",
-                     ".githooks/pre-commit", "scripts/openspec"]
+                     ".githooks/pre-commit", "scripts/openspec", "scripts/coverage/Dockerfile"]
             for name in paths:
                 path = root / name
                 path.parent.mkdir(exist_ok=True)

@@ -8,6 +8,7 @@ use crate::egui::text_command_surface::{
 
 /// Stage evidence that excludes host targets and token bytes while publishing Unicode observations.
 pub struct ConsumerArtifactEvidence {
+    pub(super) diagnostics_scope_identity: Option<String>,
     pub(super) stage_id: String,
     pub(super) leaf: ConsumerArtifactLeafId,
     pub(super) root_revision: u64,
@@ -22,6 +23,7 @@ pub struct ConsumerArtifactEvidence {
 }
 
 struct CapturedStageEvidence {
+    diagnostics_scope_identity: Option<String>,
     artifact: crate::egui::FullRootArtifact,
     stage_id: String,
     leaf: ConsumerArtifactLeafId,
@@ -38,12 +40,13 @@ impl ConsumerArtifactEvidence {
         frame: &EguiTextCommandSurfaceHostRootFrame,
         output_dir: &std::path::Path,
         stage_id: &str,
-        leaf: ConsumerArtifactLeafId,
+        prepared: &super::execution::PreparedStage,
         root_revision: u64,
         issuance_nonce: u64,
         unicode_evidence_options: KucUnicodeColorGlyphEvidenceOptions,
         clipboard_receipt: Option<ConsumerArtifactClipboardReceipt>,
     ) -> Result<Self, ConsumerArtifactPlanExecutionError> {
+        let leaf = prepared.leaf.clone();
         let artifact = Self::capture_artifact(frame, output_dir, stage_id)?;
         let root_identity_fingerprint =
             super::support::sha256(frame.record().identity().as_bytes());
@@ -54,6 +57,17 @@ impl ConsumerArtifactEvidence {
             stage_id,
             frame.record().record_hash(),
         );
+        let diagnostics_scope_identity = prepared.diagnostics_scope_identity();
+        let receipt_fingerprint = match &diagnostics_scope_identity {
+            Some(identity) => super::support::sha256(
+                format!(
+                    "{receipt_fingerprint}:{identity}:{}",
+                    frame.record().accessibility_snapshot_hash()
+                )
+                .as_bytes(),
+            ),
+            None => receipt_fingerprint,
+        };
         let (unicode_evidence_json, unicode_evidence_hash) = Self::capture_unicode_evidence(
             unicode_evidence_options,
             frame,
@@ -64,6 +78,7 @@ impl ConsumerArtifactEvidence {
         )?;
         Ok(Self::from_captured(
             CapturedStageEvidence {
+                diagnostics_scope_identity,
                 artifact,
                 stage_id: stage_id.to_owned(),
                 leaf,
@@ -104,6 +119,7 @@ impl ConsumerArtifactEvidence {
         frame: &EguiTextCommandSurfaceHostRootFrame,
     ) -> Self {
         Self {
+            diagnostics_scope_identity: captured.diagnostics_scope_identity,
             stage_id: captured.stage_id.clone(),
             leaf: captured.leaf.clone(),
             root_revision: captured.root_revision,
@@ -150,49 +166,5 @@ impl ConsumerArtifactEvidence {
             )
             .as_bytes(),
         )
-    }
-
-    #[must_use]
-    pub fn stage_id(&self) -> &str {
-        &self.stage_id
-    }
-    #[must_use]
-    pub fn leaf(&self) -> &ConsumerArtifactLeafId {
-        &self.leaf
-    }
-    #[must_use]
-    pub const fn root_revision(&self) -> u64 {
-        self.root_revision
-    }
-    #[must_use]
-    pub fn png_sha256(&self) -> &str {
-        &self.png_sha256
-    }
-    #[must_use]
-    pub fn pixel_hash(&self) -> &str {
-        &self.pixel_hash
-    }
-    #[must_use]
-    pub fn root_record_hash(&self) -> &str {
-        &self.root_record_hash
-    }
-    #[must_use]
-    pub fn accesskit_snapshot_hash(&self) -> &str {
-        &self.accesskit_snapshot_hash
-    }
-    #[must_use]
-    pub fn unicode_evidence_hash(&self) -> &str {
-        &self.unicode_evidence_hash
-    }
-    #[must_use]
-    pub fn unicode_evidence_json(&self) -> &[u8] {
-        &self.unicode_evidence_json
-    }
-    #[must_use]
-    pub fn clipboard_receipt(&self) -> Option<&ConsumerArtifactClipboardReceipt> {
-        self.clipboard_receipt.as_ref()
-    }
-    pub fn into_forwarding_receipt(self) -> ConsumerArtifactForwardingReceipt {
-        self.receipt
     }
 }

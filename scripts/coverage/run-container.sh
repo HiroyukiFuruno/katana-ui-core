@@ -133,6 +133,19 @@ else
   python3 scripts/coverage/volumes.py mark-used
 fi
 
+cache_args=()
+if [[ ${KATANA_DOCKER_CACHE:-1} == 1 && -z ${CI:-} && $coverage_reuse == 0 ]]; then
+  arch=$(docker image inspect -f '{{.Architecture}}' "$coverage_image")
+  case $arch in
+    arm64) arch=aarch64 ;;
+    amd64) arch=x86_64 ;;
+    *) arch= ;;
+  esac
+  if [[ -n $arch ]]; then
+    cache_args=(--volume "katana-rust-deps-v1-$arch-0:/var/cache/katana-rust" --env KATANA_DOCKER_CACHE=1)
+  fi
+fi
+
 coverage_run_status=0
 set +e
 docker run --rm \
@@ -140,6 +153,7 @@ docker run --rm \
   --volume kuc-coverage-cargo-registry:/usr/local/cargo/registry \
   --volume "${coverage_target_mount}" \
   "${coverage_log_mount[@]}" \
+  "${cache_args[@]}" \
   --workdir /source \
   --env CARGO_BUILD_JOBS="${coverage_build_jobs}" \
   --env CARGO_INCREMENTAL=0 \

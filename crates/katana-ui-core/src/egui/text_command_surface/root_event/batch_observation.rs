@@ -3,6 +3,16 @@ use crate::molecule::command_chrome::{CommandChromeToolbarEvent, FloatingCommand
 use crate::molecule::selection::ContextMenuEvent;
 
 impl EguiTextCommandSurfaceRootEventBatch {
+    #[cfg(feature = "storybook-artifacts")]
+    pub(crate) fn selected_diagnostics_scope(&self) -> Option<String> {
+        use crate::molecule::DiagnosticsListEvent::ScopeSelected;
+        let transport = self.transport.borrow();
+        match transport.as_ref()?.payload.diagnostics_list.as_deref()? {
+            [ScopeSelected { scope_key }] => Some(scope_key.as_str().to_owned()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn contains_command_activation(
         &self,
         action_identity: &str,

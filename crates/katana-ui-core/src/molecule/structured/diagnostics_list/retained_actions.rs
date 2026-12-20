@@ -113,3 +113,71 @@ impl DiagnosticsListState {
             .collect()
     }
 }
+
+#[cfg(feature = "egui")]
+impl super::DiagnosticsList {
+    pub(crate) fn header_options(&self) -> (super::DiagnosticsGroupBy, bool) {
+        (self.options.group_by, !self.scopes.is_empty())
+    }
+
+    pub(crate) fn selected_scope(&self) -> Option<&super::DiagnosticScopeKey> {
+        self.state.selected_scope_key.as_ref()
+    }
+
+    pub(crate) fn retain_projection_state(&mut self, previous: &Self) {
+        if let Some(key) = &previous.state.selected_scope_key
+            && self.scopes.iter().any(|scope| scope.key == *key)
+        {
+            self.state.selected_scope_key = Some(key.clone());
+        }
+        /* WHY: 一時的に別の範囲に隠れているグループも、一覧から消えるまでは保持する。 */
+        if previous.state.collapsed_group_keys.is_empty() {
+            return;
+        }
+        self.state.collapsed_group_keys = self
+            .items
+            .iter()
+            .map(|item| super::planner::item_group_id(item, self.options.group_by))
+            .filter(|id| previous.state.collapsed_group_keys.contains(id))
+            .collect();
+    }
+}
+
+#[cfg(all(test, feature = "egui"))]
+#[test]
+fn diagnostics_retains_groups_even_when_hidden_by_severity() {
+    use super::{
+        DiagnosticLocation, DiagnosticSeverity, DiagnosticsGroupBy, DiagnosticsList,
+        DiagnosticsListAction,
+    };
+    for group_by in [
+        DiagnosticsGroupBy::None,
+        DiagnosticsGroupBy::Severity,
+        DiagnosticsGroupBy::Source,
+        DiagnosticsGroupBy::Location,
+    ] {
+        let build = || {
+            DiagnosticsList::new("test")
+                .option(DiagnosticsListOptions {
+                    group_by,
+                    ..Default::default()
+                })
+                .item(DiagnosticItem::new(
+                    "1",
+                    DiagnosticSeverity::Error,
+                    "first",
+                    DiagnosticLocation::new("file", 1, 1),
+                ))
+        };
+        let mut old = build();
+        old.apply_action(DiagnosticsListAction::CollapseVisibleGroups);
+        assert_eq!(old.state.collapsed_group_keys.len(), 1);
+        let mut next = build();
+        next.apply_action(DiagnosticsListAction::SetSeverityFilter(BTreeSet::new()));
+        next.retain_projection_state(&old);
+        assert_eq!(
+            next.state.collapsed_group_keys,
+            old.state.collapsed_group_keys
+        );
+    }
+}

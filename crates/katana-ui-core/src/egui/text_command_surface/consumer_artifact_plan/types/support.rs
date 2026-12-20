@@ -40,6 +40,8 @@ struct ConsumerArtifactManifest<'a> {
     unicode_evidence_file: &'a str,
     forwarding_receipt_fingerprint: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    diagnostics_scope_identity: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     clipboard_operation: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     clipboard_document_changed: Option<bool>,
@@ -81,9 +83,9 @@ pub(super) fn raw_input(class: GenericInteractionClass) -> egui::RawInput {
             phase: egui::TouchPhase::Move,
             source: egui::MouseWheelSource::Unknown,
         }],
-        GenericInteractionClass::Search | GenericInteractionClass::AccessibilityActivation => {
-            Vec::new()
-        }
+        GenericInteractionClass::Search
+        | GenericInteractionClass::DiagnosticsScopeActivation
+        | GenericInteractionClass::AccessibilityActivation => Vec::new(),
         GenericInteractionClass::ViewportResize | GenericInteractionClass::Clipboard => Vec::new(),
     };
     let size = if matches!(class, GenericInteractionClass::ViewportResize) {

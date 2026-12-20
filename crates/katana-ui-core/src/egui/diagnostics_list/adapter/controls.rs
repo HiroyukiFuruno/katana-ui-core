@@ -9,9 +9,7 @@ use super::super::{
 
 use super::EguiDiagnosticsListAdapter;
 
-use crate::molecule::{
-    DiagnosticsGroupBy, DiagnosticsList, DiagnosticsListAction, DiagnosticsListRenderSnapshot,
-};
+use crate::molecule::{DiagnosticsGroupBy, DiagnosticsList, DiagnosticsListAction};
 
 pub(super) struct DiagnosticsControl<'a> {
     pub(super) bounds: egui::Rect,

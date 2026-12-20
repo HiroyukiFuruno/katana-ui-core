@@ -67,6 +67,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
 
     let leaf = ConsumerArtifactLeafId::new("leaf-a").expect("leaf");
     let evidence = ConsumerArtifactEvidence {
+        diagnostics_scope_identity: None,
         stage_id: "consumer-stage-0001".to_owned(),
         leaf,
         root_revision: 77,
@@ -87,6 +88,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
         },
     };
     let duplicate_evidence = ConsumerArtifactEvidence {
+        diagnostics_scope_identity: None,
         stage_id: "consumer-stage-0000".to_owned(),
         leaf: ConsumerArtifactLeafId::new("leaf-a").expect("leaf"),
         root_revision: 77,
@@ -115,6 +117,7 @@ fn support_validates_artifacts_receipts_and_manifest_output() {
     let output_file = output.join("not-a-directory");
     std::fs::write(&output_file, b"file").expect("write output file");
     let write_error_evidence = ConsumerArtifactEvidence {
+        diagnostics_scope_identity: None,
         stage_id: "consumer-stage-write-error".to_owned(),
         leaf: ConsumerArtifactLeafId::new("leaf-write-error").expect("leaf"),
         root_revision: 77,

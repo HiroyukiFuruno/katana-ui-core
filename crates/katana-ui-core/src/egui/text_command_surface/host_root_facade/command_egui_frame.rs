@@ -105,6 +105,11 @@ impl EguiTextCommandSurfaceHostRootFrame {
         self.output.evidence_text.record.frame.viewport.scroll_y
     }
 
+    #[cfg(feature = "storybook-artifacts")]
+    pub(crate) fn selected_diagnostics_scope(&self) -> Option<String> {
+        self.output.events().selected_diagnostics_scope()
+    }
+
     #[cfg(any(test, feature = "storybook-artifacts"))]
     pub(crate) fn contains_command_activation(
         &self,

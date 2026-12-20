@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- Select diagnostics scopes through AccessKit in consumer artifact plans.
+- Assign stable file group keys independently of diagnostic labels. Retained roots preserve valid scope selections and collapsed groups across projection updates.
+
+### Changed
+
+- Use a dedicated dependency cache for trusted local Docker coverage builds.
+- When constructing a DiagnosticLocation literal, supply the optional file_group_key field or use DiagnosticLocation::new. Exhaustive interaction matches must handle DiagnosticsScopeActivation.
+
 ## [0.8.5] - 2026-12-19
 
 ### Changed

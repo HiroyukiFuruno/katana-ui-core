@@ -72,12 +72,27 @@ pub(super) fn show_frame(
     crate::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
     ConsumerArtifactPlanError,
 > {
+    show_with_output(root, context, input).map(|(frame, _)| frame)
+}
+
+pub(super) fn show_with_output(
+    root: &mut EguiTextCommandSurfaceHostRoot,
+    context: &egui::Context,
+    input: egui::RawInput,
+) -> Result<
+    (
+        crate::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
+        egui::PlatformOutput,
+    ),
+    ConsumerArtifactPlanError,
+> {
     let mut frame = None;
     let mut output = context.run_ui(input, |ui| frame = Some(root.show(ui)));
     output.textures_delta.clear();
     frame
         .ok_or(ConsumerArtifactPlanError::MissingFrame)?
         .map_err(map_root_error)
+        .map(|frame| (frame, output.platform_output))
 }
 pub(super) fn interaction_error(error: impl std::fmt::Display) -> ConsumerArtifactPlanError {
     ConsumerArtifactPlanError::Artifact(format!("KUC interaction protocol failed: {error}"))

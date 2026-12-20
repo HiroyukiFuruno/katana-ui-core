@@ -18,7 +18,9 @@ pub(super) fn assert_input_events(class: GenericInteractionClass, input: &egui::
             input.events.as_slice(),
             [egui::Event::MouseWheel { .. }]
         )),
-        GenericInteractionClass::Search | GenericInteractionClass::AccessibilityActivation => {
+        GenericInteractionClass::Search
+        | GenericInteractionClass::DiagnosticsScopeActivation
+        | GenericInteractionClass::AccessibilityActivation => {
             assert!(input.events.is_empty());
         }
         GenericInteractionClass::ViewportResize | GenericInteractionClass::Clipboard => {
@@ -38,6 +40,7 @@ fn all_generic_interaction_classes_map_to_input_and_viewport() {
         GenericInteractionClass::FloatingToolbar,
         GenericInteractionClass::Search,
         GenericInteractionClass::ContextMenu,
+        GenericInteractionClass::DiagnosticsScopeActivation,
         GenericInteractionClass::AccessibilityActivation,
         GenericInteractionClass::ViewportResize,
         GenericInteractionClass::Clipboard,

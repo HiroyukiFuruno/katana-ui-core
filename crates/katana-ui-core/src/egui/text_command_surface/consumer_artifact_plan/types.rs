@@ -21,6 +21,8 @@ pub enum GenericInteractionClass {
     Search,
     ContextMenu,
     AccessibilityActivation,
+    /// Activates the diagnostics scope whose opaque key is the binding's action target.
+    DiagnosticsScopeActivation,
     ViewportResize,
     Clipboard,
 }
@@ -91,6 +93,7 @@ pub enum ConsumerArtifactPlanError {
 mod clipboard;
 
 mod evidence;
+mod evidence_accessors;
 
 mod execution;
 

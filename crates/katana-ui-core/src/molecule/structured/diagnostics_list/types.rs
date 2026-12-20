@@ -66,23 +66,9 @@ pub enum DiagnosticSeverity {
     Hint,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiagnosticLocation {
-    pub file: String,
-    pub line: u32,
-    pub column: u32,
-}
-
-impl DiagnosticLocation {
-    #[must_use]
-    pub fn new(file: impl Into<String>, line: u32, column: u32) -> Self {
-        Self {
-            file: file.into(),
-            line,
-            column,
-        }
-    }
-}
+#[path = "location.rs"]
+mod location;
+pub use location::DiagnosticLocation;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiagnosticAction {

@@ -23,7 +23,10 @@ impl<'a> CompositionFrame<'a> {
             CompositionPresence {
                 tab_strip: mounts.tab_strip.is_some(),
                 status_bar: mounts.status_bar.is_some(),
-                diagnostics_list: mounts.diagnostics_list.is_some(),
+                diagnostics_height: mounts.diagnostics_list.as_deref().map_or(
+                    0.0,
+                    crate::egui::diagnostics_list::EguiDiagnosticsListAdapter::preferred_height,
+                ),
             },
         )?;
         let (text_rect, preview_rect) = if let Some(viewport) = mounts.editor_viewport.take() {

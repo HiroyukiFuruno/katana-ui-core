@@ -1,16 +1,16 @@
 use super::{
     DiagnosticsAccessibility, DiagnosticsControl, DiagnosticsGroupBy, DiagnosticsList,
-    DiagnosticsListAction, DiagnosticsListPaintPlan, DiagnosticsListRenderSnapshot,
-    DiagnosticsListStyle, DiagnosticsTargetIdentity, EguiDiagnosticsListAdapter,
-    EguiDiagnosticsListError, EguiDiagnosticsListOutput,
+    DiagnosticsListAction, DiagnosticsListPaintPlan, DiagnosticsListStyle,
+    DiagnosticsTargetIdentity, EguiDiagnosticsListAdapter, EguiDiagnosticsListError,
+    EguiDiagnosticsListOutput,
 };
 
 impl EguiDiagnosticsListAdapter {
     pub(in super::super) fn controls_height(
-        snapshot: &DiagnosticsListRenderSnapshot,
+        group_by: DiagnosticsGroupBy,
         style: &DiagnosticsListStyle,
     ) -> f32 {
-        let rows = if snapshot.options.group_by == DiagnosticsGroupBy::None {
+        let rows = if group_by == DiagnosticsGroupBy::None {
             1
         } else {
             2
