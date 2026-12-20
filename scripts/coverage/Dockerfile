@@ -4,6 +4,7 @@ ARG CARGO_LLVM_COV_VERSION=0.8.7
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
+        ca-certificates \
         ffmpeg \
         fonts-noto-cjk \
         fonts-noto-color-emoji \
