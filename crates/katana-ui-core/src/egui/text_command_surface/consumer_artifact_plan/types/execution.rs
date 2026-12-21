@@ -33,9 +33,9 @@ pub struct IssuedConsumerArtifactPlan {
     pub(super) issued_receipts: BTreeMap<String, (ConsumerArtifactLeafId, String, u64)>,
 }
 
-struct PreparedStage {
+pub(super) struct PreparedStage {
     interaction: super::GenericInteractionClass,
-    leaf: ConsumerArtifactLeafId,
+    pub(super) leaf: ConsumerArtifactLeafId,
     action_target: String,
     search_navigation_key: Option<super::ConsumerArtifactSearchNavigationKey>,
     clipboard_operation: Option<super::ConsumerArtifactClipboardOperation>,
@@ -50,3 +50,11 @@ mod consume_forwarding_receipt_once;
 
 #[path = "execution/execute_next_stage.rs"]
 mod execute_next_stage;
+
+impl PreparedStage {
+    pub(super) fn diagnostics_scope_identity(&self) -> Option<String> {
+        (self.interaction == super::GenericInteractionClass::DiagnosticsScopeActivation).then(
+            || crate::egui::diagnostics_list::DiagnosticsTargetIdentity::scope(&self.action_target),
+        )
+    }
+}

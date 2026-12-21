@@ -30,7 +30,9 @@ impl HostRootProcess {
             }
             return Ok(false);
         }
-        Ok(self.apply_presentation(revision, decoded, false))
+        let mut changed = self.apply_presentation(revision, decoded, false);
+        changed |= self.root.clear_status_diagnostics(None);
+        Ok(changed)
     }
 
     fn apply_presentation(
@@ -54,7 +56,6 @@ impl HostRootProcess {
             changed |= self.root.clear_tab_strip();
         }
         changed |= self.root.clear_source_address();
-        changed |= self.root.clear_status_diagnostics();
         changed |= self.root.clear_editor_viewport();
         changed |= self.root.breadcrumb.take().is_some();
         changed |= self.root.global_actions.take().is_some();
@@ -142,7 +143,6 @@ impl HostRootProcess {
             None => self.root.clear_tab_strip(),
         };
         changed |= self.root.clear_source_address();
-        changed |= self.root.clear_status_diagnostics();
         changed |= self.root.clear_editor_viewport();
         changed |= self.root.breadcrumb.take().is_some();
         changed |= self.synchronize_lease_projections(source, status, viewport);
@@ -163,10 +163,12 @@ impl HostRootProcess {
     fn synchronize_lease_projections(
         &mut self,
         source_address: Option<SourceAddressProjectionLease>,
-        status_diagnostics: Option<StatusDiagnosticsProjectionLease>,
+        mut status_diagnostics: Option<StatusDiagnosticsProjectionLease>,
         editor_viewport: Option<EditorViewportProjectionLease>,
     ) -> bool {
-        let mut changed = false;
+        let mut changed = self
+            .root
+            .clear_status_diagnostics(status_diagnostics.as_mut());
         if let Some(source_address) = source_address {
             self.root.attach_source_address(source_address);
             changed = true;

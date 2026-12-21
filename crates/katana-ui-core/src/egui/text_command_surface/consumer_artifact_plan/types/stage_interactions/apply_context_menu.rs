@@ -18,16 +18,7 @@ pub(in super::super) fn render_stage(
     if class == GenericInteractionClass::Search {
         let _ = root.reopen_search_for_artifact();
     }
-    let initial_class = match class {
-        GenericInteractionClass::TextInput
-        | GenericInteractionClass::ImeCommit
-        | GenericInteractionClass::Scroll
-        | GenericInteractionClass::Search
-        | GenericInteractionClass::ViewportResize
-        | GenericInteractionClass::Clipboard => GenericInteractionClass::Selection,
-        _ => class,
-    };
-    let frame = show_frame(root, context, raw_input(initial_class))?;
+    let frame = show_frame(root, context, raw_input(initial_class(class)))?;
     match class {
         GenericInteractionClass::TextInput | GenericInteractionClass::ImeCommit => {
             apply_text_input(root, context, frame, class)
@@ -56,6 +47,9 @@ pub(in super::super) fn render_stage(
             Some(key) => complete_search_navigation(root, context, frame, key),
             None => complete_search_trace(root, context, frame),
         },
+        GenericInteractionClass::DiagnosticsScopeActivation => {
+            super::scope::activate(root, context, frame, action_target)
+        }
         GenericInteractionClass::AccessibilityActivation => {
             apply_accesskit_activation(root, context, frame, action_target)
         }
@@ -159,4 +153,16 @@ pub(super) fn ensure_context_menu_opened(
         return Err(interaction_error("context menu was not visible"));
     }
     Ok(())
+}
+
+fn initial_class(class: GenericInteractionClass) -> GenericInteractionClass {
+    match class {
+        GenericInteractionClass::TextInput
+        | GenericInteractionClass::ImeCommit
+        | GenericInteractionClass::Scroll
+        | GenericInteractionClass::Search
+        | GenericInteractionClass::ViewportResize
+        | GenericInteractionClass::Clipboard => GenericInteractionClass::Selection,
+        _ => class,
+    }
 }

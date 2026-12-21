@@ -35,7 +35,7 @@ impl IssuedConsumerArtifactPlan {
             frame,
             output_dir,
             stage_id,
-            prepared.leaf.clone(),
+            prepared,
             root_revision,
             self.issuance_nonce,
             self.unicode_evidence_options.clone(),

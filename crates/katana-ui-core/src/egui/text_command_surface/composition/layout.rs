@@ -5,12 +5,11 @@ use super::{
 };
 const SOURCE_ADDRESS_HEIGHT_PX: f32 = 36.0;
 const STATUS_BAR_HEIGHT_PX: f32 = 28.0;
-const DIAGNOSTICS_LIST_HEIGHT_PX: f32 = 166.0;
 
 pub(super) struct CompositionPresence {
     pub tab_strip: bool,
     pub status_bar: bool,
-    pub diagnostics_list: bool,
+    pub diagnostics_height: f32,
 }
 struct Heights {
     tab_strip: f32,
@@ -84,11 +83,7 @@ impl EguiTextCommandSurfaceAdapter {
             } else {
                 0.0
             },
-            diagnostics: if presence.diagnostics_list {
-                DIAGNOSTICS_LIST_HEIGHT_PX
-            } else {
-                0.0
-            },
+            diagnostics: presence.diagnostics_height,
         })
     }
 
@@ -119,17 +114,18 @@ impl CompositionLayout {
         let tab_strip_rect = row(root, &mut top, heights.tab_strip);
         let source_address_rect = row(root, &mut top, heights.source);
         let toolbar_rect = row(root, &mut top, heights.toolbar);
-        let body_height = (root.height()
+        let remaining = (root.height()
             - heights.tab_strip
             - heights.source
             - heights.toolbar
             - heights.search
-            - heights.status
-            - heights.diagnostics)
+            - heights.status)
             .max(1.0);
+        let diagnostics_height = heights.diagnostics.min(remaining - 1.0);
+        let body_height = remaining - diagnostics_height;
         let body_rect = row(root, &mut top, body_height);
         let search_rect = row(root, &mut top, heights.search);
-        let diagnostics_rect = row(root, &mut top, heights.diagnostics);
+        let diagnostics_rect = row(root, &mut top, diagnostics_height);
         let status_rect = row(root, &mut top, heights.status);
         Self {
             root,

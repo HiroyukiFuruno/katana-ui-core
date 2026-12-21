@@ -10,7 +10,7 @@ native_coverage_runtime_id() {
   } | sha256sum | awk '{ print $1 }'
 }
 
-case "${coverage_runtime}" in
+case "${coverage_runtime:-}" in
   container)
     if [[ ! "${coverage_image_id}" =~ ^runtime-v1:sha256:[0-9a-f]{64}$ ]]; then
       echo "container coverage requires a validated runtime image identity" >&2
@@ -77,6 +77,8 @@ coverage_profile_signature() {
       scripts/coverage/image-runtime-id.py \
       scripts/coverage/run-container.sh \
       scripts/coverage/run-in-container.sh \
+      scripts/coverage/registry-rustc.sh \
+      scripts/coverage/with-dependency-cache.sh \
       scripts/coverage/Dockerfile \
       crates/katana-ui-core/Cargo.toml \
       crates/katana-ui-core-storybook/Cargo.toml \

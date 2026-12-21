@@ -92,6 +92,7 @@ pub(super) fn write_manifest_with_dependencies(
         unicode_evidence_payload_sha256: sha256(evidence.unicode_evidence_json()),
         unicode_evidence_file: &unicode_evidence_file,
         forwarding_receipt_fingerprint: &evidence.receipt.fingerprint,
+        diagnostics_scope_identity: evidence.diagnostics_scope_identity(),
         clipboard_operation: evidence
             .clipboard_receipt()
             .map(|receipt| receipt.operation().as_str()),

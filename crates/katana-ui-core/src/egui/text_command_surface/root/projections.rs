@@ -70,7 +70,15 @@ impl EguiTextCommandSurfaceRoot {
         self.tab_strip.take().is_some()
     }
 
-    pub(crate) fn clear_status_diagnostics(&mut self) -> bool {
+    pub(crate) fn clear_status_diagnostics(
+        &mut self,
+        next: Option<&mut StatusDiagnosticsProjectionLease>,
+    ) -> bool {
+        if let Some(previous) = &self.diagnostics_list
+            && let Some(next) = next.and_then(|lease| lease.diagnostics_list.as_mut())
+        {
+            next.retain_projection_state(previous);
+        }
         let changed = self.status_bar.is_some() || self.diagnostics_list.is_some();
         self.status_bar = None;
         self.diagnostics_list = None;

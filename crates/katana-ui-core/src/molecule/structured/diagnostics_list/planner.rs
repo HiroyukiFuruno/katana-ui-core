@@ -141,13 +141,14 @@ fn keyed_groups(
     let mut groups = Vec::<DiagnosticsGroup>::new();
     for item in items {
         let key = key_for(item);
-        match groups.iter_mut().find(|group| group.key == key) {
+        let id = item_group_id(item, group_by);
+        match groups.iter_mut().find(|group| group.id == id) {
             Some(group) => {
                 group.item_ids.push(item.id.clone());
                 group.count = group.item_ids.len();
             }
             None => groups.push(DiagnosticsGroup {
-                id: group_id(group_by, &key),
+                id,
                 key,
                 item_ids: vec![item.id.clone()],
                 count: 1,
@@ -164,4 +165,16 @@ fn group_id(group_by: DiagnosticsGroupBy, key: &str) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
     format!("kuc.diagnostics.group.v1.{group_by:?}.{encoded}")
+}
+
+pub(super) fn item_group_id(item: &DiagnosticItem, by: DiagnosticsGroupBy) -> String {
+    match by {
+        DiagnosticsGroupBy::Location => match &item.location.file_group_key {
+            Some(key) => format!("explicit.{}", group_id(by, key)),
+            None => group_id(by, &item.location.file),
+        },
+        DiagnosticsGroupBy::Source => group_id(by, &item.source),
+        DiagnosticsGroupBy::Severity => group_id(by, &format!("{:?}", item.severity)),
+        DiagnosticsGroupBy::None => group_id(by, "all"),
+    }
 }

@@ -113,6 +113,7 @@ fn issued_plan_records_a_successful_receipt_without_a_platform_raster() {
         .expect("plan");
     let leaf = ConsumerArtifactLeafId::new("receipt-leaf").expect("leaf");
     let evidence = ConsumerArtifactEvidence {
+        diagnostics_scope_identity: None,
         stage_id: String::from("consumer-stage-0000"),
         leaf: leaf.clone(),
         root_revision: 1,

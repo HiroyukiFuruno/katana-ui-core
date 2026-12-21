@@ -15,7 +15,7 @@ def git(*args: str) -> bytes:
 
 def implementation(path: str) -> bool:
     return (Path(path).suffix.lower() in EXTENSIONS
-            or Path(path).name.lower() == "justfile"
+            or Path(path).name.lower() in {"justfile", "dockerfile"}
             or path.startswith(".githooks/")
             or path == "scripts/openspec")
 
